@@ -1,3 +1,4 @@
+import { Vector3 } from "three";
 import "./stil.css";
 import { Çevirmen, dilBelirle } from "./arayüz/çeviri";
 import { Hud, KURMA_TUŞLARI, mobilUyarısınıKur, type HudEylemleri } from "./arayüz/hud";
@@ -119,18 +120,18 @@ function başlat(): void {
   };
   let yıkmaOnayı: { bina: Bina; zaman: number } | null = null;
   const hud = new Hud(çevirmen, oyun, eylemler);
+  const görüşKöşeleri = [new Vector3(), new Vector3(), new Vector3(), new Vector3()];
   const küçükHarita = new KüçükHarita(oyun, {
     kameraAçısı: () => kameraDenetleyici.yönAçısı,
     görüşAlanı: () => {
+      // Dört köşe her çizimde aynı vektörlere yazılır; yeni nesne oluşturulmaz.
       const kutu = çizici.domElement.getBoundingClientRect();
-      const köşeler = [
-        [kutu.left, kutu.top],
-        [kutu.right, kutu.top],
-        [kutu.right, kutu.bottom],
-        [kutu.left, kutu.bottom],
-      ] as const;
-      const noktalar = köşeler.map(([x, y]) => seçim.zemindekiNokta(x, y));
-      return noktalar.every((n) => n !== null) ? noktalar.map((n) => ({ x: n.x, z: n.z })) : [];
+      const x = [kutu.left, kutu.right, kutu.right, kutu.left];
+      const y = [kutu.top, kutu.top, kutu.bottom, kutu.bottom];
+      for (let i = 0; i < 4; i++) {
+        if (!seçim.zemindekiNokta(x[i]!, y[i]!, görüşKöşeleri[i])) return [];
+      }
+      return görüşKöşeleri;
     },
     kamerayıTaşı: (x, z) => kameraDenetleyici.noktayaOdakla(x, z),
     komutVer: (x, z) => seçim.komutVer(x, z),
@@ -202,7 +203,7 @@ function başlat(): void {
     işaret.güncelle(dt);
     yerleştirme.güncelle();
     bölgeGörünümü.güncelle(oyun.bölgeSahipleri());
-    binaGörünümü.güncelle(oyun.binalar, seçim.seçim.bina, zaman);
+    binaGörünümü.güncelle(oyun.binalar, seçim.seçim.bina, zaman, dt);
     kaynakHalkası.güncelle(seçim.seçim.kaynak);
     birimGörünümü.güncelle(oyun.birimler, seçim.seçim.birimler, dt, zaman);
     hud.güncelle(seçim.seçim, yerleştirme.yerleştirilen);

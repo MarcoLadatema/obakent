@@ -55,6 +55,16 @@ export class Oyun implements KurmaOrtamı {
   private sonrakiBinaKimliği = 1;
   /** Obaların toplanma alanları; bina eklenince ya da kalkınca yeniden hesaplanır. */
   private readonly toplanmaAlanları = new Map<Bina, KaroKonumu[]>();
+  /**
+   * Bina eklendikçe, kalktıkça ya da bittikçe artar. Bölge sahipleri gibi
+   * binalardan türeyen bilgiler bu sayı değişmedikçe yeniden hesaplanmaz;
+   * görünüm de neyin değiştiğini buna bakarak anlar.
+   */
+  binaSürümü = 0;
+  private bölgeSahipleriÖnbelleği: (Takım | null)[] = [];
+  private bölgeSahipleriSürümü = -1;
+  /** Güncelleme sırasında binalar listesinin kopyası; her karede yeni dizi açılmasın. */
+  private readonly binaKopyası: Bina[] = [];
 
   constructor(readonly harita: Harita) {
     this.birimYöneticisi = new BirimYöneticisi(harita);
@@ -164,13 +174,23 @@ export class Oyun implements KurmaOrtamı {
     bina.kuyruk.length = 0;
   }
 
+  /** Birimi oyundan çıkarır; 5. fazda savaşta ölen birimler buradan geçer. */
+  birimiKaldır(birim: Birim): void {
+    this.birimYöneticisi.kaldır(birim);
+  }
+
+  private binalarDeğişti(): void {
+    this.binaSürümü++;
+    this.toplanmaAlanları.clear();
+  }
+
   /** Binayı listeden ve haritadan siler; zaten yoksa `false` döner. */
   private binaKaldır(bina: Bina): boolean {
     const i = this.binalar.indexOf(bina);
     if (i < 0) return false;
     this.binalar.splice(i, 1);
     this.harita.binaKaldır(bina.kimlik);
-    this.toplanmaAlanları.clear();
+    this.binalarDeğişti();
     return true;
   }
 
@@ -199,18 +219,38 @@ export class Oyun implements KurmaOrtamı {
     return this.harita.bölge(Math.floor(m.x), Math.floor(m.z));
   }
 
-  /** Her bölgenin sahibi; dizinin sırası bölge numarasıdır. */
-  bölgeSahipleri(): (Takım | null)[] {
-    return Array.from({ length: this.harita.bölgeSayısı }, (_, i) => this.bölgeSahibi(i));
+  /**
+   * Her bölgenin sahibi; dizinin sırası bölge numarasıdır. Binalar
+   * değişmedikçe aynı dizi döner, her karede yeniden hesaplanmaz.
+   */
+  bölgeSahipleri(): readonly (Takım | null)[] {
+    if (this.bölgeSahipleriSürümü !== this.binaSürümü) {
+      this.bölgeSahipleriSürümü = this.binaSürümü;
+      this.bölgeSahipleriÖnbelleği = Array.from({ length: this.harita.bölgeSayısı }, (_, i) =>
+        this.bölgeSahibi(i),
+      );
+    }
+    return this.bölgeSahipleriÖnbelleği;
   }
 
   /** Takımın sahip olduğu bölge sayısı. */
   bölgeSayısı(takım: Takım): number {
-    return this.bölgeSahipleri().filter((s) => s === takım).length;
+    let adet = 0;
+    for (const sahip of this.bölgeSahipleri()) if (sahip === takım) adet++;
+    return adet;
   }
 
   nüfus(takım: Takım): number {
-    return this.birimler.filter((b) => b.takım === takım).length;
+    let adet = 0;
+    for (const b of this.birimler) if (b.takım === takım) adet++;
+    return adet;
+  }
+
+  /** Boştaki köylü sayısı; `boştakiKöylüler` gibi ama liste açmadan (her karede sayılır). */
+  boştakiSayısı(takım: Takım): number {
+    let adet = 0;
+    for (const b of this.birimler) if (b.takım === takım && boştaMı(b)) adet++;
+    return adet;
   }
 
   /** Bitmiş binaların sağladığı nüfus; temeller nüfus vermez. */
@@ -224,12 +264,12 @@ export class Oyun implements KurmaOrtamı {
 
   /** Görevi olmayan ve yürümeyen ya da toplanma alanında bekleyen köylüler. */
   boştakiKöylüler(takım: Takım): Birim[] {
-    return this.birimler.filter(
-      (b) =>
-        b.takım === takım &&
-        b.tür === "köylü" &&
-        (b.görev?.tür === "bekleme" || (b.görev === null && !b.hareketEdiyorMu)),
-    );
+    return this.birimler.filter((b) => b.takım === takım && boştaMı(b));
+  }
+
+  /** Takımın yük kabul eden bitmiş bir binası (oba ya da ambar) var mı? */
+  bırakmaYeriVarMı(takım: Takım): boolean {
+    return this.binalar.some((b) => b.takım === takım && b.bırakmaYeriMi);
   }
 
   /** Bir obanın toplanma alanındaki yerler (obaya yakından uzağa). */
@@ -310,7 +350,10 @@ export class Oyun implements KurmaOrtamı {
   güncelle(dt: number): void {
     yolBütçesiniYenile();
     // Kopya üzerinde dönülür: biten oba başka temelleri iptal ettirebilir.
-    for (const bina of [...this.binalar]) {
+    const kopya = this.binaKopyası;
+    kopya.length = 0;
+    for (const bina of this.binalar) kopya.push(bina);
+    for (const bina of kopya) {
       if (!this.binalar.includes(bina)) continue;
       if (bina.tamamlandı) this.üretimGüncelle(bina, dt);
       else this.kurmaİlerlet(bina, dt);
@@ -339,6 +382,11 @@ export class Oyun implements KurmaOrtamı {
       birim.boştaSüre += dt;
       if (birim.boştaSüre < TOPLANMA_GECİKMESİ) return;
       birim.boştaSüre = 0;
+      // Sırtında yük olan köylü önce yükünü bırakır; bırakınca yeniden boşa çıkar.
+      if (birim.taşınan && birim.taşınan.miktar > 0 && this.bırakmaYeriVarMı(birim.takım)) {
+        bırakmayaYolla(birim);
+        return;
+      }
       const oba = this.toplanmaObası(birim);
       if (!oba) return;
       birim.görev = {
@@ -429,7 +477,7 @@ export class Oyun implements KurmaOrtamı {
     if (hız === 0) return;
     bina.ilerleme = Math.min(1, bina.ilerleme + (dt / bina.bilgi.süre) * hız);
     if (!bina.tamamlandı) return;
-    this.toplanmaAlanları.clear();
+    this.binalarDeğişti();
     // Bölgede ilk biten oba bölgeyi alır; oradaki öbür oba temelleri iptal edilir.
     if (bina.tür === "oba") {
       const bölge = this.binanınBölgesi(bina);
@@ -448,7 +496,7 @@ export class Oyun implements KurmaOrtamı {
     const bina = new Bina(this.sonrakiBinaKimliği++, tür, takım, x, z, ilerleme);
     this.harita.binaYerleştir(bina.kimlik, x, z, bina.boyut);
     this.binalar.push(bina);
-    this.toplanmaAlanları.clear();
+    this.binalarDeğişti();
     this.engelDeğişti(bina);
     return bina;
   }
@@ -507,8 +555,14 @@ export class Oyun implements KurmaOrtamı {
       z: çıkış.z + 0.5,
     });
     if (!hedef) return;
-    if (this.harita.kaynak(hedef.x, hedef.z) !== null) this.toplamayaGönder([birim], hedef);
-    else this.yürüt([birim], hedef);
+    if (this.harita.kaynak(hedef.x, hedef.z) !== null) {
+      this.toplamayaGönder([birim], hedef);
+      return;
+    }
+    // Toplanma noktası kendi yarım temelindeyse yeni köylü kurmaya katılır.
+    const temel = this.binaBul(this.harita.binaKimliği(hedef.x, hedef.z));
+    if (temel && kurmayaBaşlat(birim, temel)) return;
+    this.yürüt([birim], hedef);
   }
 
   /** Kullanılmamış, yaklaşılabilir ve aynı cinsten en yakın kaynak karosu (halka halka aranır). */
@@ -536,4 +590,11 @@ export class Oyun implements KurmaOrtamı {
 
 function uzaklık(birim: Birim, karo: KaroKonumu): number {
   return Math.hypot(birim.x - (karo.x + 0.5), birim.z - (karo.z + 0.5));
+}
+
+/** Görevi olmayan ve yürümeyen ya da toplanma alanında bekleyen köylü mü? */
+function boştaMı(b: Birim): boolean {
+  return (
+    b.tür === "köylü" && (b.görev?.tür === "bekleme" || (b.görev === null && !b.hareketEdiyorMu))
+  );
 }

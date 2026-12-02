@@ -43,7 +43,7 @@ export class YerleştirmeDenetleyici {
   güncelle(): void {
     if (!this.tür) return;
     // Köylüler başka bir şeyle değiştirildiyse kip kapanır.
-    if (this.köylüler().length === 0) {
+    if (!this.köylüVarMı()) {
       this.vazgeç();
       return;
     }
@@ -89,6 +89,12 @@ export class YerleştirmeDenetleyici {
       x: sınırla(Math.floor(nokta.x - boyut / 2 + 0.5), genişlik - boyut),
       z: sınırla(Math.floor(nokta.z - boyut / 2 + 0.5), derinlik - boyut),
     };
+  }
+
+  /** Her karede çağrılır; liste açmadan bakar. */
+  private köylüVarMı(): boolean {
+    for (const b of this.seçim.seçim.birimler) if (b.tür === "köylü" && b.takım === 0) return true;
+    return false;
   }
 
   private köylüler() {

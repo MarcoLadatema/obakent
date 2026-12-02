@@ -4,6 +4,7 @@ import {
   CylinderGeometry,
   DodecahedronGeometry,
   DoubleSide,
+  IcosahedronGeometry,
   Group,
   Mesh,
   MeshBasicMaterial,
@@ -12,6 +13,7 @@ import {
   ShapeGeometry,
   Shape,
   type BufferGeometry,
+  Vector3,
   type Material,
 } from "three";
 import type { Bina, BinaTürü } from "../binalar/bina";
@@ -240,30 +242,72 @@ interface BinaModeli {
   temel: Group;
   halka: Mesh;
   toplanmaBayrağı: Group;
+  /** Havuz anahtarı: aynı tür ve takımın modelleri birbirinin yerine kullanılır. */
+  anahtar: string;
+  /** Modelin en son hangi karede bir binaya eşlendiği; eşlenmeyen model yıkılmış binanındır. */
+  kare: number;
+  /** Yıkılma animasyonunda geçen süre. */
+  yıkım: number;
+  /** Yıkılırken gövdenin başlangıçtaki boyu (yarım temel daha kısa başlar). */
+  yıkımBoyu: number;
+  /** Binanın bulunduğu zemin noktası; sallanma bunun çevresinde olur. */
+  yer: Vector3;
+  boyut: number;
 }
 
-/** Binaların üç boyutlu modelleri. Temel, kurulurken yerden yükselir. */
+/** Yıkılma animasyonu süresi (saniye): bina sallanır, yana yatarak çöker, toz kalkar. */
+const YIKIM_SÜRESİ = 1.1;
+/** Toz bulutu parçalarının ömrü ve havuz boyu; parçalar açılışta bir kez kurulur. */
+const TOZ_ÖMRÜ = 1.2;
+const TOZ_HAVUZU = 48;
+const BİNA_BAŞINA_TOZ = 10;
+
+interface Toz {
+  parça: Mesh;
+  malzeme: MeshStandardMaterial;
+  yaş: number;
+  hız: Vector3;
+}
+
+const tozGeometrisi = new IcosahedronGeometry(0.22, 0);
+
+/**
+ * Binaların üç boyutlu modelleri. Temel, kurulurken yerden yükselir.
+ *
+ * Model oluşturup silmek yerine havuz kullanılır: yıkılan ya da iptal edilen
+ * binanın modeli çöküş animasyonundan sonra gizlenip tür ve takımına göre
+ * havuza döner; aynı türden yeni bina önce havuzdan model alır. Toz
+ * parçaları da açılışta kurulmuş sabit bir havuzdan gelir.
+ */
 export class BinaGörünümü {
   readonly grup = new Group();
   private readonly modeller = new Map<number, BinaModeli>();
+  private readonly yıkılanlar: BinaModeli[] = [];
+  private readonly havuz = new Map<string, BinaModeli[]>();
+  private readonly tozlar: Toz[] = [];
+  private kareNo = 0;
 
   constructor(private readonly harita: Harita) {
     this.grup.name = "binalar";
+    for (let i = 0; i < TOZ_HAVUZU; i++) {
+      const tozMalzemesi = malzeme("#d8c7a4", { transparent: true, depthWrite: false });
+      const tozParçası = new Mesh(tozGeometrisi, tozMalzemesi);
+      tozParçası.visible = false;
+      this.grup.add(tozParçası);
+      this.tozlar.push({
+        parça: tozParçası,
+        malzeme: tozMalzemesi,
+        yaş: TOZ_ÖMRÜ,
+        hız: new Vector3(),
+      });
+    }
   }
 
-  güncelle(binalar: readonly Bina[], seçili: Bina | null, zaman: number): void {
-    // İptal edilen temellerin modeli kaldırılır.
-    if (this.modeller.size > binalar.length || binalar.some((b) => !this.modeller.has(b.kimlik))) {
-      const kimlikler = new Set(binalar.map((b) => b.kimlik));
-      for (const [kimlik, model] of this.modeller) {
-        if (kimlikler.has(kimlik)) continue;
-        this.grup.remove(model.kök, model.toplanmaBayrağı);
-        this.modeller.delete(kimlik);
-      }
-    }
-
+  güncelle(binalar: readonly Bina[], seçili: Bina | null, zaman: number, dt: number): void {
+    const kare = ++this.kareNo;
     for (const bina of binalar) {
-      const model = this.modeller.get(bina.kimlik) ?? this.modelKur(bina);
+      const model = this.modeller.get(bina.kimlik) ?? this.modelAl(bina);
+      model.kare = kare;
       if (model.alev) {
         // Ateş titrer; her obanın ateşi farklı evrede yanar.
         const titreme =
@@ -289,14 +333,104 @@ export class BinaGörünümü {
         );
       }
     }
+
+    // Bu karede hiçbir binaya eşlenmeyen model, yıkılan ya da iptal edilen binanındır.
+    if (this.modeller.size > binalar.length) {
+      for (const [kimlik, model] of this.modeller) {
+        if (model.kare === kare) continue;
+        this.modeller.delete(kimlik);
+        this.yıkımıBaşlat(model);
+      }
+    }
+    this.yıkımlarıOynat(dt);
+    this.tozlarıOynat(dt);
+  }
+
+  private yıkımıBaşlat(model: BinaModeli): void {
+    model.yıkım = 0;
+    model.yıkımBoyu = model.gövde.visible ? model.gövde.scale.y : 0;
+    model.halka.visible = false;
+    model.toplanmaBayrağı.visible = false;
+    model.temel.visible = false;
+    if (model.alev) model.alev.visible = false;
+    this.yıkılanlar.push(model);
+    this.tozKaldır(model.yer, model.boyut, model.yıkımBoyu > 0 ? BİNA_BAŞINA_TOZ : 4);
+  }
+
+  /** Sallanma, yana yatma ve çökme; biten model gizlenip havuza döner. */
+  private yıkımlarıOynat(dt: number): void {
+    for (let i = this.yıkılanlar.length - 1; i >= 0; i--) {
+      const model = this.yıkılanlar[i]!;
+      model.yıkım += dt;
+      const t = Math.min(1, model.yıkım / YIKIM_SÜRESİ);
+      // Çöküş yavaş başlar, sonra hızlanır.
+      const çöküş = t * t;
+      model.gövde.scale.y = Math.max(0.001, model.yıkımBoyu * (1 - çöküş));
+      model.gövde.rotation.z = 0.25 * çöküş;
+      const sarsıntı = (1 - t) * 0.06;
+      model.kök.position.set(
+        model.yer.x + Math.sin(model.yıkım * 47) * sarsıntı,
+        model.yer.y,
+        model.yer.z + Math.cos(model.yıkım * 39) * sarsıntı,
+      );
+      if (t < 1) continue;
+      model.kök.visible = false;
+      this.yıkılanlar.splice(i, 1);
+      const liste = this.havuz.get(model.anahtar) ?? [];
+      liste.push(model);
+      this.havuz.set(model.anahtar, liste);
+    }
+  }
+
+  /** Bina alanının çevresinden yükselip dağılan toz; parçalar havuzdan alınır. */
+  private tozKaldır(yer: Vector3, boyut: number, adet: number): void {
+    for (let k = 0; k < adet; k++) {
+      // En eski (ya da boştaki) parça yeniden kullanılır.
+      let toz = this.tozlar[0]!;
+      for (const aday of this.tozlar) if (aday.yaş > toz.yaş) toz = aday;
+      const açı = (k / adet) * Math.PI * 2 + Math.random() * 0.4;
+      const yarıçap = boyut * 0.4;
+      toz.yaş = 0;
+      toz.parça.position.set(
+        yer.x + Math.cos(açı) * yarıçap,
+        yer.y + 0.15,
+        yer.z + Math.sin(açı) * yarıçap,
+      );
+      toz.hız.set(Math.cos(açı) * 0.6, 0.5 + Math.random() * 0.3, Math.sin(açı) * 0.6);
+      toz.parça.visible = true;
+    }
+  }
+
+  private tozlarıOynat(dt: number): void {
+    for (const toz of this.tozlar) {
+      if (!toz.parça.visible) continue;
+      toz.yaş += dt;
+      const t = toz.yaş / TOZ_ÖMRÜ;
+      if (t >= 1) {
+        toz.parça.visible = false;
+        continue;
+      }
+      toz.parça.position.addScaledVector(toz.hız, dt);
+      toz.parça.scale.setScalar(0.6 + t * 1.2);
+      toz.malzeme.opacity = 0.75 * (1 - t);
+    }
+  }
+
+  /** Binaya model verir: önce havuzdan, havuz boşsa yeni kurar. */
+  private modelAl(bina: Bina): BinaModeli {
+    const model = this.havuz.get(havuzAnahtarı(bina))?.pop() ?? this.modelKur(bina);
+    const { x, z } = bina.merkez;
+    model.yer.set(x, this.harita.zeminYüksekliği(x, z), z);
+    model.kök.position.copy(model.yer);
+    model.kök.rotation.y = binaYönü(this.harita, bina.merkez);
+    model.kök.visible = true;
+    model.gövde.rotation.z = 0;
+    this.modeller.set(bina.kimlik, model);
+    return model;
   }
 
   private modelKur(bina: Bina): BinaModeli {
     const kök = new Group();
-    const { x, z } = bina.merkez;
-    kök.position.set(x, this.harita.zeminYüksekliği(x, z), z);
-    kök.rotation.y = binaYönü(this.harita, bina.merkez);
-
     const { kök: gövde, alev } = binaGövdesiKur(bina.tür, bina.takım);
     const temel = temelKur(bina.boyut);
     const halka = new Mesh(halkaGeometrisi(bina.boyut), seçimMalzemesi);
@@ -314,10 +448,25 @@ export class BinaGörünümü {
     toplanmaBayrağı.visible = false;
     this.grup.add(toplanmaBayrağı);
 
-    const model: BinaModeli = { kök, gövde, alev, temel, halka, toplanmaBayrağı };
-    this.modeller.set(bina.kimlik, model);
-    return model;
+    return {
+      kök,
+      gövde,
+      alev,
+      temel,
+      halka,
+      toplanmaBayrağı,
+      anahtar: havuzAnahtarı(bina),
+      kare: 0,
+      yıkım: 0,
+      yıkımBoyu: 0,
+      yer: new Vector3(),
+      boyut: bina.boyut,
+    };
   }
+}
+
+function havuzAnahtarı(bina: Bina): string {
+  return `${bina.tür}:${bina.takım}`;
 }
 
 /** Binaların kapısı harita ortasına, yani karşı tarafa bakar. */

@@ -60,6 +60,8 @@ const KISAYOLLAR: readonly [MetinAnahtarı | { sabit: string }, MetinAnahtarı][
 ];
 
 const UYARI_SÜRESİ = 2200;
+/** Seçim değişmediğinde panelin içeriğinin denetlenme aralığı (ms). */
+const PANEL_DENETİM_ARALIĞI = 100;
 
 type KöylüDurumu =
   | "boşta"
@@ -82,8 +84,20 @@ export class Hud {
   private panelİmzası = "";
   private ilerlemeÇubuğu: HTMLElement | null = null;
   private yüzdeYazısı: HTMLElement | null = null;
+  private sonİlerleme = -1;
   private uyarıZamanlayıcısı = 0;
-  private öncekiMiktarlar: Partial<Record<KaynakCinsi, number>> = {};
+  /** Sayaçlara en son yazılan değerler; değişmeyen sayaç yeniden yazılmaz. */
+  private readonly sonSayılar = new Map<SayaçAdı, number>();
+  private readonly boştakiDeğeri: HTMLElement;
+  private sonBoştaki = -1;
+  /** Panelin içeriği en son ne zaman denetlendi; seçim değişmedikçe saniyede 10 kez yeter. */
+  private sonPanelDenetimi = 0;
+  private sonSeçimİzi: {
+    bina: Bina | null;
+    kaynak: KaroKonumu | null;
+    boyut: number;
+    yer: BinaTürü | null;
+  } = { bina: null, kaynak: null, boyut: -1, yer: null };
 
   constructor(
     private readonly çevirmen: Çevirmen,
@@ -94,6 +108,7 @@ export class Hud {
     this.uyarı = öğe("uyarı");
     this.boştakiDüğmesi = öğe("boştakiler") as HTMLButtonElement;
     this.boştakiDüğmesi.addEventListener("click", () => eylemler.boştakiniSeç());
+    this.boştakiDeğeri = this.boştakiDüğmesi.querySelector(".değer")!;
 
     for (const li of document.querySelectorAll<HTMLElement>(".sayaç")) {
       const cins = li.dataset["cins"] as SayaçAdı;
@@ -128,20 +143,33 @@ export class Hud {
    * doluysa oyuncu o binanın yerini seçiyordur ve panel bunu anlatır.
    */
   güncelle(seçim: Seçim, yerleştirilen: BinaTürü | null = null): void {
+    // Sayaçlar her karede okunur ama yazı yalnızca sayı değişince yeniden
+    // oluşturulur; değişmeyen değer için metin biçimlenmez, DOM'a dokunulmaz.
     const hazine = this.oyun.hazine(0);
     for (const cins of KAYNAK_CİNSLERİ) {
-      const miktar = hazine.miktar(cins);
-      const önceki = this.öncekiMiktarlar[cins];
+      const miktar = Math.floor(hazine.miktar(cins));
+      const önceki = this.sonSayılar.get(cins);
+      if (önceki === miktar) continue;
       this.sayaçYaz(cins, this.çevirmen.sayı(miktar), önceki !== undefined && miktar > önceki);
-      this.öncekiMiktarlar[cins] = miktar;
+      this.sonSayılar.set(cins, miktar);
     }
-    this.sayaçYaz("nüfus", `${this.oyun.nüfus(0)}/${this.oyun.nüfusSınırı(0)}`, false);
-    this.sayaçYaz("bölge", `${this.oyun.bölgeSayısı(0)}/${this.oyun.harita.bölgeSayısı}`, false);
+    const nüfus = this.oyun.nüfus(0);
+    const sınır = this.oyun.nüfusSınırı(0);
+    if (this.sonSayılar.get("nüfus") !== nüfus * 1000 + sınır) {
+      this.sonSayılar.set("nüfus", nüfus * 1000 + sınır);
+      this.sayaçYaz("nüfus", `${nüfus}/${sınır}`, false);
+    }
+    if (this.sonSayılar.get("bölge") !== this.oyun.binaSürümü) {
+      this.sonSayılar.set("bölge", this.oyun.binaSürümü);
+      this.sayaçYaz("bölge", `${this.oyun.bölgeSayısı(0)}/${this.oyun.harita.bölgeSayısı}`, false);
+    }
 
-    const boştaki = this.oyun.boştakiKöylüler(0).length;
-    const boştakiDeğeri = this.boştakiDüğmesi.querySelector(".değer")!;
-    if (boştakiDeğeri.textContent !== String(boştaki)) boştakiDeğeri.textContent = String(boştaki);
-    this.boştakiDüğmesi.classList.toggle("yok", boştaki === 0);
+    const boştaki = this.oyun.boştakiSayısı(0);
+    if (boştaki !== this.sonBoştaki) {
+      this.sonBoştaki = boştaki;
+      this.boştakiDeğeri.textContent = String(boştaki);
+      this.boştakiDüğmesi.classList.toggle("yok", boştaki === 0);
+    }
 
     this.paneliGüncelle(seçim, yerleştirilen);
   }
@@ -167,6 +195,27 @@ export class Hud {
   }
 
   private paneliGüncelle(seçim: Seçim, yerleştirilen: BinaTürü | null): void {
+    // Seçim değişince panel hemen denetlenir; değişmezse saniyede 10 kez yeter.
+    // Böylece panel imzası (bir metin) her karede yeniden oluşturulmaz.
+    const iz = this.sonSeçimİzi;
+    const seçimDeğişti =
+      iz.bina !== seçim.bina ||
+      iz.kaynak !== seçim.kaynak ||
+      iz.boyut !== seçim.birimler.size ||
+      iz.yer !== yerleştirilen;
+    const şimdi = performance.now();
+    if (seçimDeğişti || şimdi - this.sonPanelDenetimi > PANEL_DENETİM_ARALIĞI) {
+      iz.bina = seçim.bina;
+      iz.kaynak = seçim.kaynak;
+      iz.boyut = seçim.birimler.size;
+      iz.yer = yerleştirilen;
+      this.sonPanelDenetimi = şimdi;
+      this.paneliDenetle(seçim, yerleştirilen);
+    }
+    this.ilerlemeyiYaz(seçim);
+  }
+
+  private paneliDenetle(seçim: Seçim, yerleştirilen: BinaTürü | null): void {
     const imza = yerleştirilen
       ? `yerleştirme:${yerleştirilen}:${this.karşılarMı(BİNA_BİLGİSİ[yerleştirilen].maliyet)}`
       : this.imza(seçim);
@@ -174,23 +223,28 @@ export class Hud {
       this.panelİmzası = imza;
       this.ilerlemeÇubuğu = null;
       this.yüzdeYazısı = null;
+      this.sonİlerleme = -1;
       this.panel.replaceChildren(
         ...(yerleştirilen ? this.yerleştirmePaneli(yerleştirilen) : this.panelİçeriği(seçim)),
       );
     }
-    // İlerleme çubuğu her karede akar; paneli yeniden kurmaya gerek yok.
+  }
+
+  /** İlerleme çubuğu her karede akar; paneli yeniden kurmaya gerek yok. */
+  private ilerlemeyiYaz(seçim: Seçim): void {
     const bina = seçim.bina;
     if (!this.ilerlemeÇubuğu || !bina) return;
-    let oran = 0;
-    if (!bina.tamamlandı) {
-      oran = bina.ilerleme;
-      if (this.yüzdeYazısı) this.yüzdeYazısı.textContent = `%${Math.floor(oran * 100)}`;
-    } else {
-      const üretim = bina.kuyruk[0];
-      if (!üretim) return;
-      oran = 1 - üretim.kalanSüre / üretim.toplamSüre;
-    }
-    this.ilerlemeÇubuğu.style.transform = `scaleX(${oran.toFixed(3)})`;
+    const üretim = bina.kuyruk[0];
+    let oran: number;
+    if (!bina.tamamlandı) oran = bina.ilerleme;
+    else if (üretim) oran = 1 - üretim.kalanSüre / üretim.toplamSüre;
+    else return;
+    // Binde bir adımla yazılır; değişmeyen değer için yeni metin oluşturulmaz.
+    const binde = Math.round(oran * 1000);
+    if (binde === this.sonİlerleme) return;
+    this.sonİlerleme = binde;
+    this.ilerlemeÇubuğu.style.transform = `scaleX(${binde / 1000})`;
+    if (this.yüzdeYazısı) this.yüzdeYazısı.textContent = `%${Math.floor(binde / 10)}`;
   }
 
   private karşılarMı(maliyet: Maliyet): boolean {

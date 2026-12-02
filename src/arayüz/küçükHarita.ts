@@ -22,6 +22,11 @@ const TAKIM_RENKLERİ: Record<Takım, [number, number, number]> = {
   0: [61, 123, 224],
   1: [224, 80, 61],
 };
+/** Çizimde kullanılan renk yazıları bir kez oluşturulur, her karede yeniden yazılmaz. */
+const TAKIM_STİLLERİ: Record<Takım, { tam: string; yarım: string }> = {
+  0: { tam: "rgb(61 123 224)", yarım: "rgb(61 123 224 / 0.5)" },
+  1: { tam: "rgb(224 80 61)", yarım: "rgb(224 80 61 / 0.5)" },
+};
 
 /** Küçük haritanın oyundan ve kameradan istedikleri. */
 export interface KüçükHaritaBağlantısı {
@@ -46,7 +51,10 @@ export class KüçükHarita {
   /** Arazi, kaynak ve bölge katmanı; yalnızca değişince yeniden boyanır. */
   private readonly zemin: HTMLCanvasElement;
   private zeminEskidi = true;
-  private sonBölgeİmzası = "";
+  private sonBölgeSahipleri: readonly (Takım | null)[] | null = null;
+  /** Dönüşüm matrisi; yalnızca kamera dönünce yeniden hesaplanır. */
+  private matrisÖnbelleği: DOMMatrix | null = null;
+  private matrisAçısı = NaN;
   private sayaç = ÇİZİM_ARALIĞI;
   private sürükleniyor = false;
 
@@ -98,9 +106,10 @@ export class KüçükHarita {
     if (this.sayaç < ÇİZİM_ARALIĞI && !this.sürükleniyor) return;
     this.sayaç = 0;
 
-    const bölgeİmzası = this.oyun.bölgeSahipleri().join(",");
-    if (bölgeİmzası !== this.sonBölgeİmzası) {
-      this.sonBölgeİmzası = bölgeİmzası;
+    // Oyun, binalar değişmedikçe aynı sahipler dizisini verir.
+    const sahipler = this.oyun.bölgeSahipleri();
+    if (sahipler !== this.sonBölgeSahipleri) {
+      this.sonBölgeSahipleri = sahipler;
       this.zeminEskidi = true;
     }
     if (this.zeminEskidi) this.zeminiBoya();
@@ -146,13 +155,12 @@ export class KüçükHarita {
     ç.drawImage(this.zemin, 0, 0);
 
     for (const bina of this.oyun.binalar) {
-      const [r, g, b] = TAKIM_RENKLERİ[bina.takım];
-      ç.fillStyle = bina.tamamlandı ? `rgb(${r} ${g} ${b})` : `rgb(${r} ${g} ${b} / 0.5)`;
+      const stil = TAKIM_STİLLERİ[bina.takım];
+      ç.fillStyle = bina.tamamlandı ? stil.tam : stil.yarım;
       ç.fillRect(bina.x - 0.5, bina.z - 0.5, bina.boyut + 1, bina.boyut + 1);
     }
     for (const birim of this.oyun.birimler) {
-      const [r, g, b] = TAKIM_RENKLERİ[birim.takım];
-      ç.fillStyle = `rgb(${r} ${g} ${b})`;
+      ç.fillStyle = TAKIM_STİLLERİ[birim.takım].tam;
       ç.fillRect(birim.x - 1, birim.z - 1, 2, 2);
     }
 
@@ -179,8 +187,15 @@ export class KüçükHarita {
   }
 
   private matris(): DOMMatrix {
-    const { harita } = this.oyun;
     const açı = this.bağlantı.kameraAçısı();
+    if (this.matrisÖnbelleği && açı === this.matrisAçısı) return this.matrisÖnbelleği;
+    this.matrisAçısı = açı;
+    this.matrisÖnbelleği = this.matrisKur(açı);
+    return this.matrisÖnbelleği;
+  }
+
+  private matrisKur(açı: number): DOMMatrix {
+    const { harita } = this.oyun;
     const kenar = this.tuval.width;
     const ölçek = kenar / (Math.hypot(harita.genişlik, harita.derinlik) * 1.02);
     // Ekranın sağı (cos a, -sin a), ileri (-sin a, -cos a) yönündedir.

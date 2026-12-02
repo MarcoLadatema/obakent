@@ -76,20 +76,22 @@ export interface ToplamaOrtamı {
 /**
  * Köylüyü bir kaynak karosundan toplamaya gönderir. Karoda kaynak yoksa
  * `false` döner ve köylüye dokunmaz. Köylü başka cins bir yük taşıyorsa
- * o yük bırakılır (kaybolur); iki cins aynı sırtta taşınmaz.
+ * yük kaybolmaz: köylü önce en yakın oba ya da ambara gidip yükü bırakır,
+ * sonra yeni kaynağa döner. İki cins aynı sırtta taşınmaz.
  */
 export function toplamayaBaşlat(birim: Birim, harita: Harita, karo: KaroKonumu): boolean {
   if (birim.tür !== "köylü") return false;
   const tür = harita.kaynak(karo.x, karo.z);
   if (tür === null) return false;
   const cins = KAYNAĞIN_CİNSİ[tür];
-  if (birim.taşınan && birim.taşınan.cins !== cins) birim.taşınan = null;
+  const başkaYük =
+    birim.taşınan !== null && birim.taşınan.miktar > 0 && birim.taşınan.cins !== cins;
   birim.dur();
   birim.görev = {
     tür: "toplama",
     kaynak: { ...karo },
     cins,
-    aşama: "kaynağaGidiyor",
+    aşama: başkaYük ? "bırakmayaGidiyor" : "kaynağaGidiyor",
     yer: null,
     birikim: 0,
     bekleme: 0,
@@ -189,7 +191,14 @@ export function toplamaGüncelle(ortam: ToplamaOrtamı, birim: Birim, dt: number
       }
       const bina = enYakınBina(ortam, birim);
       if (!bina) {
-        birim.görev = null;
+        // Yük bırakılacak yer yok. Köylü başka cins bir kaynağa gidiyorsa eski yük
+        // bırakılır ki yeni kaynağı toplayabilsin; yoksa köylü yüküyle boşa çıkar.
+        if (görev.kaynakKalmadı || birim.taşınan.cins === görev.cins) {
+          birim.görev = null;
+        } else {
+          birim.taşınan = null;
+          görev.aşama = "kaynağaGidiyor";
+        }
         return;
       }
       if (bina.uzaklık(birim) <= BIRAKMA_ERİŞİMİ) {
