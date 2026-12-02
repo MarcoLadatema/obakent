@@ -3,8 +3,10 @@ import type { KaynakCinsi } from "../ekonomi/kaynak";
 import type { KurmaGörevi } from "../binalar/kurma";
 import type { ToplamaGörevi } from "../ekonomi/toplama";
 import type { BeklemeGörevi } from "../oyun/toplanmaAlanı";
+import type { SaldırıGörevi } from "../savaş/savaş";
+import { BİRİM_BİLGİSİ, type BirimBilgisi } from "./birimBilgisi";
 
-export type BirimTürü = "köylü";
+export type BirimTürü = "köylü" | "mızraklı" | "okçu" | "atlı" | "kılıçlı" | "şövalye" | "mancınık";
 
 /** 0: oyuncu, 1: rakip. */
 export type Takım = 0 | 1;
@@ -14,8 +16,14 @@ export interface DünyaNoktası {
   z: number;
 }
 
-/** Bir köylünün süren işi. */
-export type Görev = ToplamaGörevi | KurmaGörevi | BeklemeGörevi;
+/** Bir birimin süren işi. */
+export type Görev = ToplamaGörevi | KurmaGörevi | BeklemeGörevi | SaldırıGörevi;
+
+/** Askerden darbe alan köylünün kaçışı; süre dolunca eski işine döner. */
+export interface Kaçış {
+  kalan: number;
+  önceki: Görev | null;
+}
 
 /** Bir köylünün sırtındaki kaynak. */
 export interface Yük {
@@ -36,8 +44,16 @@ export class Birim {
   z: number;
   /** Bakış yönü (radyan, y ekseni etrafında). */
   yön = 0;
-  /** Kare başına birim/saniye. */
-  readonly hız = 2.4;
+  /** Saniyede yürüdüğü karo; türüne göre. */
+  readonly hız: number;
+  can: number;
+  /** Sonraki darbeye kalan süre; saldırmıyorken de geri sayar. */
+  saldırıSayacı = 0;
+  /** Boştaki askerin düşman taraması için sayaç. */
+  taramaSayacı = 0;
+  /** En son hasar aldığı oyun zamanı (saniye); can çubuğu buna bakar. */
+  sonHasar = -Infinity;
+  kaçış: Kaçış | null = null;
   /** Sıradaki ara noktalar; boşsa birim duruyordur. */
   private yol: DünyaNoktası[] = [];
   /** Köylünün süren işi (toplama ya da kurma); boşsa köylü boştadır ya da yalnızca yürüyordur. */
@@ -61,6 +77,12 @@ export class Birim {
   ) {
     this.x = konum.x;
     this.z = konum.z;
+    this.hız = BİRİM_BİLGİSİ[tür].hız;
+    this.can = BİRİM_BİLGİSİ[tür].can;
+  }
+
+  get bilgi(): BirimBilgisi {
+    return BİRİM_BİLGİSİ[this.tür];
   }
 
   /**

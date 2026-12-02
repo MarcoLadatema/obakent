@@ -33,21 +33,21 @@ describe("Birim modelleri", () => {
     const oyun = kur();
     const görünüm = new BirimGörünümü(oyun.harita);
     const a = oyun.birimYöneticisi.ekle("köylü", 0, { x: 5.5, z: 5.5 });
-    görünüm.güncelle(oyun.birimler, new Set(), 0.016, 0);
+    görünüm.güncelle(oyun.birimler, new Set(), 0.016, 0, 0);
     const kök = görünüm.grup.children[0]!;
     expect(görünüm.grup.children).toHaveLength(1);
 
     oyun.birimiKaldır(a);
     expect(a.canlı).toBe(false);
-    görünüm.güncelle(oyun.birimler, new Set(), 0.2, 0);
+    görünüm.güncelle(oyun.birimler, new Set(), 0.2, 0, 0);
     // Animasyon sürerken model hâlâ görünür ve devriliyor.
     expect(kök.visible).toBe(true);
-    for (let t = 0; t < 2; t += 0.1) görünüm.güncelle(oyun.birimler, new Set(), 0.1, t);
+    for (let t = 0; t < 2; t += 0.1) görünüm.güncelle(oyun.birimler, new Set(), 0.1, t, 0);
     expect(kök.visible).toBe(false);
 
     // Yeni birim havuzdaki modeli alır; sahneye yeni nesne eklenmez.
     oyun.birimYöneticisi.ekle("köylü", 0, { x: 7.5, z: 7.5 });
-    görünüm.güncelle(oyun.birimler, new Set(), 0.016, 3);
+    görünüm.güncelle(oyun.birimler, new Set(), 0.016, 3, 0);
     expect(görünüm.grup.children).toHaveLength(1);
     expect(kök.visible).toBe(true);
     expect(kök.position.x).toBeCloseTo(7.5);

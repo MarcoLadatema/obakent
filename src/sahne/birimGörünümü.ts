@@ -10,11 +10,14 @@ import {
   MeshStandardMaterial,
   OctahedronGeometry,
   RingGeometry,
+  TorusGeometry,
   type BufferGeometry,
+  type Material,
 } from "three";
-import type { Birim, Takım } from "../birimler/birim";
+import type { Birim, BirimTürü, Takım } from "../birimler/birim";
 import type { Harita } from "../dünya/harita";
 import { KAYNAK_CİNSLERİ, type KaynakCinsi } from "../ekonomi/kaynak";
+import { CanÇubuğu, ÇUBUK_GÖRÜNME_SÜRESİ } from "./canÇubuğu";
 
 export const TAKIM_RENKLERİ: Record<Takım, string> = {
   0: "#3d7be0",
@@ -41,6 +44,56 @@ const takımMalzemeleri: Record<Takım, MeshStandardMaterial> = {
   0: new MeshStandardMaterial({ color: TAKIM_RENKLERİ[0], roughness: 0.75, flatShading: true }),
   1: new MeshStandardMaterial({ color: TAKIM_RENKLERİ[1], roughness: 0.75, flatShading: true }),
 };
+function düzMalzeme(renk: string, ek: Partial<MeshStandardMaterial> = {}): MeshStandardMaterial {
+  return Object.assign(
+    new MeshStandardMaterial({ color: renk, roughness: 0.85, flatShading: true }),
+    ek,
+  );
+}
+const demir = düzMalzeme("#a3a3ad", { metalness: 0.3, roughness: 0.5 });
+const ahşap = düzMalzeme("#8a5a3b");
+const koyuAhşap = düzMalzeme("#5e3b26");
+const başlıkYeşili = düzMalzeme("#4f7a3a");
+const atKahvesi = düzMalzeme("#7a4f30");
+const atBeyazı = düzMalzeme("#d8d8de");
+const yeleMalzemesi = düzMalzeme("#3a2a1e");
+
+/** Asker ve atlı parçaları; her türün modeli bunlardan kurulur. */
+const parçalar = {
+  miğfer: new ConeGeometry(0.15, 0.13, 8).translate(0, 0.6, 0),
+  başlık: new ConeGeometry(0.16, 0.24, 8).translate(0, 0.62, -0.02),
+  mızrakSapı: new CylinderGeometry(0.018, 0.018, 0.95, 5).translate(0, 0.42, 0),
+  mızrakUcu: new ConeGeometry(0.04, 0.12, 5).translate(0, 0.95, 0),
+  yay: new TorusGeometry(0.24, 0.016, 4, 12, Math.PI).rotateZ(-Math.PI / 2),
+  kılıç: new BoxGeometry(0.035, 0.42, 0.06).translate(0, 0.28, 0),
+  kalkan: new CylinderGeometry(0.15, 0.15, 0.04, 10).rotateZ(Math.PI / 2),
+  sorguç: new BoxGeometry(0.03, 0.12, 0.12).translate(0, 0.72, 0),
+  // At
+  atGövdesi: new BoxGeometry(0.24, 0.24, 0.62).translate(0, 0.38, 0),
+  atBacağı: new BoxGeometry(0.07, 0.3, 0.07).translate(0, 0.15, 0),
+  atBoynu: new BoxGeometry(0.14, 0.3, 0.14),
+  atBaşı: new BoxGeometry(0.12, 0.12, 0.24),
+  yele: new BoxGeometry(0.04, 0.24, 0.1),
+  örtü: new BoxGeometry(0.3, 0.16, 0.5).translate(0, 0.36, 0),
+  // Mancınık
+  kasa: new BoxGeometry(0.46, 0.12, 0.8).translate(0, 0.2, 0),
+  tekerlek: new CylinderGeometry(0.13, 0.13, 0.06, 10).rotateZ(Math.PI / 2),
+  kol: new BoxGeometry(0.06, 0.06, 0.8).translate(0, 0, -0.35),
+  kepçe: new IcosahedronGeometry(0.09, 0),
+  dayanak: new BoxGeometry(0.06, 0.4, 0.06).translate(0, 0.42, 0.05),
+};
+
+/** Seçim halkasının ve can çubuğunun türe göre boyu. */
+const TÜR_ÖLÇÜLERİ: Record<BirimTürü, { halka: number; çubukY: number }> = {
+  köylü: { halka: 1, çubukY: 0.9 },
+  mızraklı: { halka: 1, çubukY: 1.12 },
+  okçu: { halka: 1, çubukY: 0.95 },
+  kılıçlı: { halka: 1, çubukY: 0.95 },
+  atlı: { halka: 1.5, çubukY: 1.25 },
+  şövalye: { halka: 1.55, çubukY: 1.35 },
+  mancınık: { halka: 1.6, çubukY: 1.0 },
+};
+
 const seçimMalzemesi = new MeshBasicMaterial({
   color: "#b8ff6a",
   transparent: true,
@@ -80,8 +133,12 @@ interface BirimModeli {
   kök: Group;
   /** Gövde, baş, şapka ve yük; toplarken birlikte öne eğilir. */
   beden: Group;
-  yükler: Record<KaynakCinsi, Mesh>;
+  /** Yalnızca köylüde: sırttaki yük modelleri. */
+  yükler: Record<KaynakCinsi, Mesh> | null;
   halka: Mesh;
+  çubuk: CanÇubuğu;
+  /** Havuz anahtarı: aynı tür ve takımın modelleri birbirinin yerine kullanılır. */
+  anahtar: string;
   /** Yumuşatılmış zemin yüksekliği; basamaklarda birim zıplamaz, süzülür. */
   y: number;
   /** Yürüme sallanmasının evresi; her birim farklı adımda başlar. */
@@ -111,18 +168,20 @@ export class BirimGörünümü {
   readonly grup = new Group();
   private readonly modeller = new Map<number, BirimModeli>();
   private readonly ölenler: BirimModeli[] = [];
-  private readonly havuz: Record<Takım, BirimModeli[]> = { 0: [], 1: [] };
+  private readonly havuz = new Map<string, BirimModeli[]>();
   private kareNo = 0;
 
   constructor(private readonly harita: Harita) {
     this.grup.name = "birimler";
   }
 
+  /** `oyunZamanı` can çubuğunun ne zamandır hasar almadığını ölçmek içindir. */
   güncelle(
     birimler: readonly Birim[],
     seçililer: ReadonlySet<Birim>,
     dt: number,
     zaman: number,
+    oyunZamanı: number,
   ): void {
     const kare = ++this.kareNo;
     for (const birim of birimler) {
@@ -136,18 +195,26 @@ export class BirimGörünümü {
         : 0;
       model.kök.position.set(birim.x, model.y + sallanma, birim.z);
       model.kök.rotation.y = açıYaklaştır(model.kök.rotation.y, birim.yön, dt * 14);
-      model.halka.visible = seçililer.has(birim);
+      const seçili = seçililer.has(birim);
+      model.halka.visible = seçili;
+      const enYüksek = birim.bilgi.can;
+      const çubukGörünür =
+        birim.can < enYüksek && (seçili || oyunZamanı - birim.sonHasar < ÇUBUK_GÖRÜNME_SÜRESİ);
+      model.çubuk.grup.visible = çubukGörünür || (seçili && birim.tür !== "köylü");
+      if (model.çubuk.grup.visible) model.çubuk.ayarla(birim.can / enYüksek);
       // Halka zıplamaz; hep zeminde kalır.
       model.halka.position.y = 0.02 - sallanma;
 
       // Çalışırken köylü ritmik biçimde öne eğilir: balta sallar, taş kırar, meyve toplar, çakar.
       const aşama = birim.görev?.aşama;
-      const çalışıyor = aşama === "topluyor" || aşama === "kuruyor";
+      const çalışıyor = aşama === "topluyor" || aşama === "kuruyor" || aşama === "vuruyor";
       const hedefEğim = çalışıyor ? Math.max(0, Math.sin(zaman * 7 + model.evre)) * 0.35 : 0;
       model.beden.rotation.x += (hedefEğim - model.beden.rotation.x) * Math.min(1, dt * 18);
 
-      for (const cins of KAYNAK_CİNSLERİ) {
-        model.yükler[cins].visible = birim.taşınan?.cins === cins && birim.taşınan.miktar > 0;
+      if (model.yükler) {
+        for (const cins of KAYNAK_CİNSLERİ) {
+          model.yükler[cins].visible = birim.taşınan?.cins === cins && birim.taşınan.miktar > 0;
+        }
       }
     }
 
@@ -158,7 +225,8 @@ export class BirimGörünümü {
         this.modeller.delete(kimlik);
         model.ölüm = 0;
         model.halka.visible = false;
-        for (const cins of KAYNAK_CİNSLERİ) model.yükler[cins].visible = false;
+        model.çubuk.grup.visible = false;
+        if (model.yükler) for (const cins of KAYNAK_CİNSLERİ) model.yükler[cins].visible = false;
         this.ölenler.push(model);
       }
     }
@@ -178,13 +246,15 @@ export class BirimGörünümü {
       if (model.ölüm < ÖLÜM_SÜRESİ) continue;
       model.kök.visible = false;
       this.ölenler.splice(i, 1);
-      this.havuz[model.takım].push(model);
+      const liste = this.havuz.get(model.anahtar) ?? [];
+      liste.push(model);
+      this.havuz.set(model.anahtar, liste);
     }
   }
 
   /** Birime model verir: önce takımının havuzundan, havuz boşsa yeni kurar. */
   private modelAl(birim: Birim): BirimModeli {
-    const model = this.havuz[birim.takım].pop();
+    const model = this.havuz.get(`${birim.tür}:${birim.takım}`)?.pop();
     if (!model) return this.modelKur(birim);
     model.kök.visible = true;
     model.beden.rotation.set(0, 0, 0);
@@ -197,33 +267,16 @@ export class BirimGörünümü {
 
   private modelKur(birim: Birim): BirimModeli {
     const kök = new Group();
-    const beden = new Group();
-    const parçalar: Mesh[] = [
-      new Mesh(gövdeGeometrisi, takımMalzemeleri[birim.takım]),
-      new Mesh(başGeometrisi, tenMalzemesi),
-      new Mesh(şapkaKenarı, şapkaMalzemesi),
-      new Mesh(şapkaTepesi, şapkaMalzemesi),
-    ];
-    const yükler = {} as Record<KaynakCinsi, Mesh>;
-    for (const cins of Object.keys(yükModelleri) as KaynakCinsi[]) {
-      const { geometri, malzeme } = yükModelleri[cins];
-      const yük = new Mesh(geometri, malzeme);
-      // Sırtta, omuz hizasında taşınır.
-      yük.position.set(0, 0.3, -0.2);
-      yük.visible = false;
-      yükler[cins] = yük;
-      parçalar.push(yük);
-    }
-    for (const parça of parçalar) {
-      parça.castShadow = true;
-      parça.receiveShadow = true;
-    }
-    beden.add(...parçalar);
+    const { beden, yükler } = birimBedeniKur(birim.tür, birim.takım);
+    const ölçü = TÜR_ÖLÇÜLERİ[birim.tür];
 
     const halka = new Mesh(halkaGeometrisi, seçimMalzemesi);
     halka.visible = false;
     halka.renderOrder = 1;
-    kök.add(halka, beden);
+    halka.scale.setScalar(ölçü.halka);
+    const çubuk = new CanÇubuğu(birim.takım, birim.tür === "köylü" ? 0.5 : 0.6);
+    çubuk.grup.position.y = ölçü.çubukY;
+    kök.add(halka, beden, çubuk.grup);
     this.grup.add(kök);
 
     const model: BirimModeli = {
@@ -231,6 +284,8 @@ export class BirimGörünümü {
       beden,
       yükler,
       halka,
+      çubuk,
+      anahtar: `${birim.tür}:${birim.takım}`,
       y: this.harita.zeminYüksekliği(birim.x, birim.z),
       evre: birim.kimlik * 1.7,
       takım: birim.takım,
@@ -240,6 +295,127 @@ export class BirimGörünümü {
     this.modeller.set(birim.kimlik, model);
     return model;
   }
+}
+
+function parça(geometri: BufferGeometry, malzeme: Material, x = 0, y = 0, z = 0): Mesh {
+  const m = new Mesh(geometri, malzeme);
+  m.position.set(x, y, z);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  return m;
+}
+
+/** Ayakta duran bir kişi: takım renginde gövde ve baş. Atlı için yukarı taşınır. */
+function kişi(takım: Takım, y = 0): Group {
+  const g = new Group();
+  g.position.y = y;
+  g.add(parça(gövdeGeometrisi, takımMalzemeleri[takım]), parça(başGeometrisi, tenMalzemesi));
+  return g;
+}
+
+/** At: gövde, dört bacak, boyun, baş ve yele. Burnu +z yönüne bakar. */
+function at(malzeme: Material): Group {
+  const g = new Group();
+  g.add(parça(parçalar.atGövdesi, malzeme));
+  for (const [x, z] of [
+    [-0.08, 0.22],
+    [0.08, 0.22],
+    [-0.08, -0.22],
+    [0.08, -0.22],
+  ] as const) {
+    g.add(parça(parçalar.atBacağı, malzeme, x, 0, z));
+  }
+  const boyun = parça(parçalar.atBoynu, malzeme, 0, 0.58, 0.3);
+  boyun.rotation.x = 0.5;
+  const baş = parça(parçalar.atBaşı, malzeme, 0, 0.7, 0.42);
+  const yele = parça(parçalar.yele, yeleMalzemesi, 0, 0.6, 0.26);
+  yele.rotation.x = 0.5;
+  g.add(boyun, baş, yele);
+  return g;
+}
+
+/** Bir birim türünün bedeni (hareket eden kısmı); köylüde sırttaki yükler de. */
+function birimBedeniKur(
+  tür: BirimTürü,
+  takım: Takım,
+): { beden: Group; yükler: Record<KaynakCinsi, Mesh> | null } {
+  const beden = new Group();
+  switch (tür) {
+    case "köylü": {
+      beden.add(
+        kişi(takım),
+        parça(şapkaKenarı, şapkaMalzemesi),
+        parça(şapkaTepesi, şapkaMalzemesi),
+      );
+      const yükler = {} as Record<KaynakCinsi, Mesh>;
+      for (const cins of Object.keys(yükModelleri) as KaynakCinsi[]) {
+        const { geometri, malzeme } = yükModelleri[cins];
+        // Sırtta, omuz hizasında taşınır.
+        const yük = parça(geometri, malzeme, 0, 0.3, -0.2);
+        yük.visible = false;
+        yükler[cins] = yük;
+        beden.add(yük);
+      }
+      return { beden, yükler };
+    }
+    case "mızraklı":
+      beden.add(
+        kişi(takım),
+        parça(parçalar.miğfer, demir),
+        parça(parçalar.mızrakSapı, ahşap, 0.2, 0, 0.05),
+        parça(parçalar.mızrakUcu, demir, 0.2, 0, 0.05),
+      );
+      break;
+    case "okçu": {
+      const yay = parça(parçalar.yay, koyuAhşap, 0.2, 0.34, 0.08);
+      beden.add(kişi(takım), parça(parçalar.başlık, başlıkYeşili), yay);
+      break;
+    }
+    case "kılıçlı": {
+      const kalkan = parça(parçalar.kalkan, takımMalzemeleri[takım], -0.2, 0.24, 0.06);
+      beden.add(
+        kişi(takım),
+        parça(parçalar.miğfer, demir),
+        parça(parçalar.kılıç, demir, 0.2, 0, 0.08),
+        kalkan,
+      );
+      break;
+    }
+    case "atlı":
+    case "şövalye": {
+      const şövalye = tür === "şövalye";
+      beden.add(at(şövalye ? atBeyazı : atKahvesi));
+      if (şövalye) beden.add(parça(parçalar.örtü, takımMalzemeleri[takım]));
+      const binici = kişi(takım, 0.42);
+      binici.add(parça(parçalar.miğfer, demir));
+      if (şövalye) binici.add(parça(parçalar.sorguç, takımMalzemeleri[takım]));
+      binici.add(
+        parça(parçalar.mızrakSapı, ahşap, 0.2, -0.1, 0.1),
+        parça(parçalar.mızrakUcu, demir, 0.2, -0.1, 0.1),
+      );
+      beden.add(binici);
+      break;
+    }
+    case "mancınık": {
+      beden.add(parça(parçalar.kasa, ahşap));
+      for (const [x, z] of [
+        [-0.25, 0.28],
+        [0.25, 0.28],
+        [-0.25, -0.28],
+        [0.25, -0.28],
+      ] as const) {
+        beden.add(parça(parçalar.tekerlek, koyuAhşap, x, 0.13, z));
+      }
+      beden.add(parça(parçalar.dayanak, koyuAhşap));
+      const kol = parça(parçalar.kol, ahşap, 0, 0.6, 0.1);
+      kol.rotation.x = -0.5;
+      kol.add(parça(parçalar.kepçe, demir, 0, 0.05, -0.75));
+      // Takım rengi küçük bir bayrakla gösterilir.
+      beden.add(kol, parça(parçalar.kalkan, takımMalzemeleri[takım], 0.25, 0.32, -0.2));
+      break;
+    }
+  }
+  return { beden, yükler: null };
 }
 
 /** Bir açıyı hedef açıya en kısa yönden yaklaştırır. */

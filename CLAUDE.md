@@ -18,7 +18,7 @@ Tasarımın tek kaynağı `Documentation/OyunTasarımı.md`'dir. Kapsam dışı 
 ## Kurallar
 
 - **Adlandırma:** Sınıf, metot, değişken, dosya adları ve yorumlar Türkçedir; Türkçe karakter kullanılır (`haritaÜreteci.ts`, `seçililer`). Three.js, DOM ve TypeScript'in kendi API adları olduğu gibi kalır.
-- **Mantık ve görünüm ayrıdır.** `çekirdek/`, `dünya/`, `yolBulma/`, `birimler/`, `binalar/`, `ekonomi/`, `çağlar/`, `oyun/` Three.js'e bağımlı olamaz; testler bu katmanı sınar. Çizim `sahne/`, girdi `girdi/`, DOM arayüzü `arayüz/` altındadır.
+- **Mantık ve görünüm ayrıdır.** `çekirdek/`, `dünya/`, `yolBulma/`, `birimler/`, `binalar/`, `ekonomi/`, `çağlar/`, `savaş/`, `oyun/` Three.js'e bağımlı olamaz; testler bu katmanı sınar. Çizim `sahne/`, girdi `girdi/`, DOM arayüzü `arayüz/` altındadır.
 - **Rastgelelik tohumludur.** Oyun mantığı `Math.random` kullanmaz; `Rastgele` sınıfını kullanır. Aynı tohum aynı haritayı vermelidir (testi var).
 - **Arayüz metni HTML'e ya da koda gömülmez.** Her metin `src/arayüz/diller/tr.json` ve `en.json` içindedir; iki dosyanın anahtarları derleme anında karşılaştırılır.
 - **Varlık yolları `base: "/obakent/"` ile çalışmalıdır.** Kök-göreli mutlak yol (`/model.glb`) yazılmaz; Vite'ın `import` ya da `import.meta.env.BASE_URL` yolu kullanılır.
@@ -36,7 +36,7 @@ Oyun saniyede 60 kare çizer; her karede çalışan kodun ürettiği çöp, çö
 - **Three.js nesneleri havuzdan gelir.** Ölen birimin, yıkılan binanın modeli silinmez: animasyonu bitince gizlenip türüne göre havuza döner, yeni gelen önce havuzdan alır. Hedef işaretleri ve toz parçaları açılışta kurulan sabit havuzlardır. Geometri ve malzeme paylaşılır; yalnızca saydamlığı tek tek değişen nesnelerin kendi malzemesi vardır.
 - **DOM'a yalnızca değişen yazılır.** Sayaçlar değeri değişince biçimlenir; panel seçim değişince hemen, değişmezse saniyede 10 kez denetlenir.
 - **Yol aramasının kare bütçesi vardır** (`KARE_BÜTÇESİ`). Bütçe bitince iş mantığı yol istemeyi sonraki kareye bırakır; yeni bir yol isteyen kod `yolBütçesiVarMı()` ile sorar.
-- **Bellek ölçümü:** oyun mantığı uzun süre çalıştırıldığında yığın büyümemelidir (20 dakikalık simülasyonda 10–11 MB arası sabit kaldı). Büyük bir değişiklikten sonra bu ölçüm tekrarlanır.
+- **Bellek ölçümü:** oyun mantığı uzun süre çalıştırıldığında yığın büyümemelidir. 4. fazda 20 dakikalık simülasyonda 10,4–11,0 MB arasında kaldı; 5a'da iki taraf geçici rakip kuralıyla savaşırken 45 dakikada 11,4 MB civarında düzleşti. Büyük bir değişiklikten sonra bu ölçüm tekrarlanır.
 
 ## Girdi düzeni: fare ve dokunmatik
 

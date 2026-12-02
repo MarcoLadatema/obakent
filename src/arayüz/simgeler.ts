@@ -1,4 +1,5 @@
 import type { BinaTürü } from "../binalar/bina";
+import type { BirimTürü } from "../birimler/birim";
 import type { GeliştirmeAdı } from "../çağlar/geliştirme";
 import type { KaynakCinsi } from "../ekonomi/kaynak";
 
@@ -82,6 +83,85 @@ export const BİNA_SİMGELERİ: Record<BinaTürü, string> = {
      <path d="M2 9.5 8.5 4.5 15 9.5Z" fill="#6b4a32"/>
      <rect x="13" y="3" width="2.6" height="7" fill="#6e6e78"/>
      <path d="M10 13h7.5l-1.6 2H11.6Z M12.3 15h3.4v1.6h-3.4Z" fill="#3e3e46"/>`,
+  ),
+  kışla: çerçeve(
+    `<rect x="2.5" y="8.5" width="15" height="8" fill="#b07a4f"/>
+     <path d="M1.5 9 10 4l8.5 5Z" fill="#6b4a32"/>
+     <rect x="8.4" y="11.5" width="3.2" height="5" fill="#4a3424"/>
+     <path d="M4.5 16.5V5.5M15.5 16.5V5.5" stroke="#9b9ba6" stroke-width="1.1"/>
+     <path d="M3.8 6.5 4.5 4l.7 2.5ZM14.8 6.5l.7-2.5.7 2.5Z" fill="#c3c3cc"/>`,
+  ),
+  atışAlanı: çerçeve(
+    `<path d="M2 16.5h16" stroke="#8a5a3b" stroke-width="1.5"/>
+     <circle cx="13" cy="9.5" r="5" fill="#f3ead6" stroke="#b5463c" stroke-width="1.4"/>
+     <circle cx="13" cy="9.5" r="2" fill="#b5463c"/>
+     <path d="M2.5 12 12 9.5" stroke="#6b4a32" stroke-width="1"/>
+     <path d="M12 9.5 9.6 9.2l.6 1.6Z" fill="#6e6e78"/>`,
+  ),
+  ahır: çerçeve(
+    `<rect x="2.5" y="9" width="15" height="7.5" fill="#9a6440"/>
+     <path d="M1.5 9.5 10 4.5l8.5 5Z" fill="#c9a46a"/>
+     <path d="M7 16.5v-4.5h6v4.5" fill="#4a3424"/>
+     <path d="M7 12l6 4.5M13 12l-6 4.5" stroke="#c9a46a" stroke-width=".9"/>`,
+  ),
+  gözcüKulesi: çerçeve(
+    `<path d="M7 18 8 7h4l1 11Z" fill="#a3a3ad"/>
+     <rect x="5.5" y="4" width="9" height="3.5" fill="#8a8a94"/>
+     <path d="M5.5 4V2.5h1.8V4M9.1 4V2.5h1.8V4M12.7 4V2.5h1.8V4" fill="#8a8a94"/>
+     <rect x="9.1" y="10" width="1.8" height="2.6" fill="#3e3e46"/>`,
+  ),
+  kale: çerçeve(
+    `<rect x="3" y="8" width="14" height="9.5" fill="#a3a3ad"/>
+     <rect x="1.5" y="5" width="4" height="12.5" fill="#8a8a94"/>
+     <rect x="14.5" y="5" width="4" height="12.5" fill="#8a8a94"/>
+     <path d="M1.5 5V3.5h1.3V5M4.2 5V3.5h1.3V5M14.5 5V3.5h1.3V5M17.2 5V3.5h1.3V5" fill="#8a8a94"/>
+     <path d="M8 17.5v-4a2 2 0 0 1 4 0v4Z" fill="#4a3424"/>
+     <path d="M10 8V2.5" stroke="#6b4a32" stroke-width=".9"/>
+     <path d="M10 2.5h4l-1.2 1.3L14 5h-4Z" fill="#3d7be0"/>`,
+  ),
+};
+
+/** Birim simgeleri: başı, takım renginde gövdesi ve elindeki silahı. */
+const kişi = (silah: string, başlık = "") =>
+  çerçeve(
+    `<path d="M5.5 18c.3-3.6 2-5.4 4.5-5.4s4.2 1.8 4.5 5.4Z" fill="#3d7be0"/>
+     <circle cx="10" cy="9.6" r="3" fill="#f2c79b"/>${başlık}${silah}`,
+  );
+const miğfer = `<path d="M6.8 9.2a3.2 3.2 0 0 1 6.4 0Z" fill="#9b9ba6"/>`;
+const atlıÇizimi = (renk: string, başlık: string) =>
+  çerçeve(
+    `<path d="M3 13.5c0-2 1.4-3 3.4-3h6.4l2.6-2.6 1.8.8-1 3c.5.6.8 1.3.8 2.1v.2H3Z" fill="${renk}"/>
+     <path d="M4.5 14v4M7 14v4M12 14v4M14.5 14v4" stroke="${renk}" stroke-width="1.4"/>
+     <path d="M7 10.5c0-2 1.3-3.3 3-3.3s3 1.3 3 3.3Z" fill="#3d7be0"/>
+     <circle cx="10" cy="5" r="2.1" fill="#f2c79b"/>${başlık}`,
+  );
+
+export const BİRİM_SİMGELERİ: Record<BirimTürü, string> = {
+  köylü: KÖYLÜ_SİMGESİ,
+  mızraklı: kişi(
+    `<path d="M15.5 18V3.5" stroke="#8a5a3b" stroke-width="1.1"/><path d="M14.6 4.5 15.5 1.5l.9 3Z" fill="#c3c3cc"/>`,
+    miğfer,
+  ),
+  okçu: kişi(
+    `<path d="M15 3.5a8 8 0 0 1 0 13" fill="none" stroke="#8a5a3b" stroke-width="1.3"/><path d="M15 3.5v13" stroke="#e6d3ae" stroke-width=".6"/>`,
+    `<path d="M6.8 9.6a3.2 3.6 0 0 1 6.4 0l-.6-1.8a2.6 2.6 0 0 0-5.2 0Z" fill="#4f7a3a"/>`,
+  ),
+  atlı: atlıÇizimi("#9a6440", `<path d="M7.9 5a2.1 2.1 0 0 1 4.2 0Z" fill="#9b9ba6"/>`),
+  kılıçlı: kişi(
+    `<path d="M15.5 15.5 15.5 6" stroke="#c3c3cc" stroke-width="1.3"/><path d="M13.8 14h3.4" stroke="#6b4a32" stroke-width="1.2"/>
+     <circle cx="5" cy="14.5" r="3" fill="#e0503d" stroke="#6b4a32" stroke-width=".8"/>`,
+    miğfer,
+  ),
+  şövalye: atlıÇizimi(
+    "#d8d8de",
+    `<path d="M7.7 5.4a2.3 2.6 0 0 1 4.6 0V6H7.7Z" fill="#6e6e78"/><path d="M10 2.4V1" stroke="#e0503d" stroke-width="1.2"/>`,
+  ),
+  mancınık: çerçeve(
+    `<rect x="2.5" y="11.5" width="15" height="2.6" fill="#8a5a3b"/>
+     <circle cx="5" cy="15.5" r="2" fill="#6b4a32"/><circle cx="15" cy="15.5" r="2" fill="#6b4a32"/>
+     <path d="M8 11.5 15.5 3" stroke="#9a6440" stroke-width="1.5"/>
+     <circle cx="15.5" cy="3" r="1.6" fill="#9b9ba6"/>
+     <path d="M6 11.5 9 7.5l3 4" fill="none" stroke="#6b4a32" stroke-width="1.2"/>`,
   ),
 };
 

@@ -38,7 +38,12 @@ export interface KurmaGörevi {
   yer: DuruşYeri | null;
   bekleme: number;
   denemeler: number;
+  /** Bitmiş ve hasar görmüş binayı onarıyor; temeli kurmuyor. */
+  onarım: boolean;
 }
+
+/** Onarımın bedeli: binanın tam canını onarmak, bedelinin bu kadarıdır. */
+export const ONARIM_BEDEL_ORANI = 0.5;
 
 /** Kurma mantığının oyundan ihtiyaç duyduğu her şey. */
 export type KurmaOrtamı = ToplamaOrtamı;
@@ -47,7 +52,36 @@ export type KurmaOrtamı = ToplamaOrtamı;
 export function kurmayaBaşlat(birim: Birim, bina: Bina): boolean {
   if (birim.tür !== "köylü" || bina.tamamlandı || bina.takım !== birim.takım) return false;
   birim.dur();
-  birim.görev = { tür: "kurma", bina, aşama: "temeleGidiyor", yer: null, bekleme: 0, denemeler: 0 };
+  birim.görev = {
+    tür: "kurma",
+    bina,
+    aşama: "temeleGidiyor",
+    yer: null,
+    bekleme: 0,
+    denemeler: 0,
+    onarım: false,
+  };
+  return true;
+}
+
+/** Bina bitmiş ve canı eksik mi? Onarılabilecek bina budur. */
+export function hasarlıMı(bina: Bina): boolean {
+  return bina.tamamlandı && !bina.kaldırıldı && bina.can < bina.enYüksekCan - 0.01;
+}
+
+/** Köylüyü kendi tarafının hasarlı bitmiş binasını onarmaya yollar. */
+export function onarmayaBaşlat(birim: Birim, bina: Bina): boolean {
+  if (birim.tür !== "köylü" || bina.takım !== birim.takım || !hasarlıMı(bina)) return false;
+  birim.dur();
+  birim.görev = {
+    tür: "kurma",
+    bina,
+    aşama: "temeleGidiyor",
+    yer: null,
+    bekleme: 0,
+    denemeler: 0,
+    onarım: true,
+  };
   return true;
 }
 
@@ -78,7 +112,12 @@ export function kurmaGüncelle(ortam: KurmaOrtamı, birim: Birim, dt: number): v
     birim.görev = null;
     return;
   }
-  if (görev.bina.tamamlandı) {
+  if (görev.onarım) {
+    if (!hasarlıMı(görev.bina)) {
+      onarımBitti(ortam, birim, görev.bina);
+      return;
+    }
+  } else if (görev.bina.tamamlandı) {
     kurmaBitti(ortam, birim, görev.bina);
     return;
   }
@@ -150,6 +189,13 @@ export function kurmaBitti(ortam: KurmaOrtamı, birim: Birim, biten: Bina): void
     }
   }
   if (kaynak) toplamayaBaşlat(birim, ortam.harita, kaynak);
+}
+
+/** Onarım bitti: tarlayı onaran köylü tarlada çalışmaya başlar, öteki boşa çıkar. */
+function onarımBitti(ortam: KurmaOrtamı, birim: Birim, bina: Bina): void {
+  birim.dur();
+  birim.görev = null;
+  if (bina.tür === "tarla" && !bina.kaldırıldı) tarlayaBaşlat(ortam, birim, bina);
 }
 
 /**

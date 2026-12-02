@@ -41,14 +41,14 @@ Hedef: oyuncu Tunç Çağı'na 4. dakika, Demir Çağı'na 9. dakika, Orta Çağ
 
 ### Çağlara göre açılanlar
 
-| Çağ        | Binalar (4. faz)  | Geliştirmeler (4. faz) | Askerî içerik (5. faz)     |
-| ---------- | ----------------- | ---------------------- | -------------------------- |
-| Taş Devri  | Oba, çadır, ambar |                        | Mızraklılar                |
-| Tunç Çağı  | Tarla, değirmen   | Sepet, saban           | Kışla, okçular             |
-| Demir Çağı | Demirci           | Balta, kazma           | Kılıçlılar, gözcü kulesi   |
-| Orta Çağ   |                   | Heybe, pulluk          | Kale, şövalyeler, mancınık |
+| Çağ        | Binalar (4. faz)  | Geliştirmeler (4. faz) | Askerî içerik (5. faz)       |
+| ---------- | ----------------- | ---------------------- | ---------------------------- |
+| Taş Devri  | Oba, çadır, ambar |                        | Kışla, mızraklı              |
+| Tunç Çağı  | Tarla, değirmen   | Sepet, saban           | Atış alanı, okçu, ahır, atlı |
+| Demir Çağı | Demirci           | Balta, kazma           | Kılıçlı, gözcü kulesi        |
+| Orta Çağ   |                   | Heybe, pulluk          | Kale, şövalye, mancınık      |
 
-Askerî binalar ve birimler 5. fazda bu tablodaki çağlarına bağlanır; 5. fazda gelen binalar da çağ şartında sayılır.
+Askerî binalar da çağ şartında sayılır. Üstünlük üçgeninin erken çağda işlemesi için atlı Tunç Çağı'nda gelir; kışla Taş Devri'ndedir.
 
 ### Geliştirmeler
 
@@ -156,7 +156,59 @@ Boşta kalan köylüler olduğu yerde durmaz; kendi bölgesindeki obanın yakın
 - Toplanma alanındaki köylü boşta sayılır: boştaki sayacında görünür ve yeni iş verilince alandan ayrılır.
 - Alanın üstüne bina kurulursa alan yeniden seçilir.
 
-**Zafer koşulu:** tek bir koşul vardır, rakibi yok etmek: bütün binaları yıkılan ve bütün birimleri ölen taraf kaybeder. Bölgeler zafer getirmez; kaynak, nüfus ve yer sağlar.
+## Savaş
+
+### Birimler
+
+| Birim    | Çağ   | Bina       | Bedel                 | Süre  | Can | Saldırı | Aralık | Menzil | Zırh (yakın/ok) | Hız | Üstünlük    | Binaya |
+| -------- | ----- | ---------- | --------------------- | ----- | --- | ------- | ------ | ------ | --------------- | --- | ----------- | ------ |
+| Köylü    | Taş   | Oba        | 50 yiyecek            | 10 sn | 25  | 3       | 1,5 sn | Yakın  | 0/0             | 2,4 |             | 2      |
+| Mızraklı | Taş   | Kışla      | 35 yiyecek, 20 odun   | 18 sn | 45  | 4       | 1,5 sn | Yakın  | 0/0             | 2,4 | Atlıya +12  | 3      |
+| Okçu     | Tunç  | Atış alanı | 30 odun, 30 altın     | 22 sn | 30  | 4       | 2 sn   | 5      | 0/0             | 2,4 | Piyadeye +4 | 1      |
+| Atlı     | Tunç  | Ahır       | 80 yiyecek, 40 altın  | 25 sn | 80  | 6       | 1,8 sn | Yakın  | 0/2             | 3,6 | Okçuya +6   | 4      |
+| Kılıçlı  | Demir | Kışla      | 60 yiyecek, 25 altın  | 20 sn | 70  | 8       | 1,5 sn | Yakın  | 1/1             | 2,4 |             | 8      |
+| Şövalye  | Orta  | Ahır       | 100 yiyecek, 80 altın | 30 sn | 130 | 10      | 1,8 sn | Yakın  | 2/3             | 3,4 | Okçuya +8   | 10     |
+| Mancınık | Orta  | Kale       | 200 odun, 150 altın   | 40 sn | 60  | 14      | 5 sn   | 9      | 0/6             | 1,2 |             | 120    |
+
+- **Hasar** = saldırı + üstünlük − hedefin o saldırı türüne zırhı; en az 1. Okçu ve mancınık uzaktan (ok) vurur, ötekiler yakından.
+- **Üstünlük üçgeni:** mızraklı atlıyı, atlı okçuyu, okçu piyadeyi (mızraklı ve kılıçlı) yener. Atlı ve şövalye "atlı" sayılır. Kılıçlı genel piyadedir, mancınık bina yıkar.
+- Binaya verilen hasar tablonun son sütunundaki sabit değerdir; zırh uygulanmaz.
+- Her birim 1 nüfus tutar. Üretim binasının sırası köylü üretimiyle aynı kurallara uyar.
+
+### Askerî binalar
+
+| Bina         | Çağ   | Alan  | Bedel            | Kurma  | Can  | Görevi                                              |
+| ------------ | ----- | ----- | ---------------- | ------ | ---- | --------------------------------------------------- |
+| Kışla        | Taş   | 3 × 3 | 150 odun         | 40 sn  | 450  | Mızraklı, Demir Çağı'nda kılıçlı üretir             |
+| Atış alanı   | Tunç  | 3 × 3 | 150 odun         | 40 sn  | 400  | Okçu üretir                                         |
+| Ahır         | Tunç  | 3 × 3 | 175 odun         | 45 sn  | 450  | Atlı, Orta Çağ'da şövalye üretir                    |
+| Gözcü kulesi | Demir | 1 × 1 | 125 taş, 50 odun | 50 sn  | 400  | Ok atar (6 hasar, menzil 7, 2 sn)                   |
+| Kale         | Orta  | 4 × 4 | 600 taş          | 120 sn | 1500 | Ok atar (10 hasar, menzil 8, 2 sn), mancınık üretir |
+
+Ekonomi binalarının canı: oba 600, çadır 150, ambar 250, tarla 100, değirmen 250, demirci 300. Temelin canı ilerlemesiyle orantılıdır (en az %10) ve kuruldukça artar.
+
+Kısayollar: `R` kışla, `F` atış alanı, `G` ahır, `Y` gözcü kulesi, `U` kale. Seçili binada `K` ilk birimi, `L` ikinci birimi üretir.
+
+### Savaşma
+
+- **Saldırı komutu:** seçili birimlerle düşman birimine ya da binasına sağ tıklamak (dokunmatikte Emir ver ile dokunmak) saldırtır. Birim menzile girene kadar yürür, sonra vurur. Hedef ölünce 6 karo içindeki en yakın düşman birimine geçer; yoksa durur.
+- **Kendiliğinden savaş:** boştaki asker 6 karo içinde düşman birimi görürse saldırır. Bu kovalamada başladığı yerden 10 karo uzaklaşırsa bırakır ve yerine döner.
+- **Köylüler:** askerden darbe alan köylü en yakın obasına doğru kaçar, 5 saniye darbe almazsa işine döner. Köylüden darbe alan köylü karşılık verir. Köylü de sağ tıkla saldırtılabilir.
+- **Binalar ok atar:** bitmiş oba (4 hasar, menzil 6, 2 sn), gözcü kulesi ve kale menzildeki en yakın düşman birimine ok atar.
+- **Can çubuğu:** hasar almış ya da seçili birim ve binanın üstünde görünür.
+- Canı biten birim ölür, binası yıkılır. Düşmanın yıktığı binanın bedeli geri verilmez; sırasındaki işlerin bedeli geri verilir. Köylüler hasarlı binayı onarabilir (aşağıda).
+
+### Onarım
+
+- Köylü seçiliyken kendi hasarlı bitmiş binasına sağ tıklamak (dokunmatikte Emir ver ile dokunmak) onu onarmaya yollar. Oba toplanma noktası hasarlı bir binadaysa yeni köylü de onarmaya katılır.
+- Tek köylü binayı, sıfırdan kurma süresi içinde tam cana getirecek hızla onarır; her ek köylü kurmadaki gibi tek köylünün %60'ı kadar hız katar.
+- Binayı tam onarmak bedelinin yarısını tutar; bedel onarıldıkça azar azar düşer. Hazine yetmezse onarım durur ve panelde yazar.
+- Yalnızca bitmiş bina onarılır; yarım temelin canı zaten kuruldukça artar. Onarım bitince köylü boşa çıkar; tarlayı onaran köylü tarlada çalışmaya başlar.
+- Hasarlı bina seçilince panelde onaran köylü sayısı ya da nasıl onarılacağı görünür.
+
+### Zafer
+
+Tek bir koşul vardır, rakibi yok etmek: bütün binaları (temeller dahil) yıkılan ve bütün birimleri ölen taraf kaybeder. Maç bitince oyun durur; "Kazandın" ya da "Kaybettin" yazısı, maç süresi ve "Yeni maç" düğmesi görünür. Bölgeler zafer getirmez; kaynak, nüfus ve yer sağlar.
 
 ## Harita
 
@@ -167,7 +219,16 @@ Boşta kalan köylüler olduğu yerde durmaz; kendi bölgesindeki obanın yakın
 
 ## Yapay zekâ
 
-5. faza kadar rakip yalnızca geçici bir kuralla oynar: boşta kalan köylüleri birkaç saniyede bir, hazinede en az olan kaynağın en yakın karosuna gönderilir (`src/oyun/rakipYerTutucusu.ts`). Rakip bu sürede bina kurmaz. Gerçek yapay zekâ gelince bu kural silinir.
+5. faz iki adımdır. **5a** savaşı getirir; rakip bu adımda yalnızca geçici bir kuralla oynar (`src/oyun/rakipYerTutucusu.ts`):
+
+- Boştaki köylüleri birkaç saniyede bir, hazinede en az olan kaynağın en yakın karosuna gönderir.
+- 16 köylüye kadar köylü üretir. Nüfus sınırına 2 kalınca çadır kurar.
+- Yakındaki çalılar bitip yiyecek azalınca birkaç oduncusunu uzaktaki yiyeceğe kaydırır.
+- 2. dakikadan sonra odunu yetince obasının yakınına bir kışla kurar; kışla bitince kaynağı yettikçe mızraklı üretir. Ordusu en fazla 8 askerdir.
+- 7. dakikadan sonra her 3 dakikada bir, elinde en az 5 asker varsa hepsini oyuncunun en yakın binasına saldırtır. Hedefini yıkan asker sıradaki binaya, bina kalmadıysa kalan birimlere geçer.
+- Çağ atlamaz, başka bina kurmaz.
+
+**5b** gerçek yapay zekâyı getirir: bina kurar, çağ atlar, ordu karışımını oyuncuya göre seçer. Geçici kural o zaman silinir.
 
 Zorluk seviyesi yapay zekânın hızını, ekonomi verimliliğini ve saldırganlığını değiştirir; hile (bedava kaynak) yalnızca Zor seviyede ve küçük ölçüde kullanılır.
 
@@ -212,7 +273,8 @@ Oyun kendi deposunda yaşar. Kişisel site (`MarcoLadatema.github.io`) yalnızca
 | 3         | Bina kurma, bölgeler, 128 × 128 harita, küçük harita, altın             | ✅    |
 | 3 sonrası | Dokunmatik kontroller ve mobil arayüz                                   | ✅    |
 | 4         | Çağ atlama, tarla, değirmen, demirci, geliştirmeler                     | ✅    |
-| 5         | Savaş ve yapay zekâ rakip, zafer koşulu, zorluk seviyeleri              |       |
+| 5a        | Savaş: askerî binalar ve birimler, saldırı, binaların ok atması, zafer  |       |
+| 5b        | Yapay zekâ rakip, zorluk seviyeleri                                     |       |
 | 6         | Harita zenginliği: av hayvanları, nehirler ve köprüler, tarafsız köyler |       |
 | 7         | CC0 modeller, ses efektleri, müzik                                      |       |
 | 8         | Ana menü, sitedeki "Oyna" düğmesi ve çerçeve sayfası                    |       |

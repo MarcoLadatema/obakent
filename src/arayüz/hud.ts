@@ -5,12 +5,12 @@ import {
   type Bina,
   type BinaTürü,
 } from "../binalar/bina";
-import { kuranSayısı } from "../binalar/kurma";
+import { hasarlıMı, kuranSayısı } from "../binalar/kurma";
 import type { İşTürü, Üretim } from "../binalar/bina";
 import { ÇAĞ_ANAHTARLARI, ÇAĞ_ATLAMA, sonrakiÇağ, type Çağ } from "../çağlar/çağ";
 import { GELİŞTİRMELER, GELİŞTİRME_BİLGİSİ, type GeliştirmeAdı } from "../çağlar/geliştirme";
-import type { Birim, Takım } from "../birimler/birim";
-import { BİRİM_BİLGİSİ } from "../birimler/birimBilgisi";
+import type { Birim, BirimTürü, Takım } from "../birimler/birim";
+import { BİRİM_BİLGİSİ, BİRİM_TÜRLERİ, binanınBirimleri } from "../birimler/birimBilgisi";
 import { yeniTohum } from "../çekirdek/rastgele";
 import { KAYNAK_MİKTARI, type KaroKonumu } from "../dünya/harita";
 import { KAYNAĞIN_CİNSİ, KAYNAK_CİNSLERİ, type KaynakCinsi, type Maliyet } from "../ekonomi/kaynak";
@@ -20,6 +20,7 @@ import type { Oyun } from "../oyun/oyun";
 import type { Çevirmen, MetinAnahtarı } from "./çeviri";
 import {
   BİNA_SİMGELERİ,
+  BİRİM_SİMGELERİ,
   BÖLGE_SİMGESİ,
   ÇAĞ_SİMGESİ,
   GELİŞTİRME_SİMGELERİ,
@@ -31,7 +32,7 @@ import {
 /** Arayüzün oyuna verdirebileceği komutlar. */
 export interface HudEylemleri {
   boştakiniSeç(): void;
-  köylüÜret(bina: Bina): void;
+  birimÜret(bina: Bina, tür: BirimTürü): void;
   üretimiİptalEt(bina: Bina, sıra: number): void;
   /** Hayaleti imlecin altına getirir; yeri oyuncu tıklayarak seçer. */
   yerleştirmeyeBaşla(tür: BinaTürü): void;
@@ -51,7 +52,18 @@ export const KURMA_TUŞLARI: Record<BinaTürü, { kod: string; yazı: string }> 
   tarla: { kod: "KeyV", yazı: "V" },
   değirmen: { kod: "KeyB", yazı: "B" },
   demirci: { kod: "KeyN", yazı: "N" },
+  kışla: { kod: "KeyR", yazı: "R" },
+  atışAlanı: { kod: "KeyF", yazı: "F" },
+  ahır: { kod: "KeyG", yazı: "G" },
+  gözcüKulesi: { kod: "KeyY", yazı: "Y" },
+  kale: { kod: "KeyU", yazı: "U" },
 };
+
+/** Seçili binada sıradaki birimleri üreten tuşlar: ilk birim K, ikinci L. */
+export const ÜRETİM_TUŞLARI = [
+  { kod: "KeyK", yazı: "K" },
+  { kod: "KeyL", yazı: "L" },
+] as const;
 
 /** Kontroller panelindeki satırlar: tuş (çevrilir ya da olduğu gibi yazılır) ve eylem. */
 const KISAYOLLAR: readonly [MetinAnahtarı | { sabit: string }, MetinAnahtarı][] = [
@@ -60,8 +72,8 @@ const KISAYOLLAR: readonly [MetinAnahtarı | { sabit: string }, MetinAnahtarı][
   ["tuş.çiftTık", "eylem.çiftTık"],
   ["tuş.shift", "eylem.ekle"],
   ["tuş.sağTık", "eylem.sağTık"],
-  [{ sabit: "K" }, "eylem.köylüÜret"],
-  [{ sabit: "Z, X, C, V, B, N" }, "eylem.kur"],
+  [{ sabit: "K, L" }, "eylem.birimÜret"],
+  [{ sabit: "Z X C V B N R F G Y U" }, "eylem.kur"],
   [{ sabit: "T" }, "eylem.çağAtla"],
   [{ sabit: "Delete" }, "eylem.temeliİptal"],
   [{ sabit: "H" }, "eylem.obaSeç"],
@@ -84,7 +96,11 @@ type KöylüDurumu =
   | "temeleGidiyor"
   | "kuruyor"
   | "alanaGidiyor"
-  | "tarlada";
+  | "tarlada"
+  | "saldırıyor"
+  | "kaçıyor"
+  | "onarmayaGidiyor"
+  | "onarıyor";
 
 type SayaçAdı = KaynakCinsi | "nüfus" | "bölge";
 
@@ -105,6 +121,7 @@ export class Hud {
   private sonBoştaki = -1;
   private readonly çağYazısı: HTMLElement;
   private readonly duyuruÖğesi: HTMLElement;
+  private maçSonuGösterildi = false;
   private sonÇağ: Çağ = 0;
   /** Panelin içeriği en son ne zaman denetlendi; seçim değişmedikçe saniyede 10 kez yeter. */
   private sonPanelDenetimi = 0;
@@ -128,6 +145,8 @@ export class Hud {
     this.çağYazısı = öğe("çağ");
     this.duyuruÖğesi = öğe("duyuru");
     this.duyuruÖğesi.addEventListener("animationend", () => (this.duyuruÖğesi.hidden = true));
+    öğe("yeni-maç").addEventListener("click", () => yeniHaritayaGeç());
+    öğe("haritaya-bak").addEventListener("click", () => (öğe("maç-sonu").hidden = true));
 
     for (const li of document.querySelectorAll<HTMLElement>(".sayaç")) {
       const cins = li.dataset["cins"] as SayaçAdı;
@@ -147,11 +166,7 @@ export class Hud {
     öğe("harita-etiketi").textContent = çevirmen.metin("harita.etiket", {
       tohum: oyun.harita.tohum,
     });
-    öğe("yeni-harita").addEventListener("click", () => {
-      const adres = new URL(window.location.href);
-      adres.searchParams.set("tohum", String(yeniTohum()));
-      window.location.assign(adres);
-    });
+    öğe("yeni-harita").addEventListener("click", () => yeniHaritayaGeç());
 
     this.kısayollarıKur();
     this.yardımPaneliniKur();
@@ -199,7 +214,20 @@ export class Hud {
       if (çağ > 0) this.büyükDuyuru(this.çevirmen.metin("duyuru.çağ", { çağ: ad }));
     }
 
+    if (this.oyun.kazanan !== null && !this.maçSonuGösterildi) this.maçSonunuGöster();
+
     this.paneliGüncelle(seçim, yerleştirilen);
+  }
+
+  private maçSonunuGöster(): void {
+    this.maçSonuGösterildi = true;
+    öğe("maç-sonu-başlık").textContent = this.çevirmen.metin(
+      this.oyun.kazanan === 0 ? "zafer.kazandın" : "zafer.kaybettin",
+    );
+    const saniye = Math.floor(this.oyun.zaman);
+    const süre = `${Math.floor(saniye / 60)}:${String(saniye % 60).padStart(2, "0")}`;
+    öğe("maç-sonu-süre").textContent = this.çevirmen.metin("zafer.süre", { süre });
+    öğe("maç-sonu").hidden = false;
   }
 
   /** Üst şeridin altında birkaç saniye görünen duyuru; animasyon bitince gizlenir. */
@@ -334,26 +362,31 @@ export class Hud {
     }
     if (seçim.bina) {
       const b = seçim.bina;
-      if (!b.tamamlandı) return `temel:${b.kimlik}:${kuranSayısı(this.oyun.birimler, b)}`;
-      if (b.tür === "tarla") {
-        return `tarla:${b.kimlik}:${Math.ceil(b.kalanYiyecek)}:${tarladakiKöylü(this.oyun, b) !== null}`;
+      if (!b.tamamlandı) {
+        return `temel:${b.kimlik}:${kuranSayısı(this.oyun.birimler, b)}:${Math.ceil(b.can)}`;
       }
-      const karşılar = this.karşılarMı(BİRİM_BİLGİSİ.köylü.maliyet);
+      if (b.tür === "tarla") {
+        return `tarla:${b.kimlik}:${Math.ceil(b.kalanYiyecek)}:${tarladakiKöylü(this.oyun, b) !== null}:${Math.ceil(b.can)}:${this.onarımİmzası(b)}`;
+      }
+      const karşılar = this.açıkBirimler(b)
+        .map((t) => (this.karşılarMı(BİRİM_BİLGİSİ[t].maliyet) ? 1 : 0))
+        .join("");
       const işler = b.kuyruk.map((ü) => ü.tür).join(",");
       const geliştirmeler = this.geliştirmeler(b)
         .map((ad) => `${ad}${this.karşılarMı(GELİŞTİRME_BİLGİSİ[ad].maliyet) ? 1 : 0}`)
         .join(",");
       const çağ = b.tür === "oba" ? this.çağAtlamaİmzası() : "";
-      return `bina:${b.kimlik}:${işler}:${b.bekliyor}:${karşılar}:${b.toplanmaNoktası !== null}:${geliştirmeler}:${çağ}`;
+      return `bina:${b.kimlik}:${Math.ceil(b.can)}:${this.onarımİmzası(b)}:${işler}:${b.bekliyor}:${karşılar}:${b.toplanmaNoktası !== null}:${geliştirmeler}:${çağ}`;
     }
     const birimler = [...seçim.birimler];
     if (birimler.length === 0) return "boş";
     const kurma = this.kurmaİmzası();
     if (birimler.length === 1) {
       const b = birimler[0]!;
-      return `tek:${b.kimlik}:${köylüDurumu(b)}:${görevAdı(b)}:${b.taşınan?.cins}:${b.taşınan?.miktar}:${kurma}`;
+      return `tek:${b.kimlik}:${köylüDurumu(b)}:${görevAdı(b)}:${b.taşınan?.cins}:${b.taşınan?.miktar}:${Math.ceil(b.can)}:${kurma}`;
     }
-    return `çok:${birimler.length}:${JSON.stringify(this.işDağılımı(birimler))}:${kurma}`;
+    const türler = BİRİM_TÜRLERİ.map((t) => birimler.filter((b) => b.tür === t).length).join(",");
+    return `çok:${birimler.length}:${türler}:${JSON.stringify(this.işDağılımı(birimler))}:${kurma}`;
   }
 
   private panelİçeriği(seçim: Seçim): Node[] {
@@ -368,8 +401,92 @@ export class Hud {
     }
     const birimler = [...seçim.birimler];
     if (birimler.length === 0) return [yap("p", "panel-ipucu", this.çevirmen.metin("seçim.yok"))];
-    if (birimler.length === 1) return this.tekKöylüPaneli(birimler[0]!);
-    return this.köylüGrubuPaneli(birimler);
+    const hepsiKöylü = birimler.every((b) => b.tür === "köylü");
+    if (birimler.length === 1) {
+      return hepsiKöylü ? this.tekKöylüPaneli(birimler[0]!) : this.askerPaneli(birimler[0]!);
+    }
+    return hepsiKöylü ? this.köylüGrubuPaneli(birimler) : this.karışıkGrupPaneli(birimler);
+  }
+
+  /** Binanın şu an üretebildiği birimler (çağı gelmiş olanlar). */
+  private açıkBirimler(bina: Bina): BirimTürü[] {
+    const çağ = this.oyun.çağ(bina.takım);
+    return binanınBirimleri(bina.tür).filter((t) => BİRİM_BİLGİSİ[t].çağ <= çağ);
+  }
+
+  private onarımİmzası(bina: Bina): string {
+    return hasarlıMı(bina) ? `${kuranSayısı(this.oyun.birimler, bina)}${bina.onarımBekliyor}` : "";
+  }
+
+  /** Hasarlı bitmiş binanın onarım durumu; hasar yoksa `null`. */
+  private onarımNotu(bina: Bina): HTMLElement | null {
+    if (!hasarlıMı(bina)) return null;
+    const onaran = kuranSayısı(this.oyun.birimler, bina);
+    if (onaran === 0) return yap("p", "panel-not uyarı-notu", this.çevirmen.metin("onarım.ipucu"));
+    if (bina.onarımBekliyor) {
+      return yap("p", "panel-not uyarı-notu", this.çevirmen.metin("onarım.kaynakYok"));
+    }
+    return yap("p", "panel-not", this.çevirmen.metin("onarım.onaran", { adet: onaran }));
+  }
+
+  private canRozeti(can: number, enYüksek: number): HTMLElement {
+    const rozet = this.rozet(
+      "",
+      `${this.çevirmen.metin("değer.can")} ${Math.ceil(can)}/${Math.ceil(enYüksek)}`,
+    );
+    rozet.classList.add("can-rozeti");
+    rozet.classList.toggle("az", can < enYüksek * 0.35);
+    return rozet;
+  }
+
+  /** Tek asker: durumu, canı ve savaş değerleri. */
+  private askerPaneli(birim: Birim): Node[] {
+    const bilgi = birim.bilgi;
+    const durum = köylüDurumu(birim);
+    const durumAnahtarı: MetinAnahtarı =
+      durum === "saldırıyor"
+        ? "durum.saldırıyor"
+        : durum === "yürüyor"
+          ? "durum.yürüyor"
+          : "durum.bekliyor";
+    const satır = yap("div", "panel-satır");
+    satır.append(
+      yap("span", "panel-durum", this.çevirmen.metin(durumAnahtarı)),
+      this.canRozeti(birim.can, bilgi.can),
+      this.rozet("", `${this.çevirmen.metin("değer.saldırı")} ${bilgi.saldırı}`),
+      this.rozet("", `${this.çevirmen.metin("değer.zırh")} ${bilgi.zırh.yakın}/${bilgi.zırh.ok}`),
+    );
+    if (bilgi.menzil > 1) {
+      satır.append(this.rozet("", `${this.çevirmen.metin("değer.menzil")} ${bilgi.menzil}`));
+    }
+    return [
+      this.başlık(BİRİM_SİMGELERİ[birim.tür], this.çevirmen.metin(`birim.${birim.tür}`)),
+      satır,
+      yap("p", "panel-not", this.çevirmen.metin(`birimAçıklaması.${birim.tür}`)),
+    ];
+  }
+
+  /** Askerler (ve belki köylüler) birlikte seçili: türlere göre sayılar. */
+  private karışıkGrupPaneli(birimler: Birim[]): Node[] {
+    const satır = yap("div", "panel-satır");
+    for (const tür of BİRİM_TÜRLERİ) {
+      const adet = birimler.filter((b) => b.tür === tür).length;
+      if (adet) {
+        satır.append(
+          this.rozet(BİRİM_SİMGELERİ[tür], String(adet), this.çevirmen.metin(`birim.${tür}`)),
+        );
+      }
+    }
+    const savaşan = this.işDağılımı(birimler).saldırı;
+    if (savaşan) {
+      satır.append(this.rozet("", `${this.çevirmen.metin("durum.savaşta")} ${savaşan}`));
+    }
+    const düğümler: Node[] = [
+      this.başlık("", this.çevirmen.metin("birim.sayı", { adet: birimler.length })),
+      satır,
+    ];
+    if (birimler.some((b) => b.tür === "köylü")) düğümler.push(this.kurmaSatırı());
+    return düğümler;
   }
 
   private tekKöylüPaneli(birim: Birim): Node[] {
@@ -392,6 +509,10 @@ export class Hud {
       kuruyor: "durum.kuruyor",
       alanaGidiyor: "durum.alanaGidiyor",
       tarlada: "durum.tarlada",
+      saldırıyor: "durum.saldırıyor",
+      kaçıyor: "durum.kaçıyor",
+      onarmayaGidiyor: "durum.onarmayaGidiyor",
+      onarıyor: "durum.onarıyor",
     };
     const satır = yap("div", "panel-satır");
     satır.append(yap("span", "panel-durum", this.çevirmen.cümle(metinler[durum], değişkenler)));
@@ -400,6 +521,7 @@ export class Hud {
         this.rozet(KAYNAK_SİMGELERİ[birim.taşınan.cins], `${birim.taşınan.miktar}/${kapasite}`),
       );
     }
+    satır.append(this.canRozeti(birim.can, birim.bilgi.can));
     return [
       this.başlık(KÖYLÜ_SİMGESİ, this.çevirmen.metin("birim.köylü")),
       satır,
@@ -495,9 +617,12 @@ export class Hud {
     const satır = yap("div", "panel-satır");
     satır.append(
       yap("span", "panel-durum", this.çevirmen.metin(`binaAçıklaması.${bina.tür}`)),
+      this.canRozeti(bina.can, bina.enYüksekCan),
       this.yıkDüğmesi(bina),
     );
-    return [this.başlık(BİNA_SİMGELERİ[bina.tür], this.çevirmen.metin(`bina.${bina.tür}`)), satır];
+    const not = this.onarımNotu(bina);
+    const başlık = this.başlık(BİNA_SİMGELERİ[bina.tür], this.çevirmen.metin(`bina.${bina.tür}`));
+    return not ? [başlık, satır, not] : [başlık, satır];
   }
 
   private yıkDüğmesi(bina: Bina): HTMLElement {
@@ -540,10 +665,20 @@ export class Hud {
 
   private işDağılımı(
     birimler: Birim[],
-  ): Record<KaynakCinsi | "kurma" | "boşta" | "yürüyor", number> {
-    const dağılım = { yiyecek: 0, odun: 0, taş: 0, altın: 0, kurma: 0, boşta: 0, yürüyor: 0 };
+  ): Record<KaynakCinsi | "kurma" | "boşta" | "yürüyor" | "saldırı", number> {
+    const dağılım = {
+      yiyecek: 0,
+      odun: 0,
+      taş: 0,
+      altın: 0,
+      kurma: 0,
+      boşta: 0,
+      yürüyor: 0,
+      saldırı: 0,
+    };
     for (const b of birimler) {
-      if (b.görev?.tür === "toplama") dağılım[b.görev.cins]++;
+      if (b.görev?.tür === "saldırı") dağılım.saldırı++;
+      else if (b.görev?.tür === "toplama") dağılım[b.görev.cins]++;
       else if (b.görev?.tür === "kurma") dağılım.kurma++;
       else if (b.görev?.tür === "bekleme") dağılım.boşta++;
       else if (b.hareketEdiyorMu) dağılım.yürüyor++;
@@ -634,15 +769,16 @@ export class Hud {
   }
 
   private işSimgesi(tür: İşTürü): string {
-    if (tür === "köylü") return KÖYLÜ_SİMGESİ;
     if (tür === "çağAtla") return ÇAĞ_SİMGESİ;
-    return GELİŞTİRME_SİMGELERİ[tür];
+    if (tür in BİRİM_BİLGİSİ) return BİRİM_SİMGELERİ[tür as BirimTürü];
+    return GELİŞTİRME_SİMGELERİ[tür as GeliştirmeAdı];
   }
 
   private işAdı(üretim: Üretim): string {
-    if (üretim.tür === "köylü") return this.çevirmen.metin("birim.köylü");
+    const tür = üretim.tür;
+    if (tür in BİRİM_BİLGİSİ) return this.çevirmen.metin(`birim.${tür as BirimTürü}`);
     if (üretim.tür === "çağAtla") return this.çevirmen.metin("üret.çağAtla");
-    return this.çevirmen.metin(`geliştirme.${üretim.tür}`);
+    return this.çevirmen.metin(`geliştirme.${tür as GeliştirmeAdı}`);
   }
 
   /**
@@ -653,19 +789,23 @@ export class Hud {
     const düğmeler = yap("div", "panel-satır iş-düğmeleri");
     const notlar: HTMLElement[] = [];
 
-    if (bina.bilgi.üretim) {
-      const bilgi = BİRİM_BİLGİSİ.köylü;
+    const birimler = binanınBirimleri(bina.tür);
+    birimler.forEach((tür, i) => {
+      const bilgi = BİRİM_BİLGİSİ[tür];
+      if (bilgi.çağ > this.oyun.çağ(bina.takım)) return;
+      const tuş = ÜRETİM_TUŞLARI[i]?.yazı ?? null;
+      const ad = this.çevirmen.metin(`birim.${tür}`);
       düğmeler.append(
         this.işDüğmesi(
-          KÖYLÜ_SİMGESİ,
-          this.çevirmen.metin("üret.köylü"),
+          BİRİM_SİMGELERİ[tür],
+          tür === "köylü" ? this.çevirmen.metin("üret.köylü") : ad,
           bilgi.maliyet,
-          this.çevirmen.metin("eylem.köylüÜret"),
-          "K",
-          () => this.eylemler.köylüÜret(bina),
+          `${this.çevirmen.metin("üret.ipucu", { ad, tuş: tuş ?? "" })} ${this.çevirmen.metin(`birimAçıklaması.${tür}`)}`,
+          tuş,
+          () => this.eylemler.birimÜret(bina, tür),
         ),
       );
-    }
+    });
 
     if (bina.tür === "oba") {
       const hedef = sonrakiÇağ(this.oyun.çağ(bina.takım));
@@ -761,7 +901,9 @@ export class Hud {
     }
 
     const başlık = this.başlık(BİNA_SİMGELERİ[bina.tür], this.çevirmen.metin(`bina.${bina.tür}`));
-    başlık.append(this.yıkDüğmesi(bina));
+    başlık.append(this.canRozeti(bina.can, bina.enYüksekCan), this.yıkDüğmesi(bina));
+    const onarım = this.onarımNotu(bina);
+    if (onarım) notlar.unshift(onarım);
     return [başlık, düğmeler, kuyrukSatırı, ...notlar];
   }
 
@@ -778,12 +920,19 @@ export class Hud {
     });
     const kalanYazısı = this.rozet(KAYNAK_SİMGELERİ.yiyecek, kalan);
     const satır = yap("div", "panel-satır");
-    satır.append(kalanYazısı, çubukKabı, this.yıkDüğmesi(bina));
+    satır.append(
+      kalanYazısı,
+      çubukKabı,
+      this.canRozeti(bina.can, bina.enYüksekCan),
+      this.yıkDüğmesi(bina),
+    );
     const çalışan = tarladakiKöylü(this.oyun, bina) !== null;
     const not = çalışan
       ? yap("p", "panel-not", this.çevirmen.metin("tarla.çalışan"))
       : yap("p", "panel-not uyarı-notu", this.çevirmen.metin("tarla.boş"));
-    return [this.başlık(BİNA_SİMGELERİ.tarla, this.çevirmen.metin("bina.tarla")), satır, not];
+    const onarım = this.onarımNotu(bina);
+    const başlık = this.başlık(BİNA_SİMGELERİ.tarla, this.çevirmen.metin("bina.tarla"));
+    return onarım ? [başlık, satır, onarım, not] : [başlık, satır, not];
   }
 
   private başlık(simge: string, yazı: string): HTMLElement {
@@ -831,10 +980,13 @@ export class Hud {
 }
 
 function köylüDurumu(b: Birim): KöylüDurumu {
+  if (b.kaçış) return "kaçıyor";
+  if (b.görev?.tür === "saldırı") return "saldırıyor";
   if (b.görev?.tür === "toplama" && b.görev.tarla && b.görev.aşama === "topluyor") {
     return "tarlada";
   }
   if (b.görev?.tür === "kurma") {
+    if (b.görev.onarım) return b.görev.aşama === "kuruyor" ? "onarıyor" : "onarmayaGidiyor";
     return b.görev.aşama === "kuruyor" ? "kuruyor" : "temeleGidiyor";
   }
   if (b.görev?.tür === "bekleme") {
@@ -852,6 +1004,7 @@ function köylüDurumu(b: Birim): KöylüDurumu {
 function görevAdı(b: Birim): string {
   if (b.görev?.tür === "toplama") return b.görev.cins;
   if (b.görev?.tür === "kurma") return `${b.görev.bina.tür}${b.görev.bina.kimlik}`;
+  if (b.görev?.tür === "saldırı") return b.görev.aşama;
   return b.görev?.tür ?? "";
 }
 
@@ -865,6 +1018,13 @@ function yap(etiket: string, sınıf = "", yazı?: string): HTMLElement {
   if (sınıf) e.className = sınıf;
   if (yazı !== undefined) e.textContent = yazı;
   return e;
+}
+
+/** Aynı sayfayı yeni bir harita tohumuyla yeniden açar. */
+function yeniHaritayaGeç(): void {
+  const adres = new URL(window.location.href);
+  adres.searchParams.set("tohum", String(yeniTohum()));
+  window.location.assign(adres);
 }
 
 function öğe(kimlik: string): HTMLElement {

@@ -1,5 +1,6 @@
 import { Plane, Raycaster, Vector2, Vector3, type PerspectiveCamera } from "three";
 import type { Bina } from "../binalar/bina";
+import { hasarlıMı } from "../binalar/kurma";
 import type { Birim } from "../birimler/birim";
 import type { KaroKonumu } from "../dünya/harita";
 import type { Oyun } from "../oyun/oyun";
@@ -14,6 +15,9 @@ const ÇİFT_TIKLAMA_SÜRESİ = 350;
 
 const YÜRÜ_RENGİ = "#ffffff";
 const İŞ_RENGİ = "#ffd34d";
+const SALDIRI_RENGİ = "#ff5a4d";
+/** Küçük haritadan ya da zemin noktasından komutta düşman birimi bu yarıçapta aranır (karo). */
+const DÜNYA_SEÇİM_YARIÇAPI = 0.7;
 /** Kaynağın ekrandaki gövde ortasına en fazla bu kadar uzaktan tıklanabilir (piksel). */
 const KAYNAK_TIKLAMA_YARIÇAPI = 30;
 
@@ -179,6 +183,7 @@ export class SeçimDenetleyici {
   }
 
   dokunarakKomutVer(ekranX: number, ekranY: number): boolean {
+    if (this.ekrandakiDüşmanaSaldırt(ekranX, ekranY)) return true;
     const nokta = this.zemindekiNokta(ekranX, ekranY);
     if (!nokta) return false;
     const { harita } = this.oyun;
@@ -192,6 +197,7 @@ export class SeçimDenetleyici {
   }
 
   private sağTık(ekranX: number, ekranY: number): void {
+    if (this.ekrandakiDüşmanaSaldırt(ekranX, ekranY)) return;
     const nokta = this.zemindekiNokta(ekranX, ekranY);
     if (nokta) this.komutVer(nokta.x, nokta.z);
   }
@@ -220,6 +226,17 @@ export class SeçimDenetleyici {
     if (this.seçiliBirimler.size === 0) return;
     const birimler = [...this.seçiliBirimler];
 
+    // Düşman binası ya da birimi: saldır.
+    const hedefBina = this.oyun.binaBul(harita.binaKimliği(karo.x, karo.z));
+    const hedef =
+      hedefBina && hedefBina.takım !== 0 ? hedefBina : this.yakındakiDüşman(nokta.x, nokta.z);
+    if (hedef) {
+      if (this.oyun.saldırtGönder(birimler, hedef) > 0) {
+        this.işaret.göster(nokta.x, y, nokta.z, SALDIRI_RENGİ);
+      }
+      return;
+    }
+
     if (harita.kaynak(karo.x, karo.z) !== null) {
       if (this.oyun.toplamayaGönder(birimler, karo) > 0) {
         this.işaret.göster(karo.x + 0.5, y, karo.z + 0.5, İŞ_RENGİ);
@@ -231,6 +248,11 @@ export class SeçimDenetleyici {
       if (!bina.tamamlandı) {
         if (this.oyun.kurmayaGönder(birimler, bina) > 0)
           this.işaret.göster(nokta.x, y, nokta.z, İŞ_RENGİ);
+        return;
+      }
+      // Hasarlı binaya sağ tık köylüleri onarmaya yollar.
+      if (hasarlıMı(bina) && this.oyun.onarmayaGönder(birimler, bina) > 0) {
+        this.işaret.göster(nokta.x, y, nokta.z, İŞ_RENGİ);
         return;
       }
       if (bina.tür === "tarla") {
@@ -245,6 +267,36 @@ export class SeçimDenetleyici {
       }
     }
     if (this.oyun.yürüt(birimler, karo) > 0) this.işaret.göster(nokta.x, y, nokta.z, YÜRÜ_RENGİ);
+  }
+
+  /**
+   * İmlecin altında düşman birimi varsa seçili birimleri ona saldırtır.
+   * Ekranda seçmek, zemin noktasından aramaktan daha doğrudur: birimin gövdesi yerden yüksektir.
+   */
+  private ekrandakiDüşmanaSaldırt(ekranX: number, ekranY: number): boolean {
+    if (this.seçiliBirimler.size === 0) return false;
+    const düşman = this.tıklananBirim(ekranX, ekranY, false);
+    if (!düşman) return false;
+    if (this.oyun.saldırtGönder([...this.seçiliBirimler], düşman) > 0) {
+      const y = this.oyun.harita.zeminYüksekliği(düşman.x, düşman.z);
+      this.işaret.göster(düşman.x, y, düşman.z, SALDIRI_RENGİ);
+    }
+    return true;
+  }
+
+  /** Bir dünya noktasının yakınındaki düşman birimi (küçük haritadan komut için). */
+  private yakındakiDüşman(x: number, z: number): Birim | null {
+    let enYakın: Birim | null = null;
+    let enYakınUzaklık = DÜNYA_SEÇİM_YARIÇAPI;
+    for (const b of this.oyun.birimler) {
+      if (b.takım === 0) continue;
+      const u = Math.hypot(b.x - x, b.z - z);
+      if (u < enYakınUzaklık) {
+        enYakın = b;
+        enYakınUzaklık = u;
+      }
+    }
+    return enYakın;
   }
 
   /** Ekran noktasının altındaki zemin noktası (y = 0 düzlemiyle kesişim). */
@@ -274,10 +326,12 @@ export class SeçimDenetleyici {
     return this.oyun.birimler.filter((b) => b.takım === 0);
   }
 
-  private tıklananBirim(ekranX: number, ekranY: number): Birim | null {
+  /** Ekranda tıklanan oyuncu birimi; `kendi` yanlışsa düşman birimi. */
+  private tıklananBirim(ekranX: number, ekranY: number, kendi = true): Birim | null {
     let enYakın: Birim | null = null;
     let enYakınMesafe = TIKLAMA_YARIÇAPI;
-    for (const birim of this.oyuncununBirimleri()) {
+    for (const birim of this.oyun.birimler) {
+      if ((birim.takım === 0) !== kendi) continue;
       const konum = this.ekrandakiKonum(birim);
       if (!konum) continue;
       const mesafe = Math.hypot(konum.x - ekranX, konum.y - ekranY);
