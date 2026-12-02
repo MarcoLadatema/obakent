@@ -1,5 +1,5 @@
 import { ÜRETİM_SIRASI_SINIRI, type Bina } from "../binalar/bina";
-import type { Birim } from "../birimler/birim";
+import type { Birim, Takım } from "../birimler/birim";
 import { BİRİM_BİLGİSİ } from "../birimler/birimBilgisi";
 import { yeniTohum } from "../çekirdek/rastgele";
 import { KAYNAK_MİKTARI, type KaroKonumu } from "../dünya/harita";
@@ -139,7 +139,7 @@ export class Hud {
     if (seçim.kaynak) {
       const k = seçim.kaynak;
       const kalan = this.oyun.harita.kaynakMiktarı(k.x, k.z);
-      return `kaynak:${k.x},${k.z}:${kalan}:${this.toplayanSayısı(k)}`;
+      return `kaynak:${k.x},${k.z}:${kalan}:${this.toplayanSayısı(k, 0)}:${this.toplayanSayısı(k, 1)}`;
     }
     if (seçim.bina) {
       const b = seçim.bina;
@@ -226,7 +226,8 @@ export class Hud {
     const tür = harita.kaynak(karo.x, karo.z);
     if (tür === null) return [];
     const cins = KAYNAĞIN_CİNSİ[tür];
-    const toplayan = this.toplayanSayısı(karo);
+    const toplayan = this.toplayanSayısı(karo, 0);
+    const rakipToplayan = this.toplayanSayısı(karo, 1);
 
     const satır = yap("div", "panel-satır");
     satır.append(
@@ -238,13 +239,7 @@ export class Hud {
         }),
         this.çevirmen.metin(`kaynak.${cins}`),
       ),
-      yap(
-        "span",
-        "panel-durum",
-        toplayan > 0
-          ? this.çevirmen.metin("kaynakPaneli.toplayan", { adet: toplayan })
-          : this.çevirmen.metin("kaynakPaneli.kimseYok"),
-      ),
+      yap("span", "panel-durum", this.toplayanYazısı(toplayan, rakipToplayan)),
     );
     return [
       this.başlık(KAYNAK_SİMGELERİ[cins], this.çevirmen.metin(`kaynakTürü.${tür}`)),
@@ -253,11 +248,22 @@ export class Hud {
     ];
   }
 
-  /** Oyuncunun bu kaynak üzerinde çalışan köylüleri. */
-  private toplayanSayısı(karo: KaroKonumu): number {
+  /** Bir takımın bu kaynak üzerinde çalışan köylüleri. */
+  private toplayanSayısı(karo: KaroKonumu, takım: Takım): number {
     return this.oyun.birimler.filter(
-      (b) => b.takım === 0 && b.görev?.kaynak.x === karo.x && b.görev.kaynak.z === karo.z,
+      (b) => b.takım === takım && b.görev?.kaynak.x === karo.x && b.görev.kaynak.z === karo.z,
     ).length;
+  }
+
+  /** "2 köylün topluyor, 1 rakip köylü topluyor" ya da "Burada toplayan yok". */
+  private toplayanYazısı(toplayan: number, rakipToplayan: number): string {
+    const parçalar: string[] = [];
+    if (toplayan > 0)
+      parçalar.push(this.çevirmen.metin("kaynakPaneli.toplayan", { adet: toplayan }));
+    if (rakipToplayan > 0) {
+      parçalar.push(this.çevirmen.metin("kaynakPaneli.rakipToplayan", { adet: rakipToplayan }));
+    }
+    return parçalar.length > 0 ? parçalar.join(", ") : this.çevirmen.metin("kaynakPaneli.kimseYok");
   }
 
   private obaPaneli(bina: Bina): Node[] {
