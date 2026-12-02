@@ -515,3 +515,9 @@ kbd {
     bottom: 64px;
   }
 }
+
+.panel-başlık .yık-düğmesi {
+  margin-left: auto;
+  padding: 3px 8px;
+  font-size: 0.85rem;
+}

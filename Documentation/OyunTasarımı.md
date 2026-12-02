@@ -79,22 +79,33 @@ Taş Devri'nde üç bina kurulur. Sonraki çağların binaları 4. fazda eklenir
 - Köylü seçiliyken kendi temeline sağ tıklamak köylüleri kurmaya yollar.
 - Temel bitince kuranlar 8 karo içindeki yarım kalmış başka bir temele geçer. Yoksa ambarı kuranlar ambarın yakınındaki en yakın kaynağı toplamaya başlar; diğerleri boşta kalır.
 - Temel seçilince ilerlemesi görünür. Panelden ya da `Delete` tuşuyla iptal edilebilir; yapılmamış kısmın bedeli geri verilir (yarısı yapılmış temel bedelin yarısını geri verir, aşağı yuvarlanır).
-- Bitmiş bina bu fazda yıkılamaz; yıkım savaşla birlikte 5. fazda gelir.
+- Oyuncu kendi bitmiş binasını panelden ya da `Delete` tuşuyla yıkabilir. Bedel geri verilmez. Kazara yıkmamak için onay iki adımlıdır: 3 saniye içinde ikinci kez basılınca bina yıkılır. Üretim sırasındaki birimlerin bedeli geri verilir. Savaşta yıkım 5. fazda gelir.
 - Temel nüfus vermez, kaynak kabul etmez, köylü üretmez. Bunların hepsi bina bitince başlar.
 
-**Yerleşim kuralları:** binanın bütün karoları haritanın içinde, su olmayan, kaynak ve bina bulunmayan karolar olmalıdır. Binalar birbirine bitişik kurulabilir.
+**Yerleşim kuralları:** binanın bütün karoları haritanın içinde, su olmayan, kaynak ve bina bulunmayan karolar olmalıdır. Temeller de bina sayılır: art arda hızlı konan temeller birbirinin içine giremez. Binalar birbirine bitişik kurulabilir. Hayalet harita kenarında içeride tutulur, dışarı taşmaz.
 
 ## Bölgeler
 
 Harita 7–9 bölgeye ayrılır. Su karoları hiçbir bölgeye ait değildir.
 
 - **Üretim:** iki başlangıç noktası birer bölgenin merkezidir. Kalan merkezler ayna simetrisiyle çift olarak seçilir (bir merkez ve haritanın ortasına göre karşılığı); haritanın ortası kuruysa oraya da bir merkez konabilir. Her kara karosu en yakın merkezin bölgesine girer. Çok küçük kalan bölge silinir ve karoları komşulara dağıtılır. Aynı tohum aynı bölgeleri verir.
-- **Sahiplik:** bir bölgede obası (temel de sayılır) olan taraf o bölgenin sahibidir. Oba iptal edilir ya da yıkılırsa bölge sahipsiz kalır.
-- **Oba** yalnızca sahipsiz bir bölgeye kurulur ve bütün karoları aynı bölgede olmalıdır. Böylece her bölgede en fazla bir oba olur.
+- **Sahiplik:** bir bölgede **bitmiş** obası olan taraf o bölgenin sahibidir. Temel bölgeyi sahiplenmez. Oba yıkılırsa bölge sahipsiz kalır.
+- **Oba temeli** yalnızca sahipsiz bir bölgeye konur ve bütün karoları aynı bölgede olmalıdır. Aynı bölgeye iki taraf da oba temeli koyabilir (bir taraf en fazla bir tane). Bölgede ilk biten oba, oradaki bütün öbür oba temellerini iptal ettirir; iptal edilen temelin yapılmamış kısmının bedeli sahibine geri verilir. Böylece her bölgede en fazla bir bitmiş oba olur.
 - **Çadır ve ambar** yalnızca sahibi olunan bölgeye kurulur; bütün karoları o bölgededir.
 - Bölge sınırları zeminde ince şeritlerle çizilir. Şerit sınırın iki yanında ayrı boyanır: sahipli bölgenin yanı sahibin renginde, sahipsiz bölgenin yanı açık renktedir.
 - Üst şeritte oyuncunun sahip olduğu bölge sayısı görünür ("Bölge 1/8").
-- Kurulamayan yere tıklanınca nedeni kısa bir uyarıyla söylenir: engel var, bölge senin değil, bu bölgede zaten oba var, kaynak yetmiyor.
+- Kurulamayan yere tıklanınca nedeni kısa bir uyarıyla söylenir: engel var, bölge senin değil, bu bölgede zaten oba var, bu bölgede zaten oba temelin var, kaynak yetmiyor.
+
+### Toplanma alanı
+
+Boşta kalan köylüler olduğu yerde durmaz; kendi bölgesindeki obanın yakınındaki toplanma alanına gidip sıra hâlinde dizilir.
+
+- Her sahipli bölgenin bir toplanma alanı vardır: obayla arasında 1 ile 7 karo boşluk kalan, 4 × 3 yerlik bir dikdörtgen. Alanın çevresinde bir karo boşluk bırakılır. Kaynak ve bina bulunan yerlerden uzak olan alan seçilir ki yollar ve toplama yerleri kapanmasın. Sıkışık bir bölgede önce 3 × 2 alan, o da sığmazsa çevre boşluğu olmadan 4 × 3 alan denenir.
+- Köylü işi bitince (kaynak tükendi, temel bitti) ya da üretilip toplanma noktası olmadan çıkınca 1,5 saniye bekler, sonra alandaki ilk boş yere yürür. Alan doluysa yakındaki boş karoya gider.
+- Köylü önce bulunduğu bölgenin alanına gider. O bölge kendi tarafının değilse en yakın kendi obasının bölgesine gider. Hiç obası yoksa yerinde kalır.
+- **Oyuncunun bilerek yürüttüğü köylü** varınca yerinde bekler, toplanma alanına dönmez.
+- Toplanma alanındaki köylü boşta sayılır: boştaki sayacında görünür ve yeni iş verilince alandan ayrılır.
+- Alanın üstüne bina kurulursa alan yeniden seçilir.
 
 **Zafer koşulları** (hangisi önce gerçekleşirse):
 

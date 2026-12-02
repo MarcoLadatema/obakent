@@ -111,6 +111,8 @@ describe("Yolda karşılaşma", () => {
   it("varış noktası, orada duran başka bir birimin karosu olarak seçilmez", () => {
     const oyun = kur();
     const duran = oyun.birimYöneticisi.ekle("köylü", 0, { x: 14.5, z: 14.5 });
+    // Oyuncunun oraya bıraktığı köylü: toplanma alanına gitmez.
+    duran.yerindeBekle = true;
     const gelen = oyun.birimYöneticisi.ekle("köylü", 0, { x: 9.5, z: 14.5 });
     oyun.yürüt([gelen], { x: 14, z: 14 });
     ilerlet(oyun, 5);

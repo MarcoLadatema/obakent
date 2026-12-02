@@ -25,6 +25,8 @@ const BAŞLANGIÇ_KÖYLÜ_SAYISI = 6;
 const EN_UZUN_KARE = 0.05;
 /** Rakibin boştaki köylülerine kaç saniyede bir iş bakılacağı (geçici, 5. faza kadar). */
 const RAKİP_KONTROL_ARALIĞI = 2;
+/** Yıkma onayı için ikinci basışın beklendiği süre (ms). */
+const YIKMA_ONAY_SÜRESİ = 3000;
 
 function başlat(): void {
   const çevirmen = new Çevirmen(dilBelirle());
@@ -101,7 +103,20 @@ function başlat(): void {
       oyun.temeliİptalEt(bina);
       seçim.temizle();
     },
+    binayıYık: (bina, kaynak) => {
+      // Kazara yıkmamak için ikinci basış istenir.
+      const şimdi = performance.now();
+      if (yıkmaOnayı?.bina !== bina || şimdi - yıkmaOnayı.zaman > YIKMA_ONAY_SÜRESİ) {
+        yıkmaOnayı = { bina, zaman: şimdi };
+        hud.uyar(kaynak === "tuş" ? "uyarı.yıkmaOnayıTuş" : "uyarı.yıkmaOnayıDüğme");
+        return;
+      }
+      yıkmaOnayı = null;
+      oyun.binayıYık(bina);
+      seçim.temizle();
+    },
   };
+  let yıkmaOnayı: { bina: Bina; zaman: number } | null = null;
   const hud = new Hud(çevirmen, oyun, eylemler);
   mobilUyarısınıKur();
 
@@ -118,7 +133,8 @@ function başlat(): void {
         break;
       case "Delete": {
         const bina = seçim.seçim.bina;
-        if (bina && !bina.tamamlandı) eylemler.temeliİptalEt(bina);
+        if (bina?.tamamlandı) eylemler.binayıYık(bina, "tuş");
+        else if (bina) eylemler.temeliİptalEt(bina);
         break;
       }
       case "Period":

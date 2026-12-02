@@ -82,9 +82,12 @@ export class YerleştirmeDenetleyici {
     const nokta = this.seçim.zemindekiNokta(this.fare.x, this.fare.y);
     if (!nokta) return null;
     const boyut = BİNA_BİLGİSİ[this.tür].boyut;
+    const { genişlik, derinlik } = this.oyun.harita;
+    // Hayalet harita kenarında içeride tutulur; dışarı taşmaz.
+    const sınırla = (değer: number, üst: number) => Math.min(Math.max(değer, 0), üst);
     return {
-      x: Math.floor(nokta.x - boyut / 2 + 0.5),
-      z: Math.floor(nokta.z - boyut / 2 + 0.5),
+      x: sınırla(Math.floor(nokta.x - boyut / 2 + 0.5), genişlik - boyut),
+      z: sınırla(Math.floor(nokta.z - boyut / 2 + 0.5), derinlik - boyut),
     };
   }
 

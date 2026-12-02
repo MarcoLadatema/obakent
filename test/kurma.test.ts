@@ -176,6 +176,43 @@ describe("Temel", () => {
   });
 });
 
+describe("Yıkım", () => {
+  it("bitmiş bina yıkılınca bedeli dönmez, alan açılır, nüfus düşer", () => {
+    const oyun = kur();
+    oyun.temelKoy("çadır", 0, 12, 20, köylüler(oyun, 1, 12, 19));
+    const çadır = oyun.binalar.at(-1)!;
+    bitene(oyun, çadır);
+    const odun = oyun.hazine(0).miktar("odun");
+    oyun.binayıYık(çadır);
+    expect(oyun.binalar).not.toContain(çadır);
+    expect(oyun.hazine(0).miktar("odun")).toBe(odun);
+    expect(oyun.harita.geçilebilirMi(12, 20)).toBe(true);
+    expect(oyun.nüfusSınırı(0)).toBe(20);
+  });
+
+  it("yıkılan obanın bölgesi boşalır, sıradaki köylülerin bedeli döner", () => {
+    const oyun = kur();
+    const oba = oyun.binalar[0]!;
+    oyun.üretimeEkle(oba);
+    oyun.üretimeEkle(oba);
+    const yiyecek = oyun.hazine(0).miktar("yiyecek");
+    oyun.binayıYık(oba);
+    expect(oyun.hazine(0).miktar("yiyecek")).toBe(yiyecek + 100);
+    expect(oyun.bölgeSahipleri()).toEqual([null, null]);
+  });
+});
+
+describe("Temellerin çakışması", () => {
+  it("art arda konan temeller birbirinin içine giremez, bitişik konabilir", () => {
+    const oyun = kur();
+    expect(oyun.temelKoy("çadır", 0, 12, 20)).toBe("uygun");
+    expect(oyun.temelKoy("çadır", 0, 13, 21)).toBe("engel");
+    expect(oyun.temelKoy("ambar", 0, 11, 19)).toBe("engel");
+    expect(oyun.temelKoy("çadır", 0, 14, 20)).toBe("uygun");
+    expect(oyun.temelKoy("çadır", 0, 39, 5)).toBe("engel");
+  });
+});
+
 describe("Ambar", () => {
   it("bitince kuranlar yakındaki kaynağı toplamaya başlar", () => {
     const oyun = kur();
@@ -210,15 +247,44 @@ describe("Ambar", () => {
 });
 
 describe("Bölge sahipliği", () => {
-  it("oba temeli bölgeyi hemen sahiplenir, iptal edilince bölge boşalır", () => {
+  it("temel bölgeyi sahiplenmez; oba bitince bölge sahiplenilir", () => {
     const oyun = kur();
     expect(oyun.bölgeSahipleri()).toEqual([0, null]);
-    oyun.temelKoy("oba", 0, 28, 14);
+    oyun.temelKoy("oba", 0, 28, 14, köylüler(oyun, 2, 26, 12));
+    expect(oyun.bölgeSahipleri()).toEqual([0, null]);
+    expect(oyun.yerleşimDenetle("çadır", 0, 34, 4)).toBe("bölgeSeninDeğil");
+    bitene(oyun, oyun.binalar.at(-1)!);
     expect(oyun.bölgeSahipleri()).toEqual([0, 0]);
     expect(oyun.bölgeSayısı(0)).toBe(2);
     expect(oyun.yerleşimDenetle("oba", 1, 22, 4)).toBe("obaVar");
-    oyun.temeliİptalEt(oyun.binalar.at(-1)!);
-    expect(oyun.bölgeSahipleri()).toEqual([0, null]);
+    expect(oyun.yerleşimDenetle("çadır", 0, 34, 4)).toBe("uygun");
+  });
+
+  it("bir taraf aynı bölgeye ikinci oba temeli koyamaz", () => {
+    const oyun = kur();
+    expect(oyun.temelKoy("oba", 0, 28, 14)).toBe("uygun");
+    expect(oyun.yerleşimDenetle("oba", 0, 22, 4)).toBe("obaTemelinVar");
+    expect(oyun.yerleşimDenetle("oba", 1, 22, 4)).toBe("uygun");
+  });
+
+  it("ilk biten oba bölgedeki öbür oba temellerini iptal ettirir, bedelin kalanı döner", () => {
+    const oyun = kur();
+    const h1 = oyun.hazine(1);
+    h1.ekle("odun", 1000);
+    h1.ekle("taş", 1000);
+    oyun.temelKoy("oba", 0, 28, 14, köylüler(oyun, 3, 26, 12));
+    expect(oyun.temelKoy("oba", 1, 30, 22)).toBe("uygun");
+    const rakipTemeli = oyun.binalar.at(-1)!;
+    rakipTemeli.ilerleme = 0.25;
+    const öncekiOdun = h1.miktar("odun");
+    bitene(
+      oyun,
+      oyun.binalar.find((b) => b.tür === "oba" && b.takım === 0 && !b.tamamlandı)!,
+    );
+    expect(oyun.binalar).not.toContain(rakipTemeli);
+    expect(h1.miktar("odun")).toBe(öncekiOdun + Math.floor(200 * 0.75));
+    expect(oyun.harita.geçilebilirMi(31, 23)).toBe(true);
+    expect(oyun.bölgeSahipleri()).toEqual([0, 0]);
   });
 
   it("yeni bölgedeki oba temeli bitince köylü üretir", () => {

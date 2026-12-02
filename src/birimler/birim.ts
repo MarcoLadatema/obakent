@@ -2,6 +2,7 @@ import type { Harita, KaroKonumu } from "../dünya/harita";
 import type { KaynakCinsi } from "../ekonomi/kaynak";
 import type { KurmaGörevi } from "../binalar/kurma";
 import type { ToplamaGörevi } from "../ekonomi/toplama";
+import type { BeklemeGörevi } from "../oyun/toplanmaAlanı";
 
 export type BirimTürü = "köylü";
 
@@ -14,7 +15,7 @@ export interface DünyaNoktası {
 }
 
 /** Bir köylünün süren işi. */
-export type Görev = ToplamaGörevi | KurmaGörevi;
+export type Görev = ToplamaGörevi | KurmaGörevi | BeklemeGörevi;
 
 /** Bir köylünün sırtındaki kaynak. */
 export interface Yük {
@@ -42,6 +43,13 @@ export class Birim {
   /** Köylünün süren işi (toplama ya da kurma); boşsa köylü boştadır ya da yalnızca yürüyordur. */
   görev: Görev | null = null;
   taşınan: Yük | null = null;
+  /**
+   * Oyuncu bu birimi bilerek bir yere yürüttü: varınca orada bekler,
+   * toplanma alanına dönmez. Birime iş verilince kalkar.
+   */
+  yerindeBekle = false;
+  /** İşsiz ve hareketsiz geçen süre; toplanma alanına gitmeden önce beklenir. */
+  boştaSüre = 0;
 
   constructor(
     readonly kimlik: number,

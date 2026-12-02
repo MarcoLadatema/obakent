@@ -1,8 +1,14 @@
+import type { Birim } from "../src/birimler/birim";
 import { describe, expect, it } from "vitest";
 import { Harita } from "../src/dünya/harita";
 import { Hazine } from "../src/ekonomi/kaynak";
 import { TAŞIMA_KAPASİTESİ, toplamaGörevi } from "../src/ekonomi/toplama";
 import { BAŞLANGIÇ_KAYNAKLARI, Oyun } from "../src/oyun/oyun";
+
+/** Köylü boşta mı: işi yok ya da toplanma alanında bekliyor. */
+function boştaMı(köylü: Birim): boolean {
+  return köylü.görev === null || köylü.görev.tür === "bekleme";
+}
 
 /** Oyunu `süre` saniye boyunca küçük adımlarla ilerletir. */
 function ilerlet(oyun: Oyun, süre: number, adım = 0.05): void {
@@ -130,7 +136,7 @@ describe("Toplama", () => {
 
     ilerlet(oyun, 20);
     expect(oyun.hazine(0).miktar("taş")).toBe(başlangıç + 4);
-    expect(köylü.görev).toBeNull();
+    expect(boştaMı(köylü)).toBe(true);
     expect(oyun.boştakiKöylüler(0)).toContain(köylü);
   });
 
@@ -151,7 +157,7 @@ describe("Toplama", () => {
     const köylü = oyun.birimYöneticisi.ekle("köylü", 0, { x: 14.5, z: 10.5 });
     oyun.toplamayaGönder([köylü], { x: 16, z: 10 });
     oyun.yürüt([köylü], { x: 2, z: 2 });
-    expect(köylü.görev).toBeNull();
+    expect(boştaMı(köylü)).toBe(true);
   });
 
   it("yük taşırken yürütülen köylü, obaya gönderilince yükünü bırakıp boşa çıkar", () => {
@@ -165,14 +171,14 @@ describe("Toplama", () => {
 
     oyun.yürüt([köylü], { x: 16, z: 16 });
     ilerlet(oyun, 4);
-    expect(köylü.görev).toBeNull();
+    expect(boştaMı(köylü)).toBe(true);
 
     const önce = oyun.hazine(0).miktar("yiyecek");
     expect(oyun.bırakmayaGönder([köylü])).toBe(1);
     ilerlet(oyun, 8);
     expect(oyun.hazine(0).miktar("yiyecek")).toBe(önce + taşınan);
     expect(köylü.taşınan).toBeNull();
-    expect(köylü.görev).toBeNull();
+    expect(boştaMı(köylü)).toBe(true);
   });
 });
 
