@@ -1,14 +1,16 @@
 import { Vector3 } from "three";
 import "./stil.css";
 import { Çevirmen, dilBelirle } from "./arayüz/çeviri";
-import { Hud, KURMA_TUŞLARI, mobilUyarısınıKur, type HudEylemleri } from "./arayüz/hud";
+import { Hud, KURMA_TUŞLARI, type HudEylemleri } from "./arayüz/hud";
 import { KüçükHarita } from "./arayüz/küçükHarita";
+import { MobilKontroller } from "./arayüz/mobilKontroller";
 import { KURULABİLİR_BİNALAR, type Bina } from "./binalar/bina";
 import type { Takım } from "./birimler/birim";
 import { yeniTohum } from "./çekirdek/rastgele";
 import { haritaÜret } from "./dünya/haritaÜreteci";
+import { DokunmatikDenetleyici } from "./girdi/dokunmatikDenetleyici";
 import { KameraDenetleyici } from "./girdi/kameraDenetleyici";
-import { SeçimDenetleyici } from "./girdi/seçimDenetleyici";
+import { SeçimDenetleyici, type Seçim } from "./girdi/seçimDenetleyici";
 import { YerleştirmeDenetleyici } from "./girdi/yerleştirmeDenetleyici";
 import { Oyun } from "./oyun/oyun";
 import { rakibinBoştakileriniİşeKoş } from "./oyun/rakipYerTutucusu";
@@ -81,6 +83,23 @@ function başlat(): void {
     hud.uyar(`uyarı.${sonuç}`),
   );
 
+  let emirBekleniyor = false;
+  const emirVerilebilirMi = (seçili: Seçim) =>
+    seçili.birimler.size > 0 || Boolean(seçili.bina?.tamamlandı && seçili.bina.bilgi.üretim);
+  const obayaDön = () => {
+    emirBekleniyor = false;
+    yerleştirme.vazgeç();
+    const oba = oyun.binalar.includes(obalar[0])
+      ? obalar[0]
+      : oyun.binalar.find((bina) => bina.takım === 0 && bina.tür === "oba" && bina.tamamlandı);
+    if (oba) seçim.binaSeç(oba);
+    else seçim.temizle();
+    if (oba && oba !== obalar[0]) {
+      const merkez = oba.merkez;
+      kameraDenetleyici.noktayaOdakla(merkez.x, merkez.z);
+    } else kameraDenetleyici.odakla(oyuncuBaşlangıcı);
+  };
+
   let boştakiSırası = 0;
   const eylemler: HudEylemleri = {
     boştakiniSeç: () => {
@@ -89,6 +108,7 @@ function başlat(): void {
         hud.uyar("uyarı.boştaYok");
         return;
       }
+      emirBekleniyor = false;
       // Her basışta sıradaki boştaki köylüye geçer.
       const köylü = boştakiler[boştakiSırası++ % boştakiler.length]!;
       seçim.birimleriSeç([köylü]);
@@ -100,7 +120,10 @@ function başlat(): void {
       else if (sonuç === "sıraDolu") hud.uyar("uyarı.sıraDolu");
     },
     üretimiİptalEt: (bina, sıra) => oyun.üretimiİptalEt(bina, sıra),
-    yerleştirmeyeBaşla: (tür) => yerleştirme.başla(tür),
+    yerleştirmeyeBaşla: (tür) => {
+      emirBekleniyor = false;
+      yerleştirme.başla(tür);
+    },
     temeliİptalEt: (bina) => {
       oyun.temeliİptalEt(bina);
       seçim.temizle();
@@ -120,6 +143,36 @@ function başlat(): void {
   };
   let yıkmaOnayı: { bina: Bina; zaman: number } | null = null;
   const hud = new Hud(çevirmen, oyun, eylemler);
+  const mobil = new MobilKontroller({
+    obayaDön,
+    seçimTemizle: () => {
+      emirBekleniyor = false;
+      seçim.temizle();
+    },
+    emirKipiniDeğiştir: () => {
+      emirBekleniyor = !emirBekleniyor && emirVerilebilirMi(seçim.seçim);
+    },
+    yerleştirmeyiİptalEt: () => yerleştirme.vazgeç(),
+    kur: () => yerleştirme.dokunulanYereKur(),
+  });
+  const dokunmatik = new DokunmatikDenetleyici(çizici.domElement, {
+    dokun: (x, y) => {
+      if (yerleştirme.yerleştirilen) yerleştirme.dokunulanYeriÖnizle(x, y);
+      else if (emirBekleniyor && emirVerilebilirMi(seçim.seçim)) {
+        if (seçim.dokunarakKomutVer(x, y)) emirBekleniyor = false;
+      } else {
+        emirBekleniyor = false;
+        seçim.dokun(x, y);
+      }
+    },
+    kaydır: (dx, dy) => kameraDenetleyici.sürüklemeyleKaydır(dx, dy),
+    yakınlaştır: (oran) => kameraDenetleyici.yakınlaştır(oran),
+    döndür: (radyan) => kameraDenetleyici.döndür(radyan),
+    kutuSeçilebilirMi: () => !emirBekleniyor && yerleştirme.yerleştirilen === null,
+    kutuyuÇiz: (x1, y1, x2, y2) => seçim.kutuyuÇiz(x1, y1, x2, y2),
+    kutuyuSeç: (x1, y1, x2, y2) => seçim.kutuyuSeç(x1, y1, x2, y2),
+    kutuyuGizle: () => seçim.kutuyuGizle(),
+  });
   const görüşKöşeleri = [new Vector3(), new Vector3(), new Vector3(), new Vector3()];
   const küçükHarita = new KüçükHarita(oyun, {
     kameraAçısı: () => kameraDenetleyici.yönAçısı,
@@ -136,7 +189,6 @@ function başlat(): void {
     kamerayıTaşı: (x, z) => kameraDenetleyici.noktayaOdakla(x, z),
     komutVer: (x, z) => seçim.komutVer(x, z),
   });
-  mobilUyarısınıKur();
 
   // Sağ tık oyunun komutudur; tarayıcının menüsü panellerin üstünde de açılmaz.
   document.addEventListener("contextmenu", (o) => o.preventDefault());
@@ -147,6 +199,7 @@ function başlat(): void {
       case "Escape":
         // Önce yerleştirme kipi kapanır, ikinci basışta seçim temizlenir.
         if (yerleştirme.yerleştirilen) yerleştirme.vazgeç();
+        else if (emirBekleniyor) emirBekleniyor = false;
         else seçim.temizle();
         break;
       case "Delete": {
@@ -160,8 +213,7 @@ function başlat(): void {
         eylemler.boştakiniSeç();
         break;
       case "KeyH":
-        seçim.binaSeç(obalar[0]);
-        kameraDenetleyici.odakla(oyuncuBaşlangıcı);
+        obayaDön();
         break;
       case "KeyK": {
         const bina = seçim.seçim.bina;
@@ -198,6 +250,7 @@ function başlat(): void {
       rakipSayacı = 0;
       rakibinBoştakileriniİşeKoş(oyun);
     }
+    dokunmatik.güncelle();
     kameraDenetleyici.güncelle(dt);
     gölgeyiOdağaTaşı(güneş, kameraDenetleyici.odakNoktası, kameraDenetleyici.görüşUzaklığı);
     işaret.güncelle(dt);
@@ -206,7 +259,17 @@ function başlat(): void {
     binaGörünümü.güncelle(oyun.binalar, seçim.seçim.bina, zaman, dt);
     kaynakHalkası.güncelle(seçim.seçim.kaynak);
     birimGörünümü.güncelle(oyun.birimler, seçim.seçim.birimler, dt, zaman);
-    hud.güncelle(seçim.seçim, yerleştirme.yerleştirilen);
+    const seçili = seçim.seçim;
+    const emirVerilebilir = emirVerilebilirMi(seçili);
+    if (!emirVerilebilir) emirBekleniyor = false;
+    hud.güncelle(seçili, yerleştirme.yerleştirilen);
+    mobil.güncelle(
+      seçili.birimler.size > 0 || seçili.bina !== null || seçili.kaynak !== null,
+      emirVerilebilir,
+      emirBekleniyor,
+      yerleştirme.yerleştirilen !== null,
+      yerleştirme.dokunulanYerVarMı,
+    );
     küçükHarita.güncelle(dt);
     çizici.render(sahne, kamera);
   });

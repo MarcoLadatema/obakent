@@ -39,6 +39,10 @@ export class KameraDenetleyici {
     });
 
     tuval.addEventListener("pointermove", (o) => {
+      if (o.pointerType === "touch") {
+        this.fare = null;
+        return;
+      }
       this.fare = { x: o.clientX, y: o.clientY };
       if (this.ortaSürükleme) {
         this.sürüklemeyleKaydır(o.clientX - this.ortaSürükleme.x, o.clientY - this.ortaSürükleme.y);
@@ -59,11 +63,7 @@ export class KameraDenetleyici {
       "wheel",
       (o) => {
         o.preventDefault();
-        this.hedefUzaklık = MathUtils.clamp(
-          this.hedefUzaklık * (1 + o.deltaY * 0.0012),
-          EN_YAKIN,
-          EN_UZAK,
-        );
+        this.yakınlaştır(1 + o.deltaY * 0.0012);
       },
       { passive: false },
     );
@@ -146,10 +146,19 @@ export class KameraDenetleyici {
     this.odak.z = MathUtils.clamp(this.odak.z, 0, this.harita.derinlik);
   }
 
-  private sürüklemeyleKaydır(dx: number, dy: number): void {
+  sürüklemeyleKaydır(dx: number, dy: number): void {
     // Sürüklenen zemin imlecin altında kalsın diye kaydırma uzaklıkla ölçeklenir.
     const ölçek = (this.uzaklık / this.tuval.clientHeight) * 1.4;
     this.kaydır(-dx * ölçek, dy * ölçek);
+    this.kameraKonumla();
+  }
+
+  yakınlaştır(oran: number): void {
+    this.hedefUzaklık = MathUtils.clamp(this.hedefUzaklık * oran, EN_YAKIN, EN_UZAK);
+  }
+
+  döndür(radyan: number): void {
+    this.açı += radyan;
   }
 
   private kameraKonumla(): void {
@@ -160,5 +169,6 @@ export class KameraDenetleyici {
       this.odak.z + Math.cos(this.açı) * yatay,
     );
     this.kamera.lookAt(this.odak);
+    this.kamera.updateMatrixWorld();
   }
 }

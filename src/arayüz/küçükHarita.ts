@@ -56,7 +56,7 @@ export class KüçükHarita {
   private matrisÖnbelleği: DOMMatrix | null = null;
   private matrisAçısı = NaN;
   private sayaç = ÇİZİM_ARALIĞI;
-  private sürükleniyor = false;
+  private sürükleyen: number | null = null;
 
   constructor(
     private readonly oyun: Oyun,
@@ -68,8 +68,6 @@ export class KüçükHarita {
     const oran = Math.min(window.devicePixelRatio || 1, 2);
     tuval.width = BOYUT * oran;
     tuval.height = BOYUT * oran;
-    tuval.style.width = `${BOYUT}px`;
-    tuval.style.height = `${BOYUT}px`;
     this.çizim = tuval.getContext("2d")!;
 
     const { harita } = oyun;
@@ -81,6 +79,7 @@ export class KüçükHarita {
     });
 
     tuval.addEventListener("pointerdown", (o) => {
+      if (this.sürükleyen !== null) return;
       o.preventDefault();
       const nokta = this.dünyaNoktası(o.clientX, o.clientY);
       if (!nokta) return;
@@ -89,21 +88,26 @@ export class KüçükHarita {
         return;
       }
       if (o.button !== 0) return;
-      this.sürükleniyor = true;
+      this.sürükleyen = o.pointerId;
       tuval.setPointerCapture(o.pointerId);
       this.bağlantı.kamerayıTaşı(nokta.x, nokta.z);
     });
     tuval.addEventListener("pointermove", (o) => {
-      if (!this.sürükleniyor) return;
+      if (this.sürükleyen !== o.pointerId) return;
       const nokta = this.dünyaNoktası(o.clientX, o.clientY);
       if (nokta) this.bağlantı.kamerayıTaşı(nokta.x, nokta.z);
     });
-    tuval.addEventListener("pointerup", () => (this.sürükleniyor = false));
+    const bitir = (o: PointerEvent) => {
+      if (this.sürükleyen === o.pointerId) this.sürükleyen = null;
+    };
+    tuval.addEventListener("pointerup", bitir);
+    tuval.addEventListener("pointercancel", bitir);
+    tuval.addEventListener("lostpointercapture", bitir);
   }
 
   güncelle(dt: number): void {
     this.sayaç += dt;
-    if (this.sayaç < ÇİZİM_ARALIĞI && !this.sürükleniyor) return;
+    if (this.sayaç < ÇİZİM_ARALIĞI && this.sürükleyen === null) return;
     this.sayaç = 0;
 
     // Oyun, binalar değişmedikçe aynı sahipler dizisini verir.

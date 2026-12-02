@@ -371,7 +371,8 @@ export class Hud {
     return [
       this.başlık(BİNA_SİMGELERİ[tür], this.çevirmen.metin(`bina.${tür}`)),
       satır,
-      yap("p", "panel-not", this.çevirmen.metin("yerleştirme.ipucu")),
+      yap("p", "panel-not yerleştirme-fare-ipucu", this.çevirmen.metin("yerleştirme.ipucu")),
+      yap("p", "panel-not yerleştirme-mobil-ipucu", this.çevirmen.metin("mobil.yerleştirme")),
     ];
   }
 
@@ -635,17 +636,6 @@ function görevAdı(b: Birim): string {
   if (b.görev?.tür === "toplama") return b.görev.cins;
   if (b.görev?.tür === "kurma") return `${b.görev.bina.tür}${b.görev.bina.kimlik}`;
   return b.görev?.tür ?? "";
-}
-
-/**
- * Dokunmatik cihazlarda, kontroller hazır olana kadar bir bilgilendirme
- * gösterir. "Yine de bak" ile kapatılabilir; oyun arkada çalışmaya devam eder.
- */
-export function mobilUyarısınıKur(): void {
-  if (!dokunmatikMi()) return;
-  const uyarı = öğe("mobil-uyarı");
-  uyarı.hidden = false;
-  öğe("mobil-yine-de").addEventListener("click", () => (uyarı.hidden = true));
 }
 
 /** Fareyle değil parmakla kullanılan bir cihaz mı? */

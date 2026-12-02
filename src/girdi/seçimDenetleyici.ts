@@ -102,6 +102,7 @@ export class SeçimDenetleyici {
   }
 
   private basıldı(o: PointerEvent): void {
+    if (o.pointerType === "touch") return;
     if (o.button === 0) {
       this.başlangıç = { x: o.clientX, y: o.clientY };
       this.sürükleniyor = false;
@@ -112,7 +113,7 @@ export class SeçimDenetleyici {
   }
 
   private kıpırdadı(o: PointerEvent): void {
-    if (!this.başlangıç) return;
+    if (o.pointerType === "touch" || !this.başlangıç) return;
     const dx = o.clientX - this.başlangıç.x;
     const dy = o.clientY - this.başlangıç.y;
     if (!this.sürükleniyor && Math.hypot(dx, dy) > SÜRÜKLEME_EŞİĞİ) this.sürükleniyor = true;
@@ -120,32 +121,31 @@ export class SeçimDenetleyici {
   }
 
   private bırakıldı(o: PointerEvent): void {
-    if (o.button !== 0 || !this.başlangıç) return;
+    if (o.pointerType === "touch" || o.button !== 0 || !this.başlangıç) return;
     const ekle = o.shiftKey;
     if (this.sürükleniyor) {
-      const kutudakiler = this.ekrandakiler(
-        this.başlangıç.x,
-        this.başlangıç.y,
-        o.clientX,
-        o.clientY,
-      );
-      this.birimleriSeç(kutudakiler, ekle);
+      this.kutuyuSeç(this.başlangıç.x, this.başlangıç.y, o.clientX, o.clientY, ekle);
     } else {
       this.tıkla(o.clientX, o.clientY, ekle);
     }
     this.başlangıç = null;
     this.sürükleniyor = false;
-    this.kutu.hidden = true;
+    this.kutuyuGizle();
   }
 
-  private tıkla(ekranX: number, ekranY: number, ekle: boolean): void {
+  dokun(ekranX: number, ekranY: number): void {
+    this.tıkla(ekranX, ekranY, false, false);
+  }
+
+  private tıkla(ekranX: number, ekranY: number, ekle: boolean, fare = true): void {
     const birim = this.tıklananBirim(ekranX, ekranY);
     const şimdi = performance.now();
     const çiftTık =
+      fare &&
       birim !== null &&
       birim === this.sonTıklama.birim &&
       şimdi - this.sonTıklama.zaman < ÇİFT_TIKLAMA_SÜRESİ;
-    this.sonTıklama = { zaman: şimdi, birim };
+    this.sonTıklama = { zaman: şimdi, birim: fare ? birim : null };
 
     if (birim) {
       if (çiftTık) {
@@ -176,6 +176,19 @@ export class SeçimDenetleyici {
       return;
     }
     if (!ekle) this.temizle();
+  }
+
+  dokunarakKomutVer(ekranX: number, ekranY: number): boolean {
+    const nokta = this.zemindekiNokta(ekranX, ekranY);
+    if (!nokta) return false;
+    const { harita } = this.oyun;
+    const karo = harita.karoBul(nokta.x, nokta.z);
+    if (!harita.içindeMi(karo.x, karo.z)) return false;
+    // Görünen kaynak, tepesine dokunulduğunda da hedeflenebilsin.
+    const kaynak = harita.binaKimliği(karo.x, karo.z) ? null : this.tıklananKaynak(ekranX, ekranY);
+    if (kaynak) this.komutVer(kaynak.x + 0.5, kaynak.z + 0.5);
+    else this.komutVer(nokta.x, nokta.z);
+    return true;
   }
 
   private sağTık(ekranX: number, ekranY: number): void {
@@ -322,7 +335,15 @@ export class SeçimDenetleyici {
     });
   }
 
-  private kutuyuÇiz(x1: number, y1: number, x2: number, y2: number): void {
+  kutuyuSeç(x1: number, y1: number, x2: number, y2: number, ekle = false): void {
+    this.birimleriSeç(this.ekrandakiler(x1, y1, x2, y2), ekle);
+  }
+
+  kutuyuGizle(): void {
+    this.kutu.hidden = true;
+  }
+
+  kutuyuÇiz(x1: number, y1: number, x2: number, y2: number): void {
     const s = this.kutu.style;
     s.left = `${Math.min(x1, x2)}px`;
     s.top = `${Math.min(y1, y2)}px`;

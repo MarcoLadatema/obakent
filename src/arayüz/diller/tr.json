@@ -93,8 +93,12 @@
   "harita.etiket": "Harita #{tohum}",
   "harita.yeni": "Yeni harita",
   "küçükHarita.ipucu": "Küçük harita. Sol tık: kamerayı götür. Sağ tık: seçilileri gönder.",
-  "mobil.başlık": "Obakent şimdilik bilgisayarda oynanıyor",
-  "mobil.açıklama": "Dokunmatik kontroller henüz yok. Oyun fare ve klavyeyle oynanıyor.",
-  "mobil.yineDe": "Yine de bak",
+  "mobil.obayaDön": "Obaya dön",
+  "mobil.seçimiTemizle": "Seçimi temizle",
+  "mobil.emir": "Emir ver",
+  "mobil.vazgeç": "Vazgeç",
+  "mobil.kur": "Kur",
+  "mobil.yerleştirme": "Konumu önizlemek için dokun, sonra Kur’a bas.",
+  "mobil.rehber": "Kamerayı taşımak için tek parmakla sürükle veya küçük haritaya dokun. Yakınlaştırmak için iki parmağını aç ya da kapat, açıyı değiştirmek için iki parmağını döndür. Birden fazla birim seçmek için basılı tut, kutu görünce sürükle ve bırak. Emir ver’e basıp hedefe dokun.",
   "hata.webgl": "Tarayıcın 3D çizimi (WebGL) desteklemiyor, bu yüzden oyun açılamadı."
 }

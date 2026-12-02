@@ -457,8 +457,7 @@ kbd {
   color: var(--yazı-soluk);
 }
 
-.harita-satırı button,
-.mobil-kart button {
+.harita-satırı button {
   border: none;
   border-radius: 8px;
   padding: 6px 12px;
@@ -470,38 +469,6 @@ kbd {
 .yardım-düğmesi {
   padding: 6px 12px;
   font-size: 0.85rem;
-}
-
-.mobil-uyarı {
-  position: fixed;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  padding: 16px;
-  background: rgb(45 42 38 / 0.45);
-}
-
-.mobil-uyarı[hidden] {
-  display: none;
-}
-
-.mobil-kart {
-  max-width: 360px;
-  padding: 20px;
-  border-radius: var(--köşe);
-  background: #fffaf0;
-  box-shadow: var(--gölge);
-  text-align: center;
-}
-
-.mobil-kart h2 {
-  margin: 0 0 8px;
-  font-size: 1.15rem;
-}
-
-.mobil-kart p {
-  margin: 0 0 16px;
-  color: var(--yazı-soluk);
 }
 
 @media (max-width: 640px) {
@@ -529,6 +496,149 @@ kbd {
   top: 12px;
   right: 12px;
   padding: 0;
+  width: 190px;
+  height: 190px;
   cursor: crosshair;
   touch-action: none;
+}
+
+.mobil-kontroller,
+.mobil-rehber,
+.yerleştirme-mobil-ipucu {
+  display: none;
+}
+
+.dokunmatik {
+  --mobil-sol: max(8px, env(safe-area-inset-left));
+  --mobil-sağ: max(8px, env(safe-area-inset-right));
+  --mobil-üst: max(8px, env(safe-area-inset-top));
+  --mobil-alt: max(8px, env(safe-area-inset-bottom));
+  --küçük-harita-boyutu: clamp(88px, 24vmin, 132px);
+  --yardım-düğmesi-eni: 78px;
+}
+
+.dokunmatik .üst-şerit {
+  top: var(--mobil-üst);
+  left: var(--mobil-sol);
+  right: calc(var(--mobil-sağ) + var(--küçük-harita-boyutu) + 8px);
+  width: max-content;
+  max-width: calc(100% - var(--mobil-sol) - var(--mobil-sağ) - var(--küçük-harita-boyutu) - 8px);
+  gap: 4px 10px;
+  padding: 5px 8px;
+}
+
+.dokunmatik .sayaçlar {
+  flex-wrap: wrap;
+  gap: 2px 9px;
+  font-size: 0.875rem;
+}
+
+.dokunmatik .sayaç {
+  gap: 3px;
+}
+
+.dokunmatik .sayaç .değer {
+  min-width: 0;
+}
+
+.dokunmatik .künye {
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.dokunmatik .küçük-harita {
+  top: var(--mobil-üst);
+  right: var(--mobil-sağ);
+  width: var(--küçük-harita-boyutu);
+  height: var(--küçük-harita-boyutu);
+}
+
+.dokunmatik .seçim-paneli {
+  left: var(--mobil-sol);
+  right: var(--mobil-sağ);
+  bottom: calc(var(--mobil-alt) + 52px);
+  transform: none;
+  width: fit-content;
+  min-width: 0;
+  max-width: calc(100% - var(--mobil-sol) - var(--mobil-sağ));
+  max-height: 38dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  gap: 5px;
+  padding: 6px 8px;
+}
+
+.dokunmatik .uyarı {
+  bottom: calc(var(--mobil-alt) + 56px + 38dvh);
+  width: max-content;
+  max-width: calc(100% - var(--mobil-sol) - var(--mobil-sağ));
+  z-index: 1;
+}
+
+.dokunmatik button {
+  min-width: 44px;
+  min-height: 44px;
+  touch-action: manipulation;
+}
+
+.dokunmatik .mobil-kontroller {
+  position: fixed;
+  display: block;
+  left: var(--mobil-sol);
+  right: calc(var(--mobil-sağ) + var(--yardım-düğmesi-eni) + 8px);
+  bottom: var(--mobil-alt);
+}
+
+.mobil-eylemler:not([hidden]) {
+  display: flex;
+  gap: 5px;
+}
+
+.mobil-eylemler button {
+  padding: 3px 8px;
+  border: 1px solid var(--panel-kenar);
+  border-radius: 8px;
+  background: #fffaf0;
+  box-shadow: var(--gölge);
+  font-size: 0.875rem;
+  line-height: 1.12;
+}
+
+.mobil-eylemler button:disabled {
+  color: var(--yazı-soluk);
+}
+
+.mobil-eylemler button[aria-pressed="true"],
+#mobil-kur:not(:disabled) {
+  background: #245dac;
+  color: #fff;
+}
+
+.dokunmatik .sağ-alt {
+  right: var(--mobil-sağ);
+  bottom: var(--mobil-alt);
+}
+
+.dokunmatik .yardım-düğmesi {
+  width: var(--yardım-düğmesi-eni);
+  padding: 3px 5px;
+  line-height: 1.12;
+}
+
+.dokunmatik .yardım {
+  max-height: 60dvh;
+  overflow-y: auto;
+}
+
+.dokunmatik .mobil-rehber,
+.dokunmatik .yerleştirme-mobil-ipucu {
+  display: block;
+}
+
+.mobil-rehber {
+  margin: 0;
+}
+
+.dokunmatik :is(.kısayollar, .seçim-paneli kbd, .yerleştirme-fare-ipucu) {
+  display: none;
 }
