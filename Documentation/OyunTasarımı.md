@@ -1,4 +1,4 @@
-# Obakent — Oyun Tasarımı
+# Obakent: Oyun Tasarımı
 
 Obakent, `marcoladatema.com` ziyaretçilerine sürpriz olarak sunulan, tarayıcıda oynanan küçük bir gerçek zamanlı strateji oyunudur. Oyuncu bir göçebe obasından başlar, çağlar boyunca yurdunu büyütür ve haritanın öbür ucundaki yapay zekâ rakibiyle bölgeler için yarışır.
 
@@ -9,7 +9,7 @@ Bu belge oyunun ne olduğunu ve ne olmadığını tanımlar. Bir özellik buraya
 | Konu       | Karar                                                                          |
 | ---------- | ------------------------------------------------------------------------------ |
 | Tür        | Tepeden bakan 3D, low poly, gerçek zamanlı strateji                            |
-| Ton        | Sevimli, oyuncak gibi — masa üstünde duran bir diorama hissi                   |
+| Ton        | Sevimli, oyuncak gibi; masa üstünde duran bir diorama hissi                    |
 | Maç süresi | 5–10 dakika, tek maç                                                           |
 | Rakip      | Tek yapay zekâ; Kolay / Normal / Zor                                           |
 | Harita     | Her maçta rastgele üretilir; aynı tohum aynı haritayı verir                    |
@@ -19,16 +19,16 @@ Bu belge oyunun ne olduğunu ve ne olmadığını tanımlar. Bir özellik buraya
 
 ## Özgünlük
 
-Oyun türü ve oynanış fikri bilinen RTS oyunlarından esinlenir; **adlar, arayüz, görseller ve sesler bize aittir** ya da CC0 lisanslıdır. Başka bir oyunun uygarlık, birim veya bina adı, arayüz düzeni ya da müziği kullanılmaz.
+Oyun türü ve oynanış fikri bilinen RTS oyunlarından esinlenir. **Adlar, arayüz, görseller ve sesler bize aittir** ya da CC0 lisanslıdır. Başka bir oyunun uygarlık, birim veya bina adı, arayüz düzeni ya da müziği kullanılmaz.
 
 ## Çağlar
 
 Dört çağ vardır. Her çağ yeni binalar ve birimler açar; çağ atlamak kaynak ve zaman ister.
 
-1. **Taş Devri** — oba, toplayıcılar, mızraklılar
-2. **Tunç Çağı** — tarla, kışla, okçular
-3. **Demir Çağı** — demirci, kılıçlılar, gözcü kulesi
-4. **Orta Çağ** — kale, şövalyeler, mancınık
+1. **Taş Devri**: oba, toplayıcılar, mızraklılar
+2. **Tunç Çağı**: tarla, kışla, okçular
+3. **Demir Çağı**: demirci, kılıçlılar, gözcü kulesi
+4. **Orta Çağ**: kale, şövalyeler, mancınık
 
 Kesin birim ve bina listesi ilgili faz başladığında bu belgeye işlenir.
 
@@ -36,9 +36,27 @@ Kesin birim ve bina listesi ilgili faz başladığında bu belgeye işlenir.
 
 Üç kaynak vardır: **yiyecek**, **odun**, **taş**. Altın bilinçli olarak yoktur; küçük bir oyunda dördüncü kaynak karmaşıklık katar, karar çeşitliliği katmaz.
 
-- Kaynakları **köylüler** toplar ve en yakın toplama binasına taşır.
-- Boşta kalan köylü kendiliğinden en yakın işe yönelir; oyuncu bunu kapatabilir.
-- Yiyecek: meyve çalıları, av hayvanları, sonra tarlalar. Odun: ağaçlar. Taş: taş yatakları.
+| Kaynak  | Nereden      | Karodaki miktar | Toplama hızı (birim/sn) |
+| ------- | ------------ | --------------- | ----------------------- |
+| Yiyecek | Meyve çalısı | 100             | 0,65                    |
+| Odun    | Ağaç         | 80              | 0,55                    |
+| Taş     | Taş yatağı   | 150             | 0,40                    |
+
+- Kaynakları **köylüler** toplar. Bir köylü en fazla **10** birim taşır, sonra en yakın obaya götürüp bırakır ve aynı kaynağa döner.
+- Kaynak tükenince karo açılır (yürünebilir olur). Köylü yakındaki aynı türden kaynağa kendiliğinden geçer; yakında yoksa boşta kalır.
+- Boştaki köylü sayısı arayüzde görünür; tek tıkla ya da `.` tuşuyla sıradaki boştaki köylü seçilir.
+- Yiyecek, ileride av hayvanları ve tarlalarla da gelecek (Tunç Çağı).
+
+**Başlangıç:** 200 yiyecek, 200 odun, 100 taş, 6 köylü, 1 oba.
+
+### Oba
+
+Oyuncunun merkez binasıdır; 3 × 3 karo kaplar.
+
+- Kaynaklar obaya bırakılır.
+- **Köylü üretir:** 50 yiyecek, 10 saniye. Sıraya en fazla 5 köylü alınır; sıradaki köylü iptal edilirse bedeli geri verilir.
+- **Nüfus:** her oba 20 nüfus sağlar. Sınır doluyken üretim bekler.
+- Oba seçiliyken sağ tık **toplanma noktası** koyar. Toplanma noktası bir kaynaksa yeni köylü doğrudan toplamaya başlar.
 
 ## Bölgeler
 
@@ -81,7 +99,7 @@ Oyun kendi deposunda yaşar. Kişisel site (`MarcoLadatema.github.io`) yalnızca
 | Faz | Kapsam                                                                 | Durum |
 | --- | ---------------------------------------------------------------------- | ----- |
 | 1   | İskelet, yayın hattı, rastgele harita, kamera, birim seçme ve yürütme  | ✅    |
-| 2   | Ekonomi: kaynak toplama, oba, köylü üretimi, arayüzde kaynak sayaçları |       |
+| 2   | Ekonomi: kaynak toplama, oba, köylü üretimi, arayüzde kaynak sayaçları | ✅    |
 | 3   | Bina kurma ve bölgeler                                                 |       |
 | 4   | Çağ atlama                                                             |       |
 | 5   | Savaş ve yapay zekâ rakip, zafer koşulları, zorluk seviyeleri          |       |

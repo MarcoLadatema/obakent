@@ -1,22 +1,39 @@
 import { Plane, Raycaster, Vector2, Vector3, type PerspectiveCamera } from "three";
+import type { Bina } from "../binalar/bina";
 import type { Birim } from "../birimler/birim";
-import type { BirimYöneticisi } from "../birimler/birimYöneticisi";
-import type { Harita } from "../dünya/harita";
+import type { Oyun } from "../oyun/oyun";
 import type { HedefİşaretiGösterici } from "../sahne/hedefİşareti";
 
 /** Fare bu kadar pikselden az kıpırdarsa tıklama sayılır, sürükleme değil. */
 const SÜRÜKLEME_EŞİĞİ = 6;
 /** Tıklamada bir birimin ekrandaki merkezine en fazla bu kadar uzak olunabilir. */
 const TIKLAMA_YARIÇAPI = 22;
+/** İki tıklama arasında bu süreden az varsa çift tıklama sayılır (ms). */
+const ÇİFT_TIKLAMA_SÜRESİ = 350;
+
+const YÜRÜ_RENGİ = "#ffffff";
+const İŞ_RENGİ = "#ffd34d";
+
+/** Oyuncunun o an seçtiği şey: bir grup birim ya da tek bir bina, ikisi birden değil. */
+export interface Seçim {
+  readonly birimler: ReadonlySet<Birim>;
+  readonly bina: Bina | null;
+}
 
 /**
- * Sol tıkla seçim, sürükleyerek kutu seçimi ve sağ tıkla yürüme komutu.
- * Yalnızca oyuncunun (takım 0) birimleri seçilebilir.
+ * Fareyle seçim ve komut:
+ * - sol tık birim ya da bina seçer, sürükleme kutu içindeki birimleri seçer,
+ *   çift tık ekrandaki bütün köylüleri seçer, Shift seçime ekler;
+ * - sağ tık bağlama göre yürütür, kaynak toplatır, yük bıraktırır
+ *   ya da (bina seçiliyse) toplanma noktası koyar.
+ * Yalnızca oyuncunun (takım 0) birim ve binaları seçilebilir.
  */
 export class SeçimDenetleyici {
-  readonly seçililer = new Set<Birim>();
+  private readonly seçiliBirimler = new Set<Birim>();
+  private seçiliBina: Bina | null = null;
   private başlangıç: { x: number; y: number } | null = null;
   private sürükleniyor = false;
+  private sonTıklama = { zaman: 0, birim: null as Birim | null };
   private readonly ışın = new Raycaster();
   private readonly zemin = new Plane(new Vector3(0, 1, 0), 0);
   private readonly geçici = new Vector3();
@@ -24,19 +41,33 @@ export class SeçimDenetleyici {
   constructor(
     private readonly tuval: HTMLCanvasElement,
     private readonly kamera: PerspectiveCamera,
-    private readonly harita: Harita,
-    private readonly yönetici: BirimYöneticisi,
+    private readonly oyun: Oyun,
     private readonly işaret: HedefİşaretiGösterici,
     private readonly kutu: HTMLElement,
-    private readonly değişince: (seçililer: ReadonlySet<Birim>) => void,
   ) {
     tuval.addEventListener("contextmenu", (o) => o.preventDefault());
     tuval.addEventListener("pointerdown", (o) => this.basıldı(o));
     tuval.addEventListener("pointermove", (o) => this.kıpırdadı(o));
     tuval.addEventListener("pointerup", (o) => this.bırakıldı(o));
-    window.addEventListener("keydown", (o) => {
-      if (o.code === "Escape") this.seçimiDeğiştir([], false);
-    });
+  }
+
+  get seçim(): Seçim {
+    return { birimler: this.seçiliBirimler, bina: this.seçiliBina };
+  }
+
+  birimleriSeç(birimler: readonly Birim[], ekle = false): void {
+    if (!ekle) this.seçiliBirimler.clear();
+    this.seçiliBina = null;
+    for (const b of birimler) this.seçiliBirimler.add(b);
+  }
+
+  binaSeç(bina: Bina): void {
+    this.seçiliBirimler.clear();
+    this.seçiliBina = bina;
+  }
+
+  temizle(): void {
+    this.birimleriSeç([]);
   }
 
   private basıldı(o: PointerEvent): void {
@@ -45,7 +76,7 @@ export class SeçimDenetleyici {
       this.sürükleniyor = false;
       this.tuval.setPointerCapture(o.pointerId);
     } else if (o.button === 2) {
-      this.yürümeKomutu(o.clientX, o.clientY);
+      this.sağTık(o.clientX, o.clientY);
     }
   }
 
@@ -61,40 +92,85 @@ export class SeçimDenetleyici {
     if (o.button !== 0 || !this.başlangıç) return;
     const ekle = o.shiftKey;
     if (this.sürükleniyor) {
-      this.seçimiDeğiştir(
-        this.kutudakiler(this.başlangıç.x, this.başlangıç.y, o.clientX, o.clientY),
-        ekle,
+      const kutudakiler = this.ekrandakiler(
+        this.başlangıç.x,
+        this.başlangıç.y,
+        o.clientX,
+        o.clientY,
       );
+      this.birimleriSeç(kutudakiler, ekle);
     } else {
-      const birim = this.tıklananBirim(o.clientX, o.clientY);
-      if (birim && ekle && this.seçililer.has(birim)) {
-        // Shift ile seçili birime tıklamak onu seçimden çıkarır.
-        this.seçililer.delete(birim);
-        this.değişince(this.seçililer);
-      } else {
-        this.seçimiDeğiştir(birim ? [birim] : [], ekle);
-      }
+      this.tıkla(o.clientX, o.clientY, ekle);
     }
     this.başlangıç = null;
     this.sürükleniyor = false;
     this.kutu.hidden = true;
   }
 
-  private seçimiDeğiştir(birimler: readonly Birim[], ekle: boolean): void {
-    if (!ekle) this.seçililer.clear();
-    for (const b of birimler) this.seçililer.add(b);
-    this.değişince(this.seçililer);
+  private tıkla(ekranX: number, ekranY: number, ekle: boolean): void {
+    const birim = this.tıklananBirim(ekranX, ekranY);
+    const şimdi = performance.now();
+    const çiftTık =
+      birim !== null &&
+      birim === this.sonTıklama.birim &&
+      şimdi - this.sonTıklama.zaman < ÇİFT_TIKLAMA_SÜRESİ;
+    this.sonTıklama = { zaman: şimdi, birim };
+
+    if (birim) {
+      if (çiftTık) {
+        // Ekranda görünen aynı türdeki bütün birimler.
+        const kutu = this.tuval.getBoundingClientRect();
+        const görünenler = this.ekrandakiler(kutu.left, kutu.top, kutu.right, kutu.bottom);
+        this.birimleriSeç(
+          görünenler.filter((b) => b.tür === birim.tür),
+          ekle,
+        );
+      } else if (ekle && this.seçiliBirimler.has(birim)) {
+        // Shift ile seçili birime tıklamak onu seçimden çıkarır.
+        this.seçiliBirimler.delete(birim);
+      } else {
+        this.birimleriSeç([birim], ekle);
+      }
+      return;
+    }
+
+    const bina = this.tıklananBina(ekranX, ekranY);
+    if (bina && bina.takım === 0) {
+      this.binaSeç(bina);
+      return;
+    }
+    if (!ekle) this.temizle();
   }
 
-  private yürümeKomutu(ekranX: number, ekranY: number): void {
-    if (this.seçililer.size === 0) return;
+  private sağTık(ekranX: number, ekranY: number): void {
     const nokta = this.zemindekiNokta(ekranX, ekranY);
     if (!nokta) return;
-    const karo = this.harita.karoBul(nokta.x, nokta.z);
-    if (!this.harita.içindeMi(karo.x, karo.z)) return;
-    if (this.yönetici.yürüt([...this.seçililer], karo) > 0) {
-      this.işaret.göster(nokta.x, this.harita.zeminYüksekliği(nokta.x, nokta.z), nokta.z);
+    const { harita } = this.oyun;
+    const karo = harita.karoBul(nokta.x, nokta.z);
+    if (!harita.içindeMi(karo.x, karo.z)) return;
+    const y = harita.zeminYüksekliği(nokta.x, nokta.z);
+
+    if (this.seçiliBina) {
+      this.oyun.toplanmaNoktasıKoy(this.seçiliBina, karo);
+      this.işaret.göster(karo.x + 0.5, y, karo.z + 0.5, İŞ_RENGİ);
+      return;
     }
+    if (this.seçiliBirimler.size === 0) return;
+    const birimler = [...this.seçiliBirimler];
+
+    if (harita.kaynak(karo.x, karo.z) !== null) {
+      if (this.oyun.toplamayaGönder(birimler, karo) > 0) {
+        this.işaret.göster(karo.x + 0.5, y, karo.z + 0.5, İŞ_RENGİ);
+      }
+      return;
+    }
+    const bina = this.oyun.binaBul(harita.binaKimliği(karo.x, karo.z));
+    if (bina && bina.takım === 0) {
+      if (this.oyun.bırakmayaGönder(birimler) > 0)
+        this.işaret.göster(nokta.x, y, nokta.z, İŞ_RENGİ);
+      return;
+    }
+    if (this.oyun.yürüt(birimler, karo) > 0) this.işaret.göster(nokta.x, y, nokta.z, YÜRÜ_RENGİ);
   }
 
   /** Ekran noktasının altındaki zemin noktası (y = 0 düzlemiyle kesişim). */
@@ -111,7 +187,7 @@ export class SeçimDenetleyici {
   /** Bir birimin gövde ortasının ekrandaki konumu (piksel). */
   private ekrandakiKonum(birim: Birim): { x: number; y: number } | null {
     const kutu = this.tuval.getBoundingClientRect();
-    const y = this.harita.zeminYüksekliği(birim.x, birim.z) + 0.3;
+    const y = this.oyun.harita.zeminYüksekliği(birim.x, birim.z) + 0.3;
     this.geçici.set(birim.x, y, birim.z).project(this.kamera);
     if (this.geçici.z > 1) return null; // Kameranın arkasında.
     return {
@@ -121,7 +197,7 @@ export class SeçimDenetleyici {
   }
 
   private oyuncununBirimleri(): Birim[] {
-    return this.yönetici.birimler.filter((b) => b.takım === 0);
+    return this.oyun.birimler.filter((b) => b.takım === 0);
   }
 
   private tıklananBirim(ekranX: number, ekranY: number): Birim | null {
@@ -139,7 +215,14 @@ export class SeçimDenetleyici {
     return enYakın;
   }
 
-  private kutudakiler(x1: number, y1: number, x2: number, y2: number): Birim[] {
+  private tıklananBina(ekranX: number, ekranY: number): Bina | null {
+    const nokta = this.zemindekiNokta(ekranX, ekranY);
+    if (!nokta) return null;
+    const karo = this.oyun.harita.karoBul(nokta.x, nokta.z);
+    return this.oyun.binaBul(this.oyun.harita.binaKimliği(karo.x, karo.z));
+  }
+
+  private ekrandakiler(x1: number, y1: number, x2: number, y2: number): Birim[] {
     const sol = Math.min(x1, x2);
     const sağ = Math.max(x1, x2);
     const üst = Math.min(y1, y2);

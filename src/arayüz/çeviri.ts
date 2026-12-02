@@ -31,17 +31,39 @@ export class Çevirmen {
   }
 
   /**
-   * Sayfadaki `data-metin="anahtar"` taşıyan her öğenin metnini doldurur.
-   * Arayüz metinleri HTML'e gömülmez; tek kaynak dil dosyalarıdır.
+   * `metin` gibi, ama ilk harfi büyütür. Yer tutucu cümle başına düştüğünde
+   * küçük harfli kaynak adı ("odun topluyor") doğru yazılsın diye.
+   */
+  cümle(anahtar: MetinAnahtarı, değişkenler: Record<string, string | number> = {}): string {
+    const yazı = this.metin(anahtar, değişkenler);
+    return yazı.charAt(0).toLocaleUpperCase(this.dil) + yazı.slice(1);
+  }
+
+  /** Sayıyı dilin biçimiyle yazar. */
+  sayı(değer: number): string {
+    return Math.floor(değer).toLocaleString(this.dil);
+  }
+
+  /**
+   * Sayfadaki `data-metin="anahtar"` taşıyan her öğenin metnini, `data-ipucu`
+   * taşıyanın da ipucunu doldurur. Arayüz metinleri HTML'e gömülmez.
    */
   sayfayıÇevir(kök: ParentNode = document): void {
     document.documentElement.lang = this.dil;
     document.title = this.metin("sayfaBaşlığı");
     for (const öğe of kök.querySelectorAll<HTMLElement>("[data-metin]")) {
       const anahtar = öğe.dataset["metin"];
-      if (anahtar && anahtar in sözlükler[this.dil]) {
-        öğe.textContent = this.metin(anahtar as MetinAnahtarı);
-      }
+      if (this.anahtarMı(anahtar)) öğe.textContent = this.metin(anahtar);
     }
+    for (const öğe of kök.querySelectorAll<HTMLElement>("[data-ipucu]")) {
+      const anahtar = öğe.dataset["ipucu"];
+      if (!this.anahtarMı(anahtar)) continue;
+      öğe.title = this.metin(anahtar);
+      öğe.setAttribute("aria-label", this.metin(anahtar));
+    }
+  }
+
+  private anahtarMı(anahtar: string | undefined): anahtar is MetinAnahtarı {
+    return anahtar !== undefined && anahtar in sözlükler[this.dil];
   }
 }

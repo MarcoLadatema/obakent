@@ -1,4 +1,4 @@
-# Obakent — Proje Yönergesi
+# Obakent: Proje Yönergesi
 
 Tarayıcıda oynanan küçük bir RTS. Vite + TypeScript + Three.js. Kişisel sitenin (`MarcoLadatema/MarcoLadatema.github.io`) alan adı altında `marcoladatema.com/obakent/` adresinde GitHub Pages proje sitesi olarak yayınlanır.
 
@@ -23,6 +23,7 @@ Tasarımın tek kaynağı `Documentation/OyunTasarımı.md`'dir. Kapsam dışı 
 - **Arayüz metni HTML'e ya da koda gömülmez.** Her metin `src/arayüz/diller/tr.json` ve `en.json` içindedir; iki dosyanın anahtarları derleme anında karşılaştırılır.
 - **Varlık yolları `base: "/obakent/"` ile çalışmalıdır.** Kök-göreli mutlak yol (`/model.glb`) yazılmaz; Vite'ın `import` ya da `import.meta.env.BASE_URL` yolu kullanılır.
 - **Dış varlıklar** yalnızca CC0 ya da eşdeğer lisanslıdır ve `Documentation/Varlıklar.md`'ye kaynağıyla yazılır.
+- **Arayüz yazımı sade olur.** Oyunda görünen hiçbir metinde uzun tire (—) ya da yarım tire (–) kullanılmaz; yerine iki nokta, virgül ya da ayrı satır gelir. Süslü, abartılı ya da "yapay zekâ yazmış" hissi veren ifadelerden kaçınılır: kısa, düz, bilgi veren cümleler.
 - **Özgünlük:** Tür bilinen RTS oyunlarından esinlenir ama başka bir oyunun adlarını, arayüzünü, görsellerini ya da müziğini kullanmaz.
 
 ## Site ile ilişki

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
-      content="Obakent — tarayıcıda oynanan küçük, low poly bir strateji oyunu."
+      content="Obakent: tarayıcıda oynanan küçük, low poly bir strateji oyunu."
     />
     <link
       rel="icon"
@@ -19,24 +19,29 @@
     <div id="seçim-kutusu" hidden></div>
 
     <header class="üst-şerit">
-      <span class="oyun-adı">Obakent</span>
-      <span class="çağ" data-metin="çağ.taşDevri"></span>
+      <div class="künye">
+        <span class="oyun-adı">Obakent</span>
+        <span class="çağ" data-metin="çağ.taşDevri"></span>
+      </div>
+      <ul class="sayaçlar">
+        <li class="sayaç" data-cins="yiyecek" data-ipucu="kaynak.yiyecek"></li>
+        <li class="sayaç" data-cins="odun" data-ipucu="kaynak.odun"></li>
+        <li class="sayaç" data-cins="taş" data-ipucu="kaynak.taş"></li>
+        <li class="sayaç" data-cins="nüfus" data-ipucu="nüfus"></li>
+      </ul>
+      <button id="boştakiler" class="boştakiler" type="button" data-ipucu="boştakiler.ipucu">
+        <span data-metin="boştakiler"></span>
+        <span class="değer"></span>
+      </button>
     </header>
 
-    <p id="seçim-bilgisi" class="seçim-bilgisi" aria-live="polite"></p>
+    <p id="uyarı" class="uyarı" role="status" aria-live="polite" hidden></p>
+    <section id="seçim-paneli" class="seçim-paneli" aria-live="polite"></section>
 
     <aside class="sağ-alt">
       <section id="yardım" class="yardım">
         <h2 data-metin="yardım.başlık"></h2>
-        <ul>
-          <li data-metin="yardım.seç"></li>
-          <li data-metin="yardım.kutu"></li>
-          <li data-metin="yardım.ekle"></li>
-          <li data-metin="yardım.yürüt"></li>
-          <li data-metin="yardım.kaydır"></li>
-          <li data-metin="yardım.döndür"></li>
-          <li data-metin="yardım.yakınlaş"></li>
-        </ul>
+        <dl id="kısayollar" class="kısayollar"></dl>
         <div class="harita-satırı">
           <span id="harita-etiketi"></span>
           <button id="yeni-harita" type="button" data-metin="harita.yeni"></button>
