@@ -1,6 +1,8 @@
 import type { Harita, KaroKonumu } from "../dünya/harita";
 import type { KaynakCinsi } from "../ekonomi/kaynak";
+import type { KurmaGörevi } from "../binalar/kurma";
 import type { ToplamaGörevi } from "../ekonomi/toplama";
+import type { BeklemeGörevi } from "../oyun/toplanmaAlanı";
 
 export type BirimTürü = "köylü";
 
@@ -11,6 +13,9 @@ export interface DünyaNoktası {
   x: number;
   z: number;
 }
+
+/** Bir köylünün süren işi. */
+export type Görev = ToplamaGörevi | KurmaGörevi | BeklemeGörevi;
 
 /** Bir köylünün sırtındaki kaynak. */
 export interface Yük {
@@ -35,9 +40,16 @@ export class Birim {
   readonly hız = 2.4;
   /** Sıradaki ara noktalar; boşsa birim duruyordur. */
   private yol: DünyaNoktası[] = [];
-  /** Köylünün süren toplama işi; boşsa köylü boştadır ya da yalnızca yürüyordur. */
-  görev: ToplamaGörevi | null = null;
+  /** Köylünün süren işi (toplama ya da kurma); boşsa köylü boştadır ya da yalnızca yürüyordur. */
+  görev: Görev | null = null;
   taşınan: Yük | null = null;
+  /**
+   * Oyuncu bu birimi bilerek bir yere yürüttü: varınca orada bekler,
+   * toplanma alanına dönmez. Birime iş verilince kalkar.
+   */
+  yerindeBekle = false;
+  /** İşsiz ve hareketsiz geçen süre; toplanma alanına gitmeden önce beklenir. */
+  boştaSüre = 0;
 
   constructor(
     readonly kimlik: number,
@@ -49,8 +61,15 @@ export class Birim {
     this.z = konum.z;
   }
 
+  /**
+   * Yürü komutu verilmiş ama yolu henüz aranmamış birimin varış karosu.
+   * Karenin yol bütçesi bitince yol sonraki karelerde aranır; bu arada birim
+   * yürüyor sayılır ki boşta görünmesin.
+   */
+  bekleyenVarış: KaroKonumu | null = null;
+
   get hareketEdiyorMu(): boolean {
-    return this.yol.length > 0;
+    return this.yol.length > 0 || this.bekleyenVarış !== null;
   }
 
   get karo(): KaroKonumu {
@@ -68,6 +87,7 @@ export class Birim {
       else noktalar.push({ ...varış });
     }
     this.yol = yoluDüzleştir(harita, { x: this.x, z: this.z }, noktalar);
+    this.bekleyenVarış = null;
   }
 
   /** Yürüyorsa sıradaki ara noktaya doğru birim vektör; duruyorsa `null`. */
@@ -88,6 +108,7 @@ export class Birim {
 
   dur(): void {
     this.yol = [];
+    this.bekleyenVarış = null;
   }
 
   /**
@@ -128,6 +149,16 @@ export class Birim {
       if (!yakın && !doğruAçıkMı(harita, this, sonraki)) return;
       this.yol.shift();
     }
+  }
+
+  /** Kalan yol, bulunduğu yerden itibaren yeni kapanan bir karodan geçiyor mu? */
+  yoluKesildiMi(harita: Harita): boolean {
+    let önceki: DünyaNoktası = { x: this.x, z: this.z };
+    for (const nokta of this.yol) {
+      if (!doğruAçıkMı(harita, önceki, nokta)) return true;
+      önceki = nokta;
+    }
+    return false;
   }
 
   /** Yolun son noktası (varış); duruyorsa `null`. */

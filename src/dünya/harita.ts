@@ -2,19 +2,23 @@
 export type Arazi = "çimen" | "kum" | "su";
 
 /** Bir karonun üzerinde duran kaynak. Kaynak bulunan karodan geçilemez. */
-export type KaynakTürü = "ağaç" | "taş" | "çalı";
+export type KaynakTürü = "ağaç" | "taş" | "çalı" | "altın";
 
 /** Bir kaynak karosunun başlangıçtaki miktarı. */
 export const KAYNAK_MİKTARI: Record<KaynakTürü, number> = {
   ağaç: 80,
   taş: 150,
   çalı: 100,
+  altın: 200,
 };
 
 export interface KaroKonumu {
   x: number;
   z: number;
 }
+
+/** Hiçbir bölgeye ait olmayan karo (su). */
+export const BÖLGE_YOK = 255;
 
 /** Bir karodaki kaynak miktarı değişince çağrılır; `kalan` 0 ise kaynak tükenmiştir. */
 export type KaynakDinleyicisi = (x: number, z: number, kalan: number, tür: KaynakTürü) => void;
@@ -34,6 +38,10 @@ export class Harita {
   readonly binaKimlikleri: Int32Array;
   /** Karonun üst yüzeyinin yüksekliği; yalnızca görsel çeşitlilik içindir. */
   readonly yükseklikler: Float32Array;
+  /** Karonun ait olduğu bölgenin numarası; su karolarında `BÖLGE_YOK`. */
+  readonly bölgeler: Uint8Array;
+  /** Bölgelerin merkez noktaları (dünya koordinatı); bölge numarası dizideki sırasıdır. */
+  readonly bölgeMerkezleri: { x: number; z: number }[] = [];
   readonly başlangıçNoktaları: KaroKonumu[] = [];
   private readonly kaynakDinleyicileri: KaynakDinleyicisi[] = [];
 
@@ -48,6 +56,18 @@ export class Harita {
     this.kaynakMiktarları = new Uint16Array(adet);
     this.binaKimlikleri = new Int32Array(adet);
     this.yükseklikler = new Float32Array(adet);
+    this.bölgeler = new Uint8Array(adet).fill(BÖLGE_YOK);
+  }
+
+  get bölgeSayısı(): number {
+    return this.bölgeMerkezleri.length;
+  }
+
+  /** Karonun bölgesi; harita dışında ya da suda `null`. */
+  bölge(x: number, z: number): number | null {
+    if (!this.içindeMi(x, z)) return null;
+    const b = this.bölgeler[this.indeks(x, z)] ?? BÖLGE_YOK;
+    return b === BÖLGE_YOK ? null : b;
   }
 
   indeks(x: number, z: number): number {
@@ -111,6 +131,13 @@ export class Harita {
       for (let dx = 0; dx < boyut; dx++) {
         this.binaKimlikleri[this.indeks(x + dx, z + dz)] = kimlik;
       }
+    }
+  }
+
+  /** Bir binanın kapladığı alanı boşaltır. */
+  binaKaldır(kimlik: number): void {
+    for (let i = 0; i < this.binaKimlikleri.length; i++) {
+      if (this.binaKimlikleri[i] === kimlik) this.binaKimlikleri[i] = 0;
     }
   }
 

@@ -1,4 +1,12 @@
 import { BİNA_BİLGİSİ, Bina, ÜRETİM_SIRASI_SINIRI, type BinaTürü } from "../binalar/bina";
+import {
+  kuranSayısı,
+  kurmaBitti,
+  kurmaGüncelle,
+  kurmaHızı,
+  kurmayaBaşlat,
+  type KurmaOrtamı,
+} from "../binalar/kurma";
 import type { Birim, BirimTürü, Takım } from "../birimler/birim";
 import { BİRİM_BİLGİSİ } from "../birimler/birimBilgisi";
 import { BirimYöneticisi } from "../birimler/birimYöneticisi";
@@ -9,24 +17,44 @@ import {
   toplamaGüncelle,
   toplamayaBaşlat,
   yaklaşılabilirMi,
-  type ToplamaOrtamı,
+  type DuruşYeri,
 } from "../ekonomi/toplama";
+import { hedefleriDağıt, yolBul, yolBütçesiniYenile, yolBütçesiVarMı } from "../yolBulma/aYıldız";
+import { toplanmaAlanıBul } from "./toplanmaAlanı";
 
 export const BAŞLANGIÇ_KAYNAKLARI: Maliyet = { yiyecek: 200, odun: 200, taş: 100 };
 /** Bina sayısı ne olursa olsun aşılamayan nüfus tavanı. */
 export const NÜFUS_TAVANI = 100;
+/** Boşta kalan köylü bu kadar bekledikten sonra toplanma alanına gider (saniye). */
+export const TOPLANMA_GECİKMESİ = 1.5;
+/** Toplanma alanındaki yere bu kadar yaklaşan köylü varmış sayılır. */
+const TOPLANMA_VARIŞ_PAYI = 0.12;
 
 export type ÜretimSonucu = "tamam" | "kaynakYetersiz" | "sıraDolu";
+
+/**
+ * Bir binanın verilen yere kurulup kurulamayacağı:
+ * - `engel`: alan harita dışına, suya, kaynağa ya da başka binaya değiyor;
+ * - `sınırda`: alan iki bölgeye yayılıyor;
+ * - `bölgeSeninDeğil`: çadır ve ambar yalnızca sahip olunan bölgeye kurulur;
+ * - `obaVar`: bölgede bitmiş bir oba var;
+ * - `obaTemelinVar`: bu taraf bölgeye zaten bir oba temeli koymuş.
+ */
+export type YerleşimSonucu =
+  "uygun" | "engel" | "sınırda" | "bölgeSeninDeğil" | "obaVar" | "obaTemelinVar";
+export type KurmaSonucu = YerleşimSonucu | "kaynakYetersiz";
 
 /**
  * Oyun dünyasının tamamı: harita, birimler, binalar ve hazineler.
  * Çizimden ve girdiden habersizdir; arayüz yalnızca buradaki komutları çağırır.
  */
-export class Oyun implements ToplamaOrtamı {
+export class Oyun implements KurmaOrtamı {
   readonly birimYöneticisi: BirimYöneticisi;
   readonly binalar: Bina[] = [];
   private readonly hazineler: Record<Takım, Hazine>;
   private sonrakiBinaKimliği = 1;
+  /** Obaların toplanma alanları; bina eklenince ya da kalkınca yeniden hesaplanır. */
+  private readonly toplanmaAlanları = new Map<Bina, KaroKonumu[]>();
 
   constructor(readonly harita: Harita) {
     this.birimYöneticisi = new BirimYöneticisi(harita);
@@ -49,34 +77,174 @@ export class Oyun implements ToplamaOrtamı {
     return this.binalar.find((b) => b.kimlik === kimlik) ?? null;
   }
 
-  /** Merkezi verilen karoya gelecek biçimde bir bina kurar. */
+  /**
+   * Merkezi verilen karoya gelecek biçimde bitmiş bir bina koyar. Bedel
+   * alınmaz, kural denetlenmez; maç başındaki obalar ve testler içindir.
+   */
   binaKur(tür: BinaTürü, takım: Takım, merkez: KaroKonumu): Bina {
+    const yarı = Math.floor(BİNA_BİLGİSİ[tür].boyut / 2);
+    return this.binaEkle(tür, takım, merkez.x - yarı, merkez.z - yarı, 1);
+  }
+
+  /**
+   * Sol alt köşesi (x, z) olan alana bir temel koyar, bedeli düşer ve verilen
+   * köylüleri kurmaya yollar. Kurulamıyorsa hiçbir şeye dokunmaz ve nedenini döndürür.
+   */
+  temelKoy(
+    tür: BinaTürü,
+    takım: Takım,
+    x: number,
+    z: number,
+    köylüler: readonly Birim[] = [],
+  ): KurmaSonucu {
+    const yerleşim = this.yerleşimDenetle(tür, takım, x, z);
+    if (yerleşim !== "uygun") return yerleşim;
+    if (!this.hazine(takım).harca(BİNA_BİLGİSİ[tür].maliyet)) return "kaynakYetersiz";
+    const bina = this.binaEkle(tür, takım, x, z, 0);
+    this.kurmayaGönder(köylüler, bina);
+    return "uygun";
+  }
+
+  /** Sol alt köşesi (x, z) olan alana bu bina kurulabilir mi? Bedele bakmaz. */
+  yerleşimDenetle(tür: BinaTürü, takım: Takım, x: number, z: number): YerleşimSonucu {
+    const { harita } = this;
     const boyut = BİNA_BİLGİSİ[tür].boyut;
-    const yarı = Math.floor(boyut / 2);
-    const bina = new Bina(this.sonrakiBinaKimliği++, tür, takım, merkez.x - yarı, merkez.z - yarı);
-    this.harita.binaYerleştir(bina.kimlik, bina.x, bina.z, boyut);
-    this.binalar.push(bina);
-    return bina;
+    let bölge: number | null = null;
+    for (let dz = 0; dz < boyut; dz++) {
+      for (let dx = 0; dx < boyut; dx++) {
+        const kx = x + dx;
+        const kz = z + dz;
+        if (!harita.içindeMi(kx, kz) || harita.arazi(kx, kz) === "su") return "engel";
+        if (harita.kaynak(kx, kz) !== null || harita.binaKimliği(kx, kz) !== 0) return "engel";
+        const b = harita.bölge(kx, kz);
+        if (bölge === null) bölge = b;
+        else if (b !== bölge) return "sınırda";
+      }
+    }
+    if (bölge === null) return "engel";
+    const sahip = this.bölgeSahibi(bölge);
+    if (tür !== "oba") return sahip === takım ? "uygun" : "bölgeSeninDeğil";
+    if (sahip !== null) return "obaVar";
+    const temelVar = this.binalar.some(
+      (b) => b.tür === "oba" && b.takım === takım && this.binanınBölgesi(b) === bölge,
+    );
+    return temelVar ? "obaTemelinVar" : "uygun";
+  }
+
+  /** Temeli kaldırır ve yapılmamış kısmın bedelini geri verir. Bitmiş binaya dokunmaz. */
+  temeliİptalEt(bina: Bina): void {
+    if (bina.tamamlandı || !this.binaKaldır(bina)) return;
+    const kalan = 1 - bina.ilerleme;
+    const iade: Partial<Record<KaynakCinsi, number>> = {};
+    for (const [cins, miktar] of Object.entries(bina.bilgi.maliyet) as [KaynakCinsi, number][]) {
+      iade[cins] = Math.floor(miktar * kalan);
+    }
+    this.hazine(bina.takım).iadeEt(iade);
+    for (const b of this.birimler) {
+      if (b.görev?.tür === "kurma" && b.görev.bina === bina) {
+        b.dur();
+        b.görev = null;
+      }
+    }
+  }
+
+  /**
+   * Bitmiş bir binayı yıkar; binanın bedeli geri verilmez, üretim sırasındaki
+   * birimlerin bedeli verilir. Temel verilirse iptal eder.
+   */
+  binayıYık(bina: Bina): void {
+    if (!bina.tamamlandı) {
+      this.temeliİptalEt(bina);
+      return;
+    }
+    if (!this.binaKaldır(bina)) return;
+    for (const üretim of bina.kuyruk) {
+      this.hazine(bina.takım).iadeEt(BİRİM_BİLGİSİ[üretim.tür].maliyet);
+    }
+    bina.kuyruk.length = 0;
+  }
+
+  /** Binayı listeden ve haritadan siler; zaten yoksa `false` döner. */
+  private binaKaldır(bina: Bina): boolean {
+    const i = this.binalar.indexOf(bina);
+    if (i < 0) return false;
+    this.binalar.splice(i, 1);
+    this.harita.binaKaldır(bina.kimlik);
+    this.toplanmaAlanları.clear();
+    return true;
+  }
+
+  /** Köylüleri bir temeli kurmaya yollar; işe başlayan köylü sayısını döndürür. */
+  kurmayaGönder(birimler: readonly Birim[], bina: Bina): number {
+    return birimler.filter((b) => kurmayaBaşlat(b, bina)).length;
+  }
+
+  /** Bölgenin sahibi: içinde bitmiş obası olan taraf. Temel bölgeyi sahiplenmez. */
+  bölgeSahibi(bölge: number): Takım | null {
+    return this.bölgeninObası(bölge)?.takım ?? null;
+  }
+
+  /** Bölgedeki bitmiş oba. */
+  bölgeninObası(bölge: number): Bina | null {
+    for (const bina of this.binalar) {
+      if (bina.tür === "oba" && bina.tamamlandı && this.binanınBölgesi(bina) === bölge) {
+        return bina;
+      }
+    }
+    return null;
+  }
+
+  binanınBölgesi(bina: Bina): number | null {
+    const m = bina.merkez;
+    return this.harita.bölge(Math.floor(m.x), Math.floor(m.z));
+  }
+
+  /** Her bölgenin sahibi; dizinin sırası bölge numarasıdır. */
+  bölgeSahipleri(): (Takım | null)[] {
+    return Array.from({ length: this.harita.bölgeSayısı }, (_, i) => this.bölgeSahibi(i));
+  }
+
+  /** Takımın sahip olduğu bölge sayısı. */
+  bölgeSayısı(takım: Takım): number {
+    return this.bölgeSahipleri().filter((s) => s === takım).length;
   }
 
   nüfus(takım: Takım): number {
     return this.birimler.filter((b) => b.takım === takım).length;
   }
 
+  /** Bitmiş binaların sağladığı nüfus; temeller nüfus vermez. */
   nüfusSınırı(takım: Takım): number {
-    const toplam = this.takımınBinaları(takım).reduce((t, b) => t + BİNA_BİLGİSİ[b.tür].nüfus, 0);
+    const toplam = this.takımınBinaları(takım).reduce(
+      (t, b) => t + (b.tamamlandı ? b.bilgi.nüfus : 0),
+      0,
+    );
     return Math.min(NÜFUS_TAVANI, toplam);
   }
 
-  /** Görevi olmayan ve yürümeyen köylüler. */
+  /** Görevi olmayan ve yürümeyen ya da toplanma alanında bekleyen köylüler. */
   boştakiKöylüler(takım: Takım): Birim[] {
     return this.birimler.filter(
-      (b) => b.takım === takım && b.tür === "köylü" && b.görev === null && !b.hareketEdiyorMu,
+      (b) =>
+        b.takım === takım &&
+        b.tür === "köylü" &&
+        (b.görev?.tür === "bekleme" || (b.görev === null && !b.hareketEdiyorMu)),
     );
   }
 
-  /** Birimi sıraya alır; bedel hemen düşülür. */
+  /** Bir obanın toplanma alanındaki yerler (obaya yakından uzağa). */
+  toplanmaAlanı(oba: Bina): KaroKonumu[] {
+    let alan = this.toplanmaAlanları.get(oba);
+    if (!alan || alan.some((k) => !this.harita.geçilebilirMi(k.x, k.z))) {
+      alan = toplanmaAlanıBul(this.harita, oba);
+      this.toplanmaAlanları.set(oba, alan);
+    }
+    return alan;
+  }
+
+  /** Birimi sıraya alır; bedel hemen düşülür. Bitmemiş ya da üretmeyen binaya `sıraDolu` döner. */
   üretimeEkle(bina: Bina, tür: BirimTürü = "köylü"): ÜretimSonucu {
+    if (!bina.tamamlandı || !bina.bilgi.üretim) return "sıraDolu";
     if (bina.kuyruk.length >= ÜRETİM_SIRASI_SINIRI) return "sıraDolu";
     const bilgi = BİRİM_BİLGİSİ[tür];
     if (!this.hazine(bina.takım).harca(bilgi.maliyet)) return "kaynakYetersiz";
@@ -91,12 +259,16 @@ export class Oyun implements ToplamaOrtamı {
   }
 
   toplanmaNoktasıKoy(bina: Bina, karo: KaroKonumu): void {
+    if (!bina.tamamlandı || !bina.bilgi.üretim) return;
     bina.toplanmaNoktası = { ...karo };
   }
 
-  /** Birimleri yürütür; süren işlerini bırakırlar. */
+  /** Birimleri yürütür; süren işlerini bırakırlar ve vardıkları yerde beklerler. */
   yürüt(birimler: readonly Birim[], hedef: KaroKonumu): number {
-    for (const b of birimler) b.görev = null;
+    for (const b of birimler) {
+      b.görev = null;
+      b.yerindeBekle = true;
+    }
     return this.birimYöneticisi.yürüt(birimler, hedef);
   }
 
@@ -136,9 +308,176 @@ export class Oyun implements ToplamaOrtamı {
   }
 
   güncelle(dt: number): void {
-    for (const bina of this.binalar) this.üretimGüncelle(bina, dt);
-    for (const birim of this.birimler) toplamaGüncelle(this, birim, dt);
+    yolBütçesiniYenile();
+    // Kopya üzerinde dönülür: biten oba başka temelleri iptal ettirebilir.
+    for (const bina of [...this.binalar]) {
+      if (!this.binalar.includes(bina)) continue;
+      if (bina.tamamlandı) this.üretimGüncelle(bina, dt);
+      else this.kurmaİlerlet(bina, dt);
+    }
+    for (const birim of this.birimler) {
+      // İş verilen birim artık oyuncunun bıraktığı yerde beklemez.
+      if (birim.görev && birim.görev.tür !== "bekleme") birim.yerindeBekle = false;
+      toplamaGüncelle(this, birim, dt);
+      kurmaGüncelle(this, birim, dt);
+      this.beklemeGüncelle(birim, dt);
+    }
     this.birimYöneticisi.güncelle(dt);
+  }
+
+  /**
+   * Boşta kalan köylüyü bir süre sonra toplanma alanına yollar ve orada
+   * kendine ayrılmış yerde tutar.
+   */
+  private beklemeGüncelle(birim: Birim, dt: number): void {
+    if (birim.tür !== "köylü") return;
+    if (birim.görev === null) {
+      if (birim.yerindeBekle || birim.hareketEdiyorMu) {
+        birim.boştaSüre = 0;
+        return;
+      }
+      birim.boştaSüre += dt;
+      if (birim.boştaSüre < TOPLANMA_GECİKMESİ) return;
+      birim.boştaSüre = 0;
+      const oba = this.toplanmaObası(birim);
+      if (!oba) return;
+      birim.görev = {
+        tür: "bekleme",
+        oba,
+        aşama: "alanaGidiyor",
+        yer: null,
+        bekleme: 0,
+        denemeler: 0,
+      };
+    }
+    const görev = birim.görev;
+    if (görev.tür !== "bekleme") return;
+    if (görev.bekleme > 0) görev.bekleme -= dt;
+    if (!this.binalar.includes(görev.oba)) {
+      birim.dur();
+      birim.görev = null;
+      return;
+    }
+    const { harita } = this;
+    if (görev.yer && !harita.geçilebilirMi(görev.yer.karo.x, görev.yer.karo.z)) görev.yer = null;
+    if (görev.yer) {
+      const { nokta } = görev.yer;
+      if (Math.hypot(birim.x - nokta.x, birim.z - nokta.z) <= TOPLANMA_VARIŞ_PAYI) {
+        birim.dur();
+        görev.aşama = "bekliyor";
+        // Sıradakiler hep aynı yöne, obaya bakar.
+        const m = görev.oba.merkez;
+        birim.yön = Math.atan2(m.x - nokta.x, m.z - nokta.z);
+        return;
+      }
+    }
+    if (birim.hareketEdiyorMu || görev.bekleme > 0 || !yolBütçesiVarMı()) return;
+    görev.aşama = "alanaGidiyor";
+    görev.yer ??= this.toplanmaYeriSeç(birim, görev.oba);
+    const yol = görev.yer ? yolBul(harita, birim.karo, görev.yer.karo) : null;
+    if (görev.yer && yol !== null) {
+      birim.yolAta(harita, yol, görev.yer.nokta);
+      return;
+    }
+    // Alana ulaşılamıyor: birkaç denemeden sonra köylü yerinde kalır.
+    görev.yer = null;
+    görev.bekleme = 1;
+    if (++görev.denemeler >= 3) {
+      birim.görev = null;
+      birim.yerindeBekle = true;
+    }
+  }
+
+  /** Alanda başkasının tutmadığı ilk yer; alan doluysa ona yakın boş bir karo. */
+  private toplanmaYeriSeç(birim: Birim, oba: Bina): DuruşYeri | null {
+    const tutulan = new Set<string>();
+    for (const b of this.birimler) {
+      if (b !== birim && b.görev?.yer) tutulan.add(`${b.görev.yer.karo.x},${b.görev.yer.karo.z}`);
+    }
+    const alan = this.toplanmaAlanı(oba);
+    let karo = alan.find((k) => !tutulan.has(`${k.x},${k.z}`)) ?? null;
+    if (!karo) {
+      const başlangıç = alan[0] ?? this.harita.karoBul(oba.merkez.x, oba.merkez.z);
+      karo = hedefleriDağıt(this.harita, başlangıç, 1, tutulan)[0] ?? null;
+    }
+    return karo ? { karo, nokta: { x: karo.x + 0.5, z: karo.z + 0.5 } } : null;
+  }
+
+  /**
+   * Köylünün gideceği toplanma alanının obası: bulunduğu bölge kendi
+   * tarafınınsa oradaki oba, değilse en yakın kendi obası.
+   */
+  private toplanmaObası(birim: Birim): Bina | null {
+    const bölge = this.harita.bölge(birim.karo.x, birim.karo.z);
+    const buradaki = bölge === null ? null : this.bölgeninObası(bölge);
+    if (buradaki?.takım === birim.takım) return buradaki;
+    let enYakın: Bina | null = null;
+    let enYakınUzaklık = Infinity;
+    for (const bina of this.binalar) {
+      if (bina.tür !== "oba" || !bina.tamamlandı || bina.takım !== birim.takım) continue;
+      const u = bina.uzaklık(birim);
+      if (u < enYakınUzaklık) {
+        enYakın = bina;
+        enYakınUzaklık = u;
+      }
+    }
+    return enYakın;
+  }
+
+  private kurmaİlerlet(bina: Bina, dt: number): void {
+    const hız = kurmaHızı(kuranSayısı(this.birimler, bina));
+    if (hız === 0) return;
+    bina.ilerleme = Math.min(1, bina.ilerleme + (dt / bina.bilgi.süre) * hız);
+    if (!bina.tamamlandı) return;
+    this.toplanmaAlanları.clear();
+    // Bölgede ilk biten oba bölgeyi alır; oradaki öbür oba temelleri iptal edilir.
+    if (bina.tür === "oba") {
+      const bölge = this.binanınBölgesi(bina);
+      for (const diğer of [...this.binalar]) {
+        if (diğer.tür === "oba" && !diğer.tamamlandı && this.binanınBölgesi(diğer) === bölge) {
+          this.temeliİptalEt(diğer);
+        }
+      }
+    }
+    for (const b of this.birimler) {
+      if (b.görev?.tür === "kurma" && b.görev.bina === bina) kurmaBitti(this, b, bina);
+    }
+  }
+
+  private binaEkle(tür: BinaTürü, takım: Takım, x: number, z: number, ilerleme: number): Bina {
+    const bina = new Bina(this.sonrakiBinaKimliği++, tür, takım, x, z, ilerleme);
+    this.harita.binaYerleştir(bina.kimlik, x, z, bina.boyut);
+    this.binalar.push(bina);
+    this.toplanmaAlanları.clear();
+    this.engelDeğişti(bina);
+    return bina;
+  }
+
+  /**
+   * Yeni kapanan alanın içinde kalan birimleri en yakın boş karoya çıkarır;
+   * yolu oradan geçen birimlere yeni yol bulur.
+   */
+  private engelDeğişti(bina: Bina): void {
+    const { harita } = this;
+    for (const birim of this.birimler) {
+      const karo = birim.karo;
+      if (bina.içerirMi(karo.x, karo.z)) {
+        const [çıkış] = hedefleriDağıt(harita, karo, 1);
+        if (çıkış) {
+          birim.x = çıkış.x + 0.5;
+          birim.z = çıkış.z + 0.5;
+        }
+      }
+      if (!birim.hareketEdiyorMu || !birim.yoluKesildiMi(harita)) continue;
+      const varış = birim.varışNoktası!;
+      const varışKarosu = harita.karoBul(varış.x, varış.z);
+      const yol = harita.geçilebilirMi(varışKarosu.x, varışKarosu.z)
+        ? yolBul(harita, birim.karo, varışKarosu)
+        : null;
+      // Yol bulunamazsa birim durur; işi varsa iş mantığı yeni yer arar.
+      if (yol === null) birim.dur();
+      else birim.yolAta(harita, yol, varış);
+    }
   }
 
   private üretimGüncelle(bina: Bina, dt: number): void {

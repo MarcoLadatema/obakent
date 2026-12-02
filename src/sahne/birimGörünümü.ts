@@ -8,6 +8,7 @@ import {
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
+  OctahedronGeometry,
   RingGeometry,
   type BufferGeometry,
 } from "three";
@@ -64,6 +65,15 @@ const yükModelleri: Record<
     geometri: new DodecahedronGeometry(0.1, 0),
     malzeme: new MeshStandardMaterial({ color: "#a9a9b3", roughness: 0.9, flatShading: true }),
   },
+  altın: {
+    geometri: new OctahedronGeometry(0.09, 0),
+    malzeme: new MeshStandardMaterial({
+      color: "#f2c14e",
+      roughness: 0.4,
+      metalness: 0.4,
+      flatShading: true,
+    }),
+  },
 };
 
 interface BirimModeli {
@@ -107,9 +117,10 @@ export class BirimGörünümü {
       // Halka zıplamaz; hep zeminde kalır.
       model.halka.position.y = 0.02 - sallanma;
 
-      // Toplarken köylü ritmik biçimde öne eğilir: balta sallar, taş kırar, meyve toplar.
-      const topluyor = birim.görev?.aşama === "topluyor";
-      const hedefEğim = topluyor ? Math.max(0, Math.sin(zaman * 7 + model.evre)) * 0.35 : 0;
+      // Çalışırken köylü ritmik biçimde öne eğilir: balta sallar, taş kırar, meyve toplar, çakar.
+      const aşama = birim.görev?.aşama;
+      const çalışıyor = aşama === "topluyor" || aşama === "kuruyor";
+      const hedefEğim = çalışıyor ? Math.max(0, Math.sin(zaman * 7 + model.evre)) * 0.35 : 0;
       model.beden.rotation.x += (hedefEğim - model.beden.rotation.x) * Math.min(1, dt * 18);
 
       for (const cins of Object.keys(model.yükler) as KaynakCinsi[]) {

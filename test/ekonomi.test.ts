@@ -1,8 +1,14 @@
+import type { Birim } from "../src/birimler/birim";
 import { describe, expect, it } from "vitest";
 import { Harita } from "../src/dünya/harita";
 import { Hazine } from "../src/ekonomi/kaynak";
-import { TAŞIMA_KAPASİTESİ } from "../src/ekonomi/toplama";
+import { TAŞIMA_KAPASİTESİ, toplamaGörevi } from "../src/ekonomi/toplama";
 import { BAŞLANGIÇ_KAYNAKLARI, Oyun } from "../src/oyun/oyun";
+
+/** Köylü boşta mı: işi yok ya da toplanma alanında bekliyor. */
+function boştaMı(köylü: Birim): boolean {
+  return köylü.görev === null || köylü.görev.tür === "bekleme";
+}
 
 /** Oyunu `süre` saniye boyunca küçük adımlarla ilerletir. */
 function ilerlet(oyun: Oyun, süre: number, adım = 0.05): void {
@@ -87,7 +93,7 @@ describe("Oba", () => {
     oyun.toplanmaNoktasıKoy(oba, { x: 15, z: 10 });
     oyun.üretimeEkle(oba);
     ilerlet(oyun, 10.2);
-    expect(oyun.birimler[0]!.görev?.cins).toBe("yiyecek");
+    expect(toplamaGörevi(oyun.birimler[0]!)?.cins).toBe("yiyecek");
   });
 });
 
@@ -117,7 +123,7 @@ describe("Toplama", () => {
     ilerlet(oyun, 12);
     expect(oyun.harita.kaynak(16, 10)).toBeNull();
     expect(oyun.harita.geçilebilirMi(16, 10)).toBe(true);
-    expect(köylü.görev?.kaynak).toEqual({ x: 17, z: 13 });
+    expect(toplamaGörevi(köylü)?.kaynak).toEqual({ x: 17, z: 13 });
   });
 
   it("yakında kaynak kalmayınca yükünü bırakıp boşa çıkar", () => {
@@ -130,7 +136,7 @@ describe("Toplama", () => {
 
     ilerlet(oyun, 20);
     expect(oyun.hazine(0).miktar("taş")).toBe(başlangıç + 4);
-    expect(köylü.görev).toBeNull();
+    expect(boştaMı(köylü)).toBe(true);
     expect(oyun.boştakiKöylüler(0)).toContain(köylü);
   });
 
@@ -139,7 +145,9 @@ describe("Toplama", () => {
     for (let x = 14; x <= 17; x++) oyun.harita.kaynakYerleştir(x, 3, "ağaç");
     const köylüler = oyun.birimYöneticisi.kümeHalindeEkle("köylü", 0, { x: 15, z: 6 }, 6);
     expect(oyun.toplamayaGönder(köylüler, { x: 15, z: 3 })).toBe(6);
-    const hedefler = new Set(köylüler.map((k) => `${k.görev!.kaynak.x},${k.görev!.kaynak.z}`));
+    const hedefler = new Set(
+      köylüler.map((k) => `${toplamaGörevi(k)!.kaynak.x},${toplamaGörevi(k)!.kaynak.z}`),
+    );
     expect(hedefler.size).toBe(3);
   });
 
@@ -149,7 +157,7 @@ describe("Toplama", () => {
     const köylü = oyun.birimYöneticisi.ekle("köylü", 0, { x: 14.5, z: 10.5 });
     oyun.toplamayaGönder([köylü], { x: 16, z: 10 });
     oyun.yürüt([köylü], { x: 2, z: 2 });
-    expect(köylü.görev).toBeNull();
+    expect(boştaMı(köylü)).toBe(true);
   });
 
   it("yük taşırken yürütülen köylü, obaya gönderilince yükünü bırakıp boşa çıkar", () => {
@@ -163,14 +171,14 @@ describe("Toplama", () => {
 
     oyun.yürüt([köylü], { x: 16, z: 16 });
     ilerlet(oyun, 4);
-    expect(köylü.görev).toBeNull();
+    expect(boştaMı(köylü)).toBe(true);
 
     const önce = oyun.hazine(0).miktar("yiyecek");
     expect(oyun.bırakmayaGönder([köylü])).toBe(1);
     ilerlet(oyun, 8);
     expect(oyun.hazine(0).miktar("yiyecek")).toBe(önce + taşınan);
     expect(köylü.taşınan).toBeNull();
-    expect(köylü.görev).toBeNull();
+    expect(boştaMı(köylü)).toBe(true);
   });
 });
 
@@ -184,7 +192,7 @@ describe("Rakip yer tutucusu", () => {
     const oyuncu = oyun.birimYöneticisi.ekle("köylü", 0, { x: 9.5, z: 8.5 });
 
     expect(rakibinBoştakileriniİşeKoş(oyun)).toBe(1);
-    expect(rakip.görev?.kaynak).toEqual({ x: 22, z: 22 });
+    expect(toplamaGörevi(rakip)?.kaynak).toEqual({ x: 22, z: 22 });
     expect(oyuncu.görev).toBeNull();
   });
 });

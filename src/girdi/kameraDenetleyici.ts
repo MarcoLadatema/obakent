@@ -71,8 +71,32 @@ export class KameraDenetleyici {
 
   /** Kamerayı bir karoya odaklar (ör. oyuncunun başlangıç noktası). */
   odakla(karo: KaroKonumu): void {
-    this.odak.set(karo.x + 0.5, 0, karo.z + 0.5);
+    this.noktayaOdakla(karo.x + 0.5, karo.z + 0.5);
+  }
+
+  /** Kamerayı dünya koordinatındaki bir noktaya odaklar (ör. küçük haritaya tıklanınca). */
+  noktayaOdakla(x: number, z: number): void {
+    this.odak.set(
+      MathUtils.clamp(x, 0, this.harita.genişlik),
+      0,
+      MathUtils.clamp(z, 0, this.harita.derinlik),
+    );
     this.kameraKonumla();
+  }
+
+  /** Kameranın baktığı nokta. */
+  get odakNoktası(): { x: number; z: number } {
+    return { x: this.odak.x, z: this.odak.z };
+  }
+
+  /** Kameranın odak çevresindeki yatay açısı (radyan). */
+  get yönAçısı(): number {
+    return this.açı;
+  }
+
+  /** Kameranın odağa uzaklığı; yakınlaştırdıkça küçülür. */
+  get görüşUzaklığı(): number {
+    return this.uzaklık;
   }
 
   güncelle(dt: number): void {

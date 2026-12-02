@@ -14,7 +14,17 @@ export interface SahneParçaları {
   çizici: WebGLRenderer;
   sahne: Scene;
   kamera: PerspectiveCamera;
+  güneş: DirectionalLight;
 }
+
+/** Güneşin odak noktasına göre yeri: gölgeler hep aynı yöne düşer. */
+const GÜNEŞ_YÖNÜ = { x: -30, y: 45, z: -18 };
+/** Gölge alanının yarı boyu, kameranın odağa uzaklığıyla bu oranda büyür. */
+const GÖLGE_ORANI = 1.25;
+const EN_KÜÇÜK_GÖLGE = 14;
+const EN_BÜYÜK_GÖLGE = 64;
+/** Gölge haritası çözünürlüğü (piksel). */
+const GÖLGE_ÇÖZÜNÜRLÜĞÜ = 2048;
 
 const GÖK_RENGİ = "#bfe6f2";
 
@@ -35,23 +45,16 @@ export function sahneKur(kap: HTMLElement, harita: Harita): SahneParçaları {
   // Gökyüzünden gelen yumuşak dolgu ışığı: gölgeler kapkara olmaz, oyuncak tonu korunur.
   sahne.add(new HemisphereLight("#ffffff", "#9c8a66", 1.7));
 
-  // Güneş: haritanın tamamını kapsayan tek gölge kamerası.
+  // Güneş: gölge kamerası haritanın tamamını değil, yalnızca kameranın
+  // baktığı yeri kapsar (bkz. gölgeyiOdağaTaşı). Böylece büyük haritada da
+  // gölge çözünürlüğü yüksek kalır.
   const güneş = new DirectionalLight("#fff4dc", 2.4);
-  const merkezX = harita.genişlik / 2;
-  const merkezZ = harita.derinlik / 2;
-  güneş.position.set(merkezX - 30, 45, merkezZ - 18);
-  güneş.target.position.set(merkezX, 0, merkezZ);
   güneş.castShadow = true;
-  // 2048 piksel, 64 karoluk haritada karo başına ~32 piksel gölge çözünürlüğü verir;
-  // daha büyüğü zayıf ekran kartlarında kare hızını düşürür.
-  güneş.shadow.mapSize.set(2048, 2048);
-  const yarıBoy = Math.max(harita.genişlik, harita.derinlik) * 0.75;
-  güneş.shadow.camera.left = -yarıBoy;
-  güneş.shadow.camera.right = yarıBoy;
-  güneş.shadow.camera.top = yarıBoy;
-  güneş.shadow.camera.bottom = -yarıBoy;
+  // 2048 piksel daha büyüğü zayıf ekran kartlarında kare hızını düşürür.
+  güneş.shadow.mapSize.set(GÖLGE_ÇÖZÜNÜRLÜĞÜ, GÖLGE_ÇÖZÜNÜRLÜĞÜ);
   güneş.shadow.camera.near = 1;
   güneş.shadow.camera.far = 140;
+  gölgeyiOdağaTaşı(güneş, { x: harita.genişlik / 2, z: harita.derinlik / 2 }, 22);
   güneş.shadow.bias = -0.0004;
   güneş.shadow.normalBias = 0.02;
   sahne.add(güneş, güneş.target);
@@ -66,5 +69,36 @@ export function sahneKur(kap: HTMLElement, harita: Harita): SahneParçaları {
   boyutla();
   new ResizeObserver(boyutla).observe(kap);
 
-  return { çizici, sahne, kamera };
+  return { çizici, sahne, kamera, güneş };
+}
+
+/**
+ * Güneşi ve gölge kamerasını kameranın odağına taşır; gölge alanı
+ * yakınlaştırmaya göre büyür ya da küçülür. Odak, gölge haritasının bir
+ * pikseline denk gelen adımlarla taşınır ki kamera kayarken gölge
+ * kenarları titremesin.
+ */
+export function gölgeyiOdağaTaşı(
+  güneş: DirectionalLight,
+  odak: { x: number; z: number },
+  görüşUzaklığı: number,
+): void {
+  const yarıBoy = Math.min(
+    EN_BÜYÜK_GÖLGE,
+    Math.max(EN_KÜÇÜK_GÖLGE, Math.round(görüşUzaklığı * GÖLGE_ORANI)),
+  );
+  const kamera = güneş.shadow.camera;
+  if (kamera.right !== yarıBoy) {
+    kamera.left = -yarıBoy;
+    kamera.right = yarıBoy;
+    kamera.top = yarıBoy;
+    kamera.bottom = -yarıBoy;
+    kamera.updateProjectionMatrix();
+  }
+  const adım = (yarıBoy * 2) / GÖLGE_ÇÖZÜNÜRLÜĞÜ;
+  const x = Math.round(odak.x / adım) * adım;
+  const z = Math.round(odak.z / adım) * adım;
+  güneş.position.set(x + GÜNEŞ_YÖNÜ.x, GÜNEŞ_YÖNÜ.y, z + GÜNEŞ_YÖNÜ.z);
+  güneş.target.position.set(x, 0, z);
+  güneş.target.updateMatrixWorld();
 }
