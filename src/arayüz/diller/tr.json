@@ -1,0 +1,23 @@
+{
+  "sayfaBaşlığı": "Obakent",
+  "çağ.taşDevri": "Taş Devri",
+  "seçim.yok": "Köylülerini seçmek için tıkla ya da sürükle",
+  "seçim.tekKöylü": "1 köylü seçili",
+  "seçim.köylü": "{adet} köylü seçili",
+  "yardım.başlık": "Kontroller",
+  "yardım.seç": "Sol tık — seç",
+  "yardım.kutu": "Sürükle — kutu ile seç",
+  "yardım.ekle": "Shift — seçime ekle",
+  "yardım.yürüt": "Sağ tık — yürüt",
+  "yardım.kaydır": "WASD, oklar ya da ekran kenarı — kamerayı kaydır",
+  "yardım.döndür": "Q / E — kamerayı döndür",
+  "yardım.yakınlaş": "Tekerlek — yakınlaş, uzaklaş",
+  "yardım.gizle": "Gizle",
+  "yardım.göster": "Kontroller",
+  "harita.etiket": "Harita #{tohum}",
+  "harita.yeni": "Yeni harita",
+  "mobil.başlık": "Obakent şimdilik bilgisayarda oynanıyor",
+  "mobil.açıklama": "Dokunmatik kontroller yolda. Bilgisayardan açarsan seni küçük bir oba bekliyor.",
+  "mobil.yineDe": "Yine de bak",
+  "hata.webgl": "Tarayıcın 3D çizimi (WebGL) desteklemiyor, bu yüzden oyun açılamadı."
+}
