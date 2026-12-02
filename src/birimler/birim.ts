@@ -1,0 +1,134 @@
+import type { Harita, KaroKonumu } from "../dünya/harita";
+
+export type BirimTürü = "köylü";
+
+/** 0: oyuncu, 1: rakip. */
+export type Takım = 0 | 1;
+
+export interface DünyaNoktası {
+  x: number;
+  z: number;
+}
+
+/** Birimin dünyadaki gövde yarıçapı; çarpışma ve itişme için kullanılır. */
+export const BİRİM_YARIÇAPI = 0.28;
+
+/**
+ * Bir birimin oyun mantığındaki hâli. Çizimden habersizdir; görünüm
+ * katmanı her karede bu veriyi okuyup modeli yerleştirir.
+ */
+export class Birim {
+  /** Dünya koordinatında konum. */
+  x: number;
+  z: number;
+  /** Bakış yönü (radyan, y ekseni etrafında). */
+  yön = 0;
+  /** Kare başına birim/saniye. */
+  readonly hız = 2.4;
+  /** Sıradaki ara noktalar; boşsa birim duruyordur. */
+  private yol: DünyaNoktası[] = [];
+
+  constructor(
+    readonly kimlik: number,
+    readonly tür: BirimTürü,
+    readonly takım: Takım,
+    konum: DünyaNoktası,
+  ) {
+    this.x = konum.x;
+    this.z = konum.z;
+  }
+
+  get hareketEdiyorMu(): boolean {
+    return this.yol.length > 0;
+  }
+
+  get karo(): KaroKonumu {
+    return { x: Math.floor(this.x), z: Math.floor(this.z) };
+  }
+
+  /** Bulunmuş bir karo yolunu düzleştirip birime verir. */
+  yolAta(harita: Harita, karoYolu: KaroKonumu[]): void {
+    const noktalar = karoYolu.map((k) => ({ x: k.x + 0.5, z: k.z + 0.5 }));
+    this.yol = yoluDüzleştir(harita, { x: this.x, z: this.z }, noktalar);
+  }
+
+  dur(): void {
+    this.yol = [];
+  }
+
+  güncelle(dt: number): void {
+    let kalanMesafe = this.hız * dt;
+    while (kalanMesafe > 0 && this.yol.length > 0) {
+      const hedef = this.yol[0]!;
+      const dx = hedef.x - this.x;
+      const dz = hedef.z - this.z;
+      const mesafe = Math.hypot(dx, dz);
+      if (mesafe > 1e-4) this.yön = Math.atan2(dx, dz);
+
+      if (mesafe <= kalanMesafe) {
+        this.x = hedef.x;
+        this.z = hedef.z;
+        kalanMesafe -= mesafe;
+        this.yol.shift();
+      } else {
+        this.x += (dx / mesafe) * kalanMesafe;
+        this.z += (dz / mesafe) * kalanMesafe;
+        kalanMesafe = 0;
+      }
+    }
+  }
+}
+
+/**
+ * Karo yolundaki gereksiz ara noktaları atar (ip çekme / string pulling).
+ * A*'ın ızgaraya bağlı zikzakları yerine birimler düz çizgilerle yürür.
+ */
+export function yoluDüzleştir(
+  harita: Harita,
+  başlangıç: DünyaNoktası,
+  noktalar: DünyaNoktası[],
+): DünyaNoktası[] {
+  if (noktalar.length <= 1) return noktalar;
+  const sonuç: DünyaNoktası[] = [];
+  let çıpa = başlangıç;
+  let i = 0;
+  while (i < noktalar.length) {
+    // Çıpadan görülebilen en uzak noktayı bul.
+    let enUzak = i;
+    for (let j = noktalar.length - 1; j > i; j--) {
+      if (doğruAçıkMı(harita, çıpa, noktalar[j]!)) {
+        enUzak = j;
+        break;
+      }
+    }
+    const nokta = noktalar[enUzak]!;
+    sonuç.push(nokta);
+    çıpa = nokta;
+    i = enUzak + 1;
+  }
+  return sonuç;
+}
+
+/**
+ * İki nokta arasındaki doğru, birimin gövde genişliği hesaba katılarak
+ * yalnızca geçilebilir karolardan mı geçiyor?
+ */
+export function doğruAçıkMı(harita: Harita, a: DünyaNoktası, b: DünyaNoktası): boolean {
+  const uzunluk = Math.hypot(b.x - a.x, b.z - a.z);
+  const adım = 0.2;
+  const adımSayısı = Math.max(1, Math.ceil(uzunluk / adım));
+  // Doğruya dik yönde, gövde yarıçapı kadar iki yana da bakılır.
+  const nx = uzunluk > 0 ? -(b.z - a.z) / uzunluk : 0;
+  const nz = uzunluk > 0 ? (b.x - a.x) / uzunluk : 0;
+  for (let s = 0; s <= adımSayısı; s++) {
+    const t = s / adımSayısı;
+    const px = a.x + (b.x - a.x) * t;
+    const pz = a.z + (b.z - a.z) * t;
+    for (const yan of [-BİRİM_YARIÇAPI, 0, BİRİM_YARIÇAPI]) {
+      const qx = px + nx * yan;
+      const qz = pz + nz * yan;
+      if (!harita.geçilebilirMi(Math.floor(qx), Math.floor(qz))) return false;
+    }
+  }
+  return true;
+}

@@ -1,0 +1,140 @@
+import { MathUtils, Vector3, type PerspectiveCamera } from "three";
+import type { Harita, KaroKonumu } from "../dünya/harita";
+
+const EN_YAKIN = 9;
+const EN_UZAK = 48;
+/** Kameranın yatayla yaptığı açı (radyan); tepeden ama biraz eğik bakar. */
+const EĞİM = MathUtils.degToRad(52);
+/** Ekran kenarına bu kadar piksel yaklaşan fare kamerayı kaydırır. */
+const KENAR_PAYI = 14;
+const DÖNÜŞ_HIZI = 1.8;
+
+/**
+ * Tepeden bakan RTS kamerası.
+ *
+ * Klavye (WASD / oklar), ekran kenarı ve orta tuşla sürükleme kamerayı
+ * kaydırır; tekerlek yakınlaştırır; Q / E döndürür. Kamera bir odak
+ * noktasına bakar ve odak harita sınırları içinde tutulur.
+ */
+export class KameraDenetleyici {
+  private readonly odak = new Vector3();
+  private uzaklık = 22;
+  private hedefUzaklık = 22;
+  /** Kameranın odak çevresindeki yatay açısı. */
+  private açı = MathUtils.degToRad(225);
+  private readonly basılıTuşlar = new Set<string>();
+  private fare: { x: number; y: number } | null = null;
+  private ortaSürükleme: { x: number; y: number } | null = null;
+
+  constructor(
+    private readonly kamera: PerspectiveCamera,
+    private readonly tuval: HTMLCanvasElement,
+    private readonly harita: Harita,
+  ) {
+    window.addEventListener("keydown", (o) => this.basılıTuşlar.add(o.code));
+    window.addEventListener("keyup", (o) => this.basılıTuşlar.delete(o.code));
+    window.addEventListener("blur", () => {
+      this.basılıTuşlar.clear();
+      this.fare = null;
+    });
+
+    tuval.addEventListener("pointermove", (o) => {
+      this.fare = { x: o.clientX, y: o.clientY };
+      if (this.ortaSürükleme) {
+        this.sürüklemeyleKaydır(o.clientX - this.ortaSürükleme.x, o.clientY - this.ortaSürükleme.y);
+        this.ortaSürükleme = { x: o.clientX, y: o.clientY };
+      }
+    });
+    tuval.addEventListener("pointerleave", () => (this.fare = null));
+    tuval.addEventListener("pointerdown", (o) => {
+      if (o.button !== 1) return;
+      o.preventDefault();
+      this.ortaSürükleme = { x: o.clientX, y: o.clientY };
+      tuval.setPointerCapture(o.pointerId);
+    });
+    tuval.addEventListener("pointerup", (o) => {
+      if (o.button === 1) this.ortaSürükleme = null;
+    });
+    tuval.addEventListener(
+      "wheel",
+      (o) => {
+        o.preventDefault();
+        this.hedefUzaklık = MathUtils.clamp(
+          this.hedefUzaklık * (1 + o.deltaY * 0.0012),
+          EN_YAKIN,
+          EN_UZAK,
+        );
+      },
+      { passive: false },
+    );
+  }
+
+  /** Kamerayı bir karoya odaklar (ör. oyuncunun başlangıç noktası). */
+  odakla(karo: KaroKonumu): void {
+    this.odak.set(karo.x + 0.5, 0, karo.z + 0.5);
+    this.kameraKonumla();
+  }
+
+  güncelle(dt: number): void {
+    let ileri = 0;
+    let sağ = 0;
+    const t = this.basılıTuşlar;
+    if (t.has("KeyW") || t.has("ArrowUp")) ileri += 1;
+    if (t.has("KeyS") || t.has("ArrowDown")) ileri -= 1;
+    if (t.has("KeyD") || t.has("ArrowRight")) sağ += 1;
+    if (t.has("KeyA") || t.has("ArrowLeft")) sağ -= 1;
+    if (t.has("KeyQ")) this.açı -= DÖNÜŞ_HIZI * dt;
+    if (t.has("KeyE")) this.açı += DÖNÜŞ_HIZI * dt;
+
+    // Ekran kenarı kaydırması yalnızca pencere odaktayken ve fare tuvalin içindeyken çalışır;
+    // site çerçevesinde fare oyunun yanından geçerken kamera kaçmasın.
+    if (this.fare && !this.ortaSürükleme && document.hasFocus()) {
+      const kutu = this.tuval.getBoundingClientRect();
+      const fx = this.fare.x - kutu.left;
+      const fy = this.fare.y - kutu.top;
+      if (fx < KENAR_PAYI) sağ -= 1;
+      if (fx > kutu.width - KENAR_PAYI) sağ += 1;
+      if (fy < KENAR_PAYI) ileri += 1;
+      if (fy > kutu.height - KENAR_PAYI) ileri -= 1;
+    }
+
+    if (ileri !== 0 || sağ !== 0) {
+      const hız = this.uzaklık * 1.1 * dt;
+      const uzunluk = Math.hypot(ileri, sağ);
+      this.kaydır((sağ / uzunluk) * hız, (ileri / uzunluk) * hız);
+    }
+
+    this.uzaklık += (this.hedefUzaklık - this.uzaklık) * Math.min(1, dt * 10);
+    this.kameraKonumla();
+  }
+
+  /** Ekrana göre sağa ve ileri kaydırır (dünya birimi cinsinden). */
+  private kaydır(sağ: number, ileri: number): void {
+    // Kameradan odağa bakan yönün yatay izdüşümü "ileri"dir.
+    const ix = -Math.sin(this.açı);
+    const iz = -Math.cos(this.açı);
+    // Ekranın sağı, ileri yönün saat yönünde çeyrek dönüşüdür.
+    const sx = -iz;
+    const sz = ix;
+    this.odak.x += sx * sağ + ix * ileri;
+    this.odak.z += sz * sağ + iz * ileri;
+    this.odak.x = MathUtils.clamp(this.odak.x, 0, this.harita.genişlik);
+    this.odak.z = MathUtils.clamp(this.odak.z, 0, this.harita.derinlik);
+  }
+
+  private sürüklemeyleKaydır(dx: number, dy: number): void {
+    // Sürüklenen zemin imlecin altında kalsın diye kaydırma uzaklıkla ölçeklenir.
+    const ölçek = (this.uzaklık / this.tuval.clientHeight) * 1.4;
+    this.kaydır(-dx * ölçek, dy * ölçek);
+  }
+
+  private kameraKonumla(): void {
+    const yatay = Math.cos(EĞİM) * this.uzaklık;
+    this.kamera.position.set(
+      this.odak.x + Math.sin(this.açı) * yatay,
+      this.odak.y + Math.sin(EĞİM) * this.uzaklık,
+      this.odak.z + Math.cos(this.açı) * yatay,
+    );
+    this.kamera.lookAt(this.odak);
+  }
+}

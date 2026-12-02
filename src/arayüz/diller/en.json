@@ -1,0 +1,23 @@
+{
+  "sayfaBaşlığı": "Obakent",
+  "çağ.taşDevri": "Stone Age",
+  "seçim.yok": "Click or drag to select your villagers",
+  "seçim.tekKöylü": "1 villager selected",
+  "seçim.köylü": "{adet} villagers selected",
+  "yardım.başlık": "Controls",
+  "yardım.seç": "Left click — select",
+  "yardım.kutu": "Drag — box select",
+  "yardım.ekle": "Shift — add to selection",
+  "yardım.yürüt": "Right click — move",
+  "yardım.kaydır": "WASD, arrow keys or screen edge — pan camera",
+  "yardım.döndür": "Q / E — rotate camera",
+  "yardım.yakınlaş": "Mouse wheel — zoom",
+  "yardım.gizle": "Hide",
+  "yardım.göster": "Controls",
+  "harita.etiket": "Map #{tohum}",
+  "harita.yeni": "New map",
+  "mobil.başlık": "Obakent is desktop-only for now",
+  "mobil.açıklama": "Touch controls are on the way. Open it on a computer and a little camp will be waiting for you.",
+  "mobil.yineDe": "Take a look anyway",
+  "hata.webgl": "Your browser does not support 3D rendering (WebGL), so the game could not start."
+}

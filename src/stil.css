@@ -1,0 +1,210 @@
+:root {
+  --yazı: #2d2a26;
+  --yazı-soluk: #6b6359;
+  --panel: rgb(255 250 240 / 0.88);
+  --panel-kenar: rgb(154 115 80 / 0.35);
+  --vurgu: #3d7be0;
+  --gölge: 0 4px 14px rgb(60 40 20 / 0.18);
+  --köşe: 12px;
+  color-scheme: light;
+  font-family: system-ui, "Segoe UI", Roboto, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #bfe6f2;
+  color: var(--yazı);
+}
+
+#oyun {
+  position: fixed;
+  inset: 0;
+}
+
+#oyun canvas {
+  display: block;
+  touch-action: none;
+}
+
+#oyun.hata {
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  text-align: center;
+  font-size: 1.1rem;
+}
+
+#seçim-kutusu {
+  position: fixed;
+  pointer-events: none;
+  border: 1.5px solid #b8ff6a;
+  background: rgb(184 255 106 / 0.14);
+  border-radius: 3px;
+}
+
+/* Arayüz panelleri oyunun üstünde durur ama tıklamayı yalnızca kendi alanında yakalar. */
+.üst-şerit,
+.seçim-bilgisi,
+.yardım,
+.yardım-düğmesi {
+  background: var(--panel);
+  border: 1px solid var(--panel-kenar);
+  border-radius: var(--köşe);
+  box-shadow: var(--gölge);
+  backdrop-filter: blur(6px);
+}
+
+.üst-şerit {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  padding: 8px 14px;
+  user-select: none;
+}
+
+.oyun-adı {
+  font-weight: 800;
+  font-size: 1.15rem;
+  letter-spacing: 0.02em;
+}
+
+.çağ {
+  color: var(--yazı-soluk);
+  font-size: 0.9rem;
+}
+
+.seçim-bilgisi {
+  position: fixed;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 8px 16px;
+  font-weight: 600;
+  white-space: nowrap;
+  user-select: none;
+  pointer-events: none;
+}
+
+.seçim-bilgisi.boş {
+  font-weight: 400;
+  color: var(--yazı-soluk);
+}
+
+.sağ-alt {
+  position: fixed;
+  right: 12px;
+  bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  max-width: min(330px, calc(100vw - 24px));
+}
+
+.yardım {
+  padding: 12px 14px;
+  font-size: 0.85rem;
+}
+
+.yardım.kapalı {
+  display: none;
+}
+
+.yardım h2 {
+  margin: 0 0 6px;
+  font-size: 0.95rem;
+}
+
+.yardım ul {
+  margin: 0;
+  padding-left: 18px;
+  line-height: 1.55;
+}
+
+.harita-satırı {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--panel-kenar);
+  color: var(--yazı-soluk);
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.harita-satırı button,
+.mobil-kart button {
+  border: none;
+  border-radius: 8px;
+  padding: 6px 12px;
+  background: var(--vurgu);
+  color: #fff;
+  font-weight: 600;
+}
+
+.yardım-düğmesi {
+  padding: 6px 12px;
+  font-size: 0.85rem;
+}
+
+button:focus-visible {
+  outline: 2px solid var(--vurgu);
+  outline-offset: 2px;
+}
+
+.mobil-uyarı {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgb(45 42 38 / 0.45);
+}
+
+.mobil-uyarı[hidden] {
+  display: none;
+}
+
+.mobil-kart {
+  max-width: 360px;
+  padding: 20px;
+  border-radius: var(--köşe);
+  background: #fffaf0;
+  box-shadow: var(--gölge);
+  text-align: center;
+}
+
+.mobil-kart h2 {
+  margin: 0 0 8px;
+  font-size: 1.15rem;
+}
+
+.mobil-kart p {
+  margin: 0 0 16px;
+  color: var(--yazı-soluk);
+}
+
+@media (max-width: 640px) {
+  .seçim-bilgisi {
+    bottom: auto;
+    top: 62px;
+    font-size: 0.85rem;
+  }
+}
