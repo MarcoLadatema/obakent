@@ -173,3 +173,18 @@ describe("Toplama", () => {
     expect(köylü.görev).toBeNull();
   });
 });
+
+describe("Rakip yer tutucusu", () => {
+  it("boşta kalan rakip köylüyü uzaktaki kaynağa gönderir; oyuncunun köylüsüne dokunmaz", async () => {
+    const { rakibinBoştakileriniİşeKoş } = await import("../src/oyun/rakipYerTutucusu");
+    const oyun = new Oyun(new Harita(30, 30, 0));
+    oyun.binaKur("oba", 1, { x: 5, z: 5 });
+    oyun.harita.kaynakYerleştir(22, 22, "ağaç");
+    const rakip = oyun.birimYöneticisi.ekle("köylü", 1, { x: 8.5, z: 8.5 });
+    const oyuncu = oyun.birimYöneticisi.ekle("köylü", 0, { x: 9.5, z: 8.5 });
+
+    expect(rakibinBoştakileriniİşeKoş(oyun)).toBe(1);
+    expect(rakip.görev?.kaynak).toEqual({ x: 22, z: 22 });
+    expect(oyuncu.görev).toBeNull();
+  });
+});

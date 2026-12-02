@@ -2,7 +2,8 @@ import { ÜRETİM_SIRASI_SINIRI, type Bina } from "../binalar/bina";
 import type { Birim } from "../birimler/birim";
 import { BİRİM_BİLGİSİ } from "../birimler/birimBilgisi";
 import { yeniTohum } from "../çekirdek/rastgele";
-import { KAYNAK_CİNSLERİ, type KaynakCinsi } from "../ekonomi/kaynak";
+import { KAYNAK_MİKTARI, type KaroKonumu } from "../dünya/harita";
+import { KAYNAĞIN_CİNSİ, KAYNAK_CİNSLERİ, type KaynakCinsi } from "../ekonomi/kaynak";
 import { TAŞIMA_KAPASİTESİ } from "../ekonomi/toplama";
 import type { Seçim } from "../girdi/seçimDenetleyici";
 import type { Oyun } from "../oyun/oyun";
@@ -135,6 +136,11 @@ export class Hud {
 
   /** Panelin görünen içeriğini belirleyen her şey; değişmedikçe panel yeniden kurulmaz. */
   private imza(seçim: Seçim): string {
+    if (seçim.kaynak) {
+      const k = seçim.kaynak;
+      const kalan = this.oyun.harita.kaynakMiktarı(k.x, k.z);
+      return `kaynak:${k.x},${k.z}:${kalan}:${this.toplayanSayısı(k)}`;
+    }
     if (seçim.bina) {
       const b = seçim.bina;
       const karşılar = this.oyun.hazine(0).karşılarMı(BİRİM_BİLGİSİ.köylü.maliyet);
@@ -150,6 +156,7 @@ export class Hud {
   }
 
   private panelİçeriği(seçim: Seçim): Node[] {
+    if (seçim.kaynak) return this.kaynakPaneli(seçim.kaynak);
     if (seçim.bina) return this.obaPaneli(seçim.bina);
     const birimler = [...seçim.birimler];
     if (birimler.length === 0) return [yap("p", "panel-ipucu", this.çevirmen.metin("seçim.yok"))];
@@ -211,6 +218,46 @@ export class Hud {
       else dağılım.boşta++;
     }
     return dağılım;
+  }
+
+  /** Seçilen kaynak: türü, kalan miktarı ve onu toplayan köylü sayısı. */
+  private kaynakPaneli(karo: KaroKonumu): Node[] {
+    const { harita } = this.oyun;
+    const tür = harita.kaynak(karo.x, karo.z);
+    if (tür === null) return [];
+    const cins = KAYNAĞIN_CİNSİ[tür];
+    const toplayan = this.toplayanSayısı(karo);
+
+    const satır = yap("div", "panel-satır");
+    satır.append(
+      this.rozet(
+        KAYNAK_SİMGELERİ[cins],
+        this.çevirmen.metin("kaynakPaneli.kalan", {
+          kalan: harita.kaynakMiktarı(karo.x, karo.z),
+          toplam: KAYNAK_MİKTARI[tür],
+        }),
+        this.çevirmen.metin(`kaynak.${cins}`),
+      ),
+      yap(
+        "span",
+        "panel-durum",
+        toplayan > 0
+          ? this.çevirmen.metin("kaynakPaneli.toplayan", { adet: toplayan })
+          : this.çevirmen.metin("kaynakPaneli.kimseYok"),
+      ),
+    );
+    return [
+      this.başlık(KAYNAK_SİMGELERİ[cins], this.çevirmen.metin(`kaynakTürü.${tür}`)),
+      satır,
+      yap("p", "panel-not", this.çevirmen.metin("kaynakPaneli.ipucu")),
+    ];
+  }
+
+  /** Oyuncunun bu kaynak üzerinde çalışan köylüleri. */
+  private toplayanSayısı(karo: KaroKonumu): number {
+    return this.oyun.birimler.filter(
+      (b) => b.takım === 0 && b.görev?.kaynak.x === karo.x && b.görev.kaynak.z === karo.z,
+    ).length;
   }
 
   private obaPaneli(bina: Bina): Node[] {

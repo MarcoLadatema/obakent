@@ -1,6 +1,7 @@
 import { Plane, Raycaster, Vector2, Vector3, type PerspectiveCamera } from "three";
 import type { Bina } from "../binalar/bina";
 import type { Birim } from "../birimler/birim";
+import type { KaroKonumu } from "../dünya/harita";
 import type { Oyun } from "../oyun/oyun";
 import type { HedefİşaretiGösterici } from "../sahne/hedefİşareti";
 
@@ -13,16 +14,22 @@ const ÇİFT_TIKLAMA_SÜRESİ = 350;
 
 const YÜRÜ_RENGİ = "#ffffff";
 const İŞ_RENGİ = "#ffd34d";
+/** Kaynağın ekrandaki gövde ortasına en fazla bu kadar uzaktan tıklanabilir (piksel). */
+const KAYNAK_TIKLAMA_YARIÇAPI = 30;
 
-/** Oyuncunun o an seçtiği şey: bir grup birim ya da tek bir bina, ikisi birden değil. */
+/**
+ * Oyuncunun o an seçtiği şey: bir grup birim, tek bir bina ya da incelenen
+ * tek bir kaynak. Aynı anda yalnızca biri doludur.
+ */
 export interface Seçim {
   readonly birimler: ReadonlySet<Birim>;
   readonly bina: Bina | null;
+  readonly kaynak: KaroKonumu | null;
 }
 
 /**
  * Fareyle seçim ve komut:
- * - sol tık birim ya da bina seçer, sürükleme kutu içindeki birimleri seçer,
+ * - sol tık birim, bina ya da (incelemek için) kaynak seçer; sürükleme kutu içindeki birimleri seçer,
  *   çift tık ekrandaki bütün köylüleri seçer, Shift seçime ekler;
  * - sağ tık bağlama göre yürütür, kaynak toplatır, yük bıraktırır
  *   ya da (bina seçiliyse) toplanma noktası koyar.
@@ -31,6 +38,7 @@ export interface Seçim {
 export class SeçimDenetleyici {
   private readonly seçiliBirimler = new Set<Birim>();
   private seçiliBina: Bina | null = null;
+  private seçiliKaynak: KaroKonumu | null = null;
   private başlangıç: { x: number; y: number } | null = null;
   private sürükleniyor = false;
   private sonTıklama = { zaman: 0, birim: null as Birim | null };
@@ -45,25 +53,35 @@ export class SeçimDenetleyici {
     private readonly işaret: HedefİşaretiGösterici,
     private readonly kutu: HTMLElement,
   ) {
-    tuval.addEventListener("contextmenu", (o) => o.preventDefault());
     tuval.addEventListener("pointerdown", (o) => this.basıldı(o));
     tuval.addEventListener("pointermove", (o) => this.kıpırdadı(o));
     tuval.addEventListener("pointerup", (o) => this.bırakıldı(o));
   }
 
   get seçim(): Seçim {
-    return { birimler: this.seçiliBirimler, bina: this.seçiliBina };
+    // Tükenen kaynak seçimden kendiliğinden düşer.
+    const k = this.seçiliKaynak;
+    if (k && this.oyun.harita.kaynak(k.x, k.z) === null) this.seçiliKaynak = null;
+    return { birimler: this.seçiliBirimler, bina: this.seçiliBina, kaynak: this.seçiliKaynak };
   }
 
   birimleriSeç(birimler: readonly Birim[], ekle = false): void {
     if (!ekle) this.seçiliBirimler.clear();
     this.seçiliBina = null;
+    this.seçiliKaynak = null;
     for (const b of birimler) this.seçiliBirimler.add(b);
   }
 
   binaSeç(bina: Bina): void {
     this.seçiliBirimler.clear();
+    this.seçiliKaynak = null;
     this.seçiliBina = bina;
+  }
+
+  kaynakSeç(karo: KaroKonumu): void {
+    this.seçiliBirimler.clear();
+    this.seçiliBina = null;
+    this.seçiliKaynak = { ...karo };
   }
 
   temizle(): void {
@@ -139,6 +157,11 @@ export class SeçimDenetleyici {
       this.binaSeç(bina);
       return;
     }
+    const kaynak = this.tıklananKaynak(ekranX, ekranY);
+    if (kaynak) {
+      this.kaynakSeç(kaynak);
+      return;
+    }
     if (!ekle) this.temizle();
   }
 
@@ -210,6 +233,39 @@ export class SeçimDenetleyici {
       if (mesafe < enYakınMesafe) {
         enYakın = birim;
         enYakınMesafe = mesafe;
+      }
+    }
+    return enYakın;
+  }
+
+  /**
+   * İmlecin üzerindeki kaynak. Ağaç ve kaya yerden yükseldiği için zemin
+   * noktası tek başına yetmez (ağacın tepesine tıklanınca zemin ağacın
+   * arkasına düşer): çevredeki kaynakların gövde ortası ekrana yansıtılır
+   * ve imlece en yakını seçilir.
+   */
+  private tıklananKaynak(ekranX: number, ekranY: number): KaroKonumu | null {
+    const nokta = this.zemindekiNokta(ekranX, ekranY);
+    if (!nokta) return null;
+    const { harita } = this.oyun;
+    const merkez = harita.karoBul(nokta.x, nokta.z);
+    const kutu = this.tuval.getBoundingClientRect();
+    let enYakın: KaroKonumu | null = null;
+    let enYakınMesafe = KAYNAK_TIKLAMA_YARIÇAPI;
+    for (let dz = -2; dz <= 2; dz++) {
+      for (let dx = -2; dx <= 2; dx++) {
+        const x = merkez.x + dx;
+        const z = merkez.z + dz;
+        if (harita.kaynak(x, z) === null) continue;
+        this.geçici.set(x + 0.5, harita.yükseklik(x, z) + 0.35, z + 0.5).project(this.kamera);
+        if (this.geçici.z > 1) continue;
+        const ex = kutu.left + ((this.geçici.x + 1) / 2) * kutu.width;
+        const ey = kutu.top + ((1 - this.geçici.y) / 2) * kutu.height;
+        const mesafe = Math.hypot(ex - ekranX, ey - ekranY);
+        if (mesafe < enYakınMesafe) {
+          enYakın = { x, z };
+          enYakınMesafe = mesafe;
+        }
       }
     }
     return enYakın;
