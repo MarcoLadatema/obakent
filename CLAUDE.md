@@ -38,6 +38,17 @@ Oyun saniyede 60 kare çizer; her karede çalışan kodun ürettiği çöp, çö
 - **Yol aramasının kare bütçesi vardır** (`KARE_BÜTÇESİ`). Bütçe bitince iş mantığı yol istemeyi sonraki kareye bırakır; yeni bir yol isteyen kod `yolBütçesiVarMı()` ile sorar.
 - **Bellek ölçümü:** oyun mantığı uzun süre çalıştırıldığında yığın büyümemelidir (20 dakikalık simülasyonda 10–11 MB arası sabit kaldı). Büyük bir değişiklikten sonra bu ölçüm tekrarlanır.
 
+## Girdi düzeni: fare ve dokunmatik
+
+Fare ve dokunmatik aynı tuvali dinler; olaylar `pointerType` ile ayrılır.
+
+- **Fare** `SeçimDenetleyici`, `YerleştirmeDenetleyici` (yakalama evresinde, seçimden önce) ve `KameraDenetleyici`'dedir. Bu üçü `pointerType === "touch"` olan olayı yok sayar.
+- **Dokunmatik** yalnızca `girdi/dokunmatikDenetleyici.ts`'dedir. Durumları: `bekliyor` → dokunma ya da `kaydır` (tek parmak, 8 px eşiği), basılı tutma (350 ms) → `seçim` kutusu, iki parmak → `çoklu` (açıp kapatma yakınlaştırır, çevirme 4°'yi geçince döndürür). Kendisi oyunu bilmez; `main.ts`'teki eylemleri çağırır. İki parmak hesabı kare döngüsünde `dokunmatik.güncelle()` ile bir kez yapılır.
+- **Emir kipi:** dokunmatikte sağ tık yoktur. "Emir ver" düğmesi `main.ts`'teki `emirBekleniyor`'u açar; sonraki dokunuş `SeçimDenetleyici.dokunarakKomutVer` ile komut olur. Seçim komut alamaz hâle gelince kip kendiliğinden kapanır.
+- **Yerleştirme:** dokunuş yalnızca önizler (`dokunulanYeriÖnizle`), temeli "Kur" düğmesi koyar (`dokunulanYereKur`).
+- **Arayüz:** `arayüz/mobilKontroller.ts` düğmeleri yönetir ve DOM'a yalnızca değişeni yazar. `<html>`'e `dokunmatik` sınıfı eklenir (`hover: none` ve `pointer: coarse` ya da ilk parmak dokunuşu); mobil düzen `stil.css`'te `.dokunmatik` altındadır.
+- **Yeni bir fare komutu eklenince dokunmatik karşılığı da düşünülür:** ya bir dokunma hareketi ya da mobil düğme. Klavye kısayolu olan bir işin (H, boştaki köylü, Escape) ekranda bir karşılığı olmalıdır.
+
 ## Site ile ilişki
 
 Oyun siteye bağımlı değildir; site de oyunun koduna. Site oyunu `?dil=tr|en` parametresiyle bir çerçevede açar. Bu parametre ve `/obakent/` yolu iki depo arasındaki tek sözleşmedir; değişirse sitedeki proje kaydı da güncellenir.

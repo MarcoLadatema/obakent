@@ -161,14 +161,14 @@ Oyun kendi deposunda yaşar. Kişisel site (`MarcoLadatema.github.io`) yalnızca
 
 ## Fazlar
 
-| Faz       | Kapsam                                                                  | Durum              |
-| --------- | ----------------------------------------------------------------------- | ------------------ |
-| 1         | İskelet, yayın hattı, rastgele harita, kamera, birim seçme ve yürütme   | ✅                 |
-| 2         | Ekonomi: kaynak toplama, oba, köylü üretimi, arayüzde kaynak sayaçları  | ✅                 |
-| 3         | Bina kurma, bölgeler, 128 × 128 harita, küçük harita, altın             | ✅                 |
-| 3 sonrası | Dokunmatik kontroller ve mobil arayüz                                   | ✅                 |
-| 4         | Çağ atlama                                                              |                    |
-| 5         | Savaş ve yapay zekâ rakip, zafer koşulu, zorluk seviyeleri              |                    |
-| 6         | Harita zenginliği: av hayvanları, nehirler ve köprüler, tarafsız köyler |                    |
-| 7         | CC0 modeller, ses efektleri, müzik                                      |                    |
-| 8         | Ana menü, sitedeki "Oyna" düğmesi ve çerçeve sayfası                    |                    |
+| Faz       | Kapsam                                                                  | Durum |
+| --------- | ----------------------------------------------------------------------- | ----- |
+| 1         | İskelet, yayın hattı, rastgele harita, kamera, birim seçme ve yürütme   | ✅    |
+| 2         | Ekonomi: kaynak toplama, oba, köylü üretimi, arayüzde kaynak sayaçları  | ✅    |
+| 3         | Bina kurma, bölgeler, 128 × 128 harita, küçük harita, altın             | ✅    |
+| 3 sonrası | Dokunmatik kontroller ve mobil arayüz                                   | ✅    |
+| 4         | Çağ atlama                                                              |       |
+| 5         | Savaş ve yapay zekâ rakip, zafer koşulu, zorluk seviyeleri              |       |
+| 6         | Harita zenginliği: av hayvanları, nehirler ve köprüler, tarafsız köyler |       |
+| 7         | CC0 modeller, ses efektleri, müzik                                      |       |
+| 8         | Ana menü, sitedeki "Oyna" düğmesi ve çerçeve sayfası                    |       |
