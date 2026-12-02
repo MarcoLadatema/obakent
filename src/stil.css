@@ -63,6 +63,7 @@ body {
 .seçim-paneli,
 .yardım,
 .yardım-düğmesi,
+.duyuru,
 .uyarı {
   background: var(--panel);
   border: 1px solid var(--panel-kenar);
@@ -192,7 +193,7 @@ kbd {
   display: grid;
   gap: 8px;
   min-width: 260px;
-  max-width: calc(100vw - 24px);
+  max-width: min(calc(100vw - 24px), 560px);
   padding: 10px 14px;
   user-select: none;
 }
@@ -284,7 +285,7 @@ kbd {
 }
 
 .kurma-satırı {
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: 6px;
   padding-top: 8px;
   border-top: 1px solid var(--panel-kenar);
@@ -382,7 +383,8 @@ kbd {
 .uyarı {
   position: fixed;
   left: 50%;
-  bottom: 140px;
+  /* Panelin boyu HUD tarafından, panel her yeniden kurulduğunda yazılır. */
+  bottom: calc(var(--panel-boyu, 110px) + 26px);
   transform: translateX(-50%);
   margin: 0;
   padding: 6px 14px;
@@ -393,6 +395,40 @@ kbd {
 
 .uyarı.titre {
   animation: titre 0.3s ease-in-out;
+}
+
+/* Çağ atlama gibi büyük olayların duyurusu: üst şeridin altında belirip söner. */
+.duyuru {
+  position: fixed;
+  left: 50%;
+  top: 72px;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 8px 20px;
+  font-size: 1.15rem;
+  font-weight: 700;
+  pointer-events: none;
+  animation: duyuru 3.5s ease-in-out forwards;
+}
+
+@keyframes duyuru {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -8px);
+  }
+  12%,
+  80% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.dokunmatik .duyuru {
+  top: calc(var(--mobil-üst) + 56px);
+  max-width: calc(100% - var(--mobil-sol) - var(--mobil-sağ));
 }
 
 @keyframes titre {

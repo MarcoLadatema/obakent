@@ -18,7 +18,7 @@ Tasarımın tek kaynağı `Documentation/OyunTasarımı.md`'dir. Kapsam dışı 
 ## Kurallar
 
 - **Adlandırma:** Sınıf, metot, değişken, dosya adları ve yorumlar Türkçedir; Türkçe karakter kullanılır (`haritaÜreteci.ts`, `seçililer`). Three.js, DOM ve TypeScript'in kendi API adları olduğu gibi kalır.
-- **Mantık ve görünüm ayrıdır.** `çekirdek/`, `dünya/`, `yolBulma/`, `birimler/` Three.js'e bağımlı olamaz; testler bu katmanı sınar. Çizim `sahne/`, girdi `girdi/`, DOM arayüzü `arayüz/` altındadır.
+- **Mantık ve görünüm ayrıdır.** `çekirdek/`, `dünya/`, `yolBulma/`, `birimler/`, `binalar/`, `ekonomi/`, `çağlar/`, `oyun/` Three.js'e bağımlı olamaz; testler bu katmanı sınar. Çizim `sahne/`, girdi `girdi/`, DOM arayüzü `arayüz/` altındadır.
 - **Rastgelelik tohumludur.** Oyun mantığı `Math.random` kullanmaz; `Rastgele` sınıfını kullanır. Aynı tohum aynı haritayı vermelidir (testi var).
 - **Arayüz metni HTML'e ya da koda gömülmez.** Her metin `src/arayüz/diller/tr.json` ve `en.json` içindedir; iki dosyanın anahtarları derleme anında karşılaştırılır.
 - **Varlık yolları `base: "/obakent/"` ile çalışmalıdır.** Kök-göreli mutlak yol (`/model.glb`) yazılmaz; Vite'ın `import` ya da `import.meta.env.BASE_URL` yolu kullanılır.

@@ -1,11 +1,16 @@
-import type { Bina } from "../binalar/bina";
+import { binaDuruşNoktası, köşeKarosuMu, TARLA_HIZI, type Bina } from "../binalar/bina";
+import type { Gelişim } from "../çağlar/geliştirme";
 import type { Birim, DünyaNoktası, Takım } from "../birimler/birim";
 import type { Harita, KaroKonumu } from "../dünya/harita";
 import { yolBul, yolBulEnYakına, yolBütçesiVarMı } from "../yolBulma/aYıldız";
 import { KAYNAĞIN_CİNSİ, type Hazine, type KaynakCinsi } from "./kaynak";
 
-/** Bir köylünün tek seferde taşıyabileceği en fazla kaynak. */
+/** Geliştirmesiz bir köylünün tek seferde taşıyabileceği en fazla kaynak. */
 export const TAŞIMA_KAPASİTESİ = 10;
+/** Tarla tükenince ya da doluysa boş tarla bu yarıçapta aranır (karo). */
+export const TARLA_ARAMA_YARIÇAPI = 8;
+/** Tarlada köşe karoda durmanın bedeli; kenar tercih edilir. */
+const TARLA_KÖŞE_CEZASI = 0.4;
 
 /** Saniyede toplanan kaynak miktarı. */
 export const TOPLAMA_HIZI: Record<KaynakCinsi, number> = {
@@ -46,7 +51,10 @@ export interface DuruşYeri {
 
 export interface ToplamaGörevi {
   tür: "toplama";
+  /** Kaynak karosu; tarlada çalışılıyorsa tarlanın merkez karosu. */
   kaynak: KaroKonumu;
+  /** Çalışılan tarla; harita kaynağı toplanıyorsa boş. */
+  tarla: Bina | null;
   cins: KaynakCinsi;
   aşama: ToplamaAşaması;
   /** Kaynağın yanında bu köylüye ayrılmış yer; henüz seçilmediyse boş. */
@@ -69,8 +77,10 @@ export function toplamaGörevi(birim: Birim): ToplamaGörevi | null {
 export interface ToplamaOrtamı {
   readonly harita: Harita;
   readonly birimler: readonly Birim[];
+  readonly binalar: readonly Bina[];
   hazine(takım: Takım): Hazine;
-  takımınBinaları(takım: Takım): readonly Bina[];
+  /** Tarafın çağı ve geliştirmeleri: taşıma kapasitesi ve toplama hızı buna bağlıdır. */
+  gelişim(takım: Takım): Gelişim;
 }
 
 /**
@@ -90,6 +100,7 @@ export function toplamayaBaşlat(birim: Birim, harita: Harita, karo: KaroKonumu)
   birim.görev = {
     tür: "toplama",
     kaynak: { ...karo },
+    tarla: null,
     cins,
     aşama: başkaYük ? "bırakmayaGidiyor" : "kaynağaGidiyor",
     yer: null,
@@ -99,6 +110,71 @@ export function toplamayaBaşlat(birim: Birim, harita: Harita, karo: KaroKonumu)
     kaynakKalmadı: false,
   };
   return true;
+}
+
+/**
+ * Köylüyü bitmiş bir tarlada çalışmaya gönderir. Tarlada başka köylü
+ * çalışıyorsa, birim köylü değilse ya da tarla bitmemişse `false` döner.
+ */
+export function tarlayaBaşlat(ortam: ToplamaOrtamı, birim: Birim, tarla: Bina): boolean {
+  if (birim.tür !== "köylü" || tarla.tür !== "tarla" || !tarla.tamamlandı) return false;
+  if (tarla.takım !== birim.takım || tarla.kalanYiyecek <= 0) return false;
+  if (tarladakiKöylü(ortam, tarla, birim)) return false;
+  const başkaYük =
+    birim.taşınan !== null && birim.taşınan.miktar > 0 && birim.taşınan.cins !== "yiyecek";
+  birim.dur();
+  birim.görev = {
+    tür: "toplama",
+    kaynak: ortam.harita.karoBul(tarla.merkez.x, tarla.merkez.z),
+    tarla,
+    cins: "yiyecek",
+    aşama: başkaYük ? "bırakmayaGidiyor" : "kaynağaGidiyor",
+    yer: null,
+    birikim: 0,
+    bekleme: 0,
+    denemeler: 0,
+    kaynakKalmadı: false,
+  };
+  return true;
+}
+
+/** Tarlada çalışan (ya da ona giden) köylü; `hariç` sayılmaz. */
+export function tarladakiKöylü(
+  ortam: ToplamaOrtamı,
+  tarla: Bina,
+  hariç: Birim | null = null,
+): Birim | null {
+  for (const b of ortam.birimler) {
+    if (b !== hariç && b.görev?.tür === "toplama" && b.görev.tarla === tarla) return b;
+  }
+  return null;
+}
+
+/** Verilen noktaya en yakın, kimsenin çalışmadığı bitmiş tarla. */
+export function yakındakiBoşTarla(
+  ortam: ToplamaOrtamı,
+  birim: Birim,
+  nokta: DünyaNoktası,
+  hariç: Bina | null = null,
+  yarıçap = TARLA_ARAMA_YARIÇAPI,
+): Bina | null {
+  let enİyi: Bina | null = null;
+  let enİyiUzaklık = yarıçap;
+  for (const bina of ortam.binalar) {
+    if (bina === hariç || bina.tür !== "tarla" || !bina.tamamlandı) continue;
+    if (bina.takım !== birim.takım || bina.kalanYiyecek <= 0) continue;
+    const u = bina.uzaklık(nokta);
+    if (u > enİyiUzaklık || tarladakiKöylü(ortam, bina, birim)) continue;
+    enİyi = bina;
+    enİyiUzaklık = u;
+  }
+  return enİyi;
+}
+
+/** Görevin kaynağı hâlâ duruyor mu: harita karosunda kaynak ya da tarlada yiyecek. */
+function kaynakDuruyor(ortam: ToplamaOrtamı, görev: ToplamaGörevi): boolean {
+  if (görev.tarla) return görev.tarla.kalanYiyecek > 0 && ortam.binalar.includes(görev.tarla);
+  return ortam.harita.kaynak(görev.kaynak.x, görev.kaynak.z) !== null;
 }
 
 /**
@@ -114,6 +190,7 @@ export function bırakmayaYolla(birim: Birim): boolean {
     birim.görev = {
       tür: "toplama",
       kaynak: birim.karo,
+      tarla: null,
       cins: birim.taşınan.cins,
       aşama: "bırakmayaGidiyor",
       yer: null,
@@ -136,7 +213,7 @@ export function toplamaGüncelle(ortam: ToplamaOrtamı, birim: Birim, dt: number
 
   switch (görev.aşama) {
     case "kaynağaGidiyor": {
-      if (harita.kaynak(görev.kaynak.x, görev.kaynak.z) === null) {
+      if (!kaynakDuruyor(ortam, görev)) {
         kaynakTükendi(ortam, birim, görev);
         return;
       }
@@ -153,12 +230,18 @@ export function toplamaGüncelle(ortam: ToplamaOrtamı, birim: Birim, dt: number
       // Kaynağın yanında boş ya da ulaşılabilir yer yok: bir süre sonra yeniden dene,
       // birkaç denemeden sonra yakındaki başka bir kaynağa geç.
       görev.bekleme = YENİDEN_DENEME_SÜRESİ;
-      if (++görev.denemeler >= EN_FAZLA_DENEME) kaynakTükendi(ortam, birim, görev, görev.kaynak);
+      if (++görev.denemeler >= EN_FAZLA_DENEME) {
+        if (görev.tarla) {
+          birim.görev = null;
+          return;
+        }
+        kaynakTükendi(ortam, birim, görev, görev.kaynak);
+      }
       return;
     }
 
     case "topluyor": {
-      if (harita.kaynak(görev.kaynak.x, görev.kaynak.z) === null) {
+      if (!kaynakDuruyor(ortam, görev)) {
         kaynakTükendi(ortam, birim, görev);
         return;
       }
@@ -166,15 +249,27 @@ export function toplamaGüncelle(ortam: ToplamaOrtamı, birim: Birim, dt: number
         görev.aşama = "kaynağaGidiyor";
         return;
       }
-      birim.yön = Math.atan2(görev.kaynak.x + 0.5 - birim.x, görev.kaynak.z + 0.5 - birim.z);
-      görev.birikim += TOPLAMA_HIZI[görev.cins] * dt;
+      const tarla = görev.tarla;
+      const hedefX = tarla ? tarla.merkez.x : görev.kaynak.x + 0.5;
+      const hedefZ = tarla ? tarla.merkez.z : görev.kaynak.z + 0.5;
+      birim.yön = Math.atan2(hedefX - birim.x, hedefZ - birim.z);
+      const gelişim = ortam.gelişim(birim.takım);
+      const hız = tarla ? TARLA_HIZI : TOPLAMA_HIZI[görev.cins];
+      görev.birikim += hız * gelişim.toplamaÇarpanı(görev.cins, tarla !== null) * dt;
+      const kapasite = gelişim.taşımaKapasitesi;
       while (görev.birikim >= 1) {
         görev.birikim -= 1;
-        const alınan = harita.kaynaktanAl(görev.kaynak.x, görev.kaynak.z, 1);
+        let alınan: number;
+        if (tarla) {
+          alınan = Math.min(1, tarla.kalanYiyecek);
+          tarla.kalanYiyecek -= alınan;
+        } else {
+          alınan = harita.kaynaktanAl(görev.kaynak.x, görev.kaynak.z, 1);
+        }
         if (alınan === 0) break;
         birim.taşınan ??= { cins: görev.cins, miktar: 0 };
         birim.taşınan.miktar += alınan;
-        if (birim.taşınan.miktar >= TAŞIMA_KAPASİTESİ) {
+        if (birim.taşınan.miktar >= kapasite) {
           görev.birikim = 0;
           görev.aşama = "bırakmayaGidiyor";
           break;
@@ -189,7 +284,7 @@ export function toplamaGüncelle(ortam: ToplamaOrtamı, birim: Birim, dt: number
         görevSonrası(birim, görev);
         return;
       }
-      const bina = enYakınBina(ortam, birim);
+      const bina = enYakınBina(ortam, birim, birim.taşınan.cins);
       if (!bina) {
         // Yük bırakılacak yer yok. Köylü başka cins bir kaynağa gidiyorsa eski yük
         // bırakılır ki yeni kaynağı toplayabilsin; yoksa köylü yüküyle boşa çıkar.
@@ -235,14 +330,28 @@ function kaynakTükendi(
   görev: ToplamaGörevi,
   hariç?: KaroKonumu,
 ): void {
-  const yeni = yakındakiKaynak(ortam.harita, görev.kaynak, görev.cins, hariç);
-  if (yeni) {
-    görev.kaynak = yeni;
-    görev.yer = null;
-    görev.aşama = "kaynağaGidiyor";
-    görev.denemeler = 0;
-    görev.birikim = 0;
-    return;
+  if (görev.tarla) {
+    const yeniTarla = yakındakiBoşTarla(ortam, birim, görev.tarla.merkez, görev.tarla);
+    if (yeniTarla) {
+      görev.tarla = yeniTarla;
+      görev.kaynak = ortam.harita.karoBul(yeniTarla.merkez.x, yeniTarla.merkez.z);
+      görev.yer = null;
+      görev.aşama = "kaynağaGidiyor";
+      görev.denemeler = 0;
+      görev.birikim = 0;
+      return;
+    }
+    görev.tarla = null;
+  } else {
+    const yeni = yakındakiKaynak(ortam.harita, görev.kaynak, görev.cins, hariç);
+    if (yeni) {
+      görev.kaynak = yeni;
+      görev.yer = null;
+      görev.aşama = "kaynağaGidiyor";
+      görev.denemeler = 0;
+      görev.birikim = 0;
+      return;
+    }
   }
   görev.yer = null;
   if (birim.taşınan && birim.taşınan.miktar > 0) {
@@ -272,6 +381,7 @@ function yereYürü(ortam: ToplamaOrtamı, birim: Birim, görev: ToplamaGörevi)
     }
     görev.yer = null;
   }
+  if (görev.tarla) return tarlaYerineYürü(ortam, birim, görev, görev.tarla);
 
   // Kuş uçuşu en yakın adaylar arasından, yürüme yolu artı cezası en kısa
   // olan tek bir aramayla bulunur.
@@ -289,6 +399,27 @@ function yereYürü(ortam: ToplamaOrtamı, birim: Birim, görev: ToplamaGörevi)
   }
   görev.yer = { karo: aday.karo, nokta: duruşNoktası(aday.karo, aday.kaynak) };
   birim.yolAta(harita, yol, görev.yer.nokta);
+  return true;
+}
+
+/** Tarlanın çevresinde, başkasının tutmadığı ve yürüme yolu en kısa yere gider. */
+function tarlaYerineYürü(
+  ortam: ToplamaOrtamı,
+  birim: Birim,
+  görev: ToplamaGörevi,
+  tarla: Bina,
+): boolean {
+  const { harita } = ortam;
+  const tutulan = tutulanYerler(ortam, birim);
+  const adaylar = tarla
+    .çevreKaroları(harita, birim)
+    .filter((k) => !tutulan.has(`${k.x},${k.z}`))
+    .map((karo) => ({ karo, ceza: köşeKarosuMu(tarla, karo) ? TARLA_KÖŞE_CEZASI : 0 }));
+  const bulunan = yolBulEnYakına(harita, birim.karo, adaylar);
+  if (!bulunan) return false;
+  const karo = adaylar[bulunan.hedef]!.karo;
+  görev.yer = { karo, nokta: binaDuruşNoktası(tarla, karo) };
+  birim.yolAta(harita, bulunan.yol, görev.yer.nokta);
   return true;
 }
 
@@ -437,12 +568,12 @@ function binayaYolAta(harita: Harita, birim: Birim, bina: Bina): boolean {
   return true;
 }
 
-/** Köylünün yükünü bırakabileceği en yakın bitmiş oba ya da ambar. */
-function enYakınBina(ortam: ToplamaOrtamı, birim: Birim): Bina | null {
+/** Köylünün bu cins yükü bırakabileceği en yakın bitmiş bina. */
+function enYakınBina(ortam: ToplamaOrtamı, birim: Birim, cins: KaynakCinsi): Bina | null {
   let enYakın: Bina | null = null;
   let enYakınUzaklık = Infinity;
-  for (const bina of ortam.takımınBinaları(birim.takım)) {
-    if (!bina.bırakmaYeriMi) continue;
+  for (const bina of ortam.binalar) {
+    if (bina.takım !== birim.takım || !bina.kabulEderMi(cins)) continue;
     const mesafe = bina.uzaklık(birim);
     if (mesafe < enYakınUzaklık) {
       enYakın = bina;

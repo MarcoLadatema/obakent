@@ -1,4 +1,10 @@
-import { BİNA_BİLGİSİ, Bina, ÜRETİM_SIRASI_SINIRI, type BinaTürü } from "../binalar/bina";
+import {
+  BİNA_BİLGİSİ,
+  Bina,
+  ÜRETİM_SIRASI_SINIRI,
+  type BinaTürü,
+  type İşTürü,
+} from "../binalar/bina";
 import {
   kuranSayısı,
   kurmaBitti,
@@ -10,12 +16,16 @@ import {
 import type { Birim, BirimTürü, Takım } from "../birimler/birim";
 import { BİRİM_BİLGİSİ } from "../birimler/birimBilgisi";
 import { BirimYöneticisi } from "../birimler/birimYöneticisi";
+import { ÇAĞ_ATLAMA, sonrakiÇağ, type Çağ } from "../çağlar/çağ";
+import { GELİŞTİRME_BİLGİSİ, Gelişim, type GeliştirmeAdı } from "../çağlar/geliştirme";
 import type { Harita, KaroKonumu } from "../dünya/harita";
 import { Hazine, KAYNAĞIN_CİNSİ, type KaynakCinsi, type Maliyet } from "../ekonomi/kaynak";
 import {
   bırakmayaYolla,
+  tarlayaBaşlat,
   toplamaGüncelle,
   toplamayaBaşlat,
+  yakındakiBoşTarla,
   yaklaşılabilirMi,
   type DuruşYeri,
 } from "../ekonomi/toplama";
@@ -42,7 +52,26 @@ export type ÜretimSonucu = "tamam" | "kaynakYetersiz" | "sıraDolu";
  */
 export type YerleşimSonucu =
   "uygun" | "engel" | "sınırda" | "bölgeSeninDeğil" | "obaVar" | "obaTemelinVar";
-export type KurmaSonucu = YerleşimSonucu | "kaynakYetersiz";
+/** `çağKilitli`: binanın çağına henüz geçilmedi. */
+export type KurmaSonucu = YerleşimSonucu | "kaynakYetersiz" | "çağKilitli";
+
+/**
+ * Çağ atlamanın şu an yapılıp yapılamayacağı:
+ * - `sonÇağ`: zaten Orta Çağ'da;
+ * - `sürüyor`: bir obada çağ atlama zaten sırada;
+ * - `binaEksik`: önceki çağın binalarından yeterince bitmiş bina yok.
+ */
+export type ÇağAtlamaDurumu = "uygun" | "sonÇağ" | "sürüyor" | "binaEksik";
+export type ÇağAtlamaSonucu =
+  "tamam" | "kaynakYetersiz" | "sıraDolu" | Exclude<ÇağAtlamaDurumu, "uygun">;
+
+/**
+ * Bir geliştirmenin durumu: `yapıldı`, `sırada` (bir binanın sırasında),
+ * `çağKilitli` (çağı gelmedi), `önceKilitli` (önce gereken geliştirme yapılmadı).
+ */
+export type GeliştirmeDurumu = "uygun" | "yapıldı" | "sırada" | "çağKilitli" | "önceKilitli";
+export type GeliştirmeSonucu =
+  "tamam" | "kaynakYetersiz" | "sıraDolu" | Exclude<GeliştirmeDurumu, "uygun">;
 
 /**
  * Oyun dünyasının tamamı: harita, birimler, binalar ve hazineler.
@@ -52,6 +81,7 @@ export class Oyun implements KurmaOrtamı {
   readonly birimYöneticisi: BirimYöneticisi;
   readonly binalar: Bina[] = [];
   private readonly hazineler: Record<Takım, Hazine>;
+  private readonly gelişimler: Record<Takım, Gelişim> = { 0: new Gelişim(), 1: new Gelişim() };
   private sonrakiBinaKimliği = 1;
   /** Obaların toplanma alanları; bina eklenince ya da kalkınca yeniden hesaplanır. */
   private readonly toplanmaAlanları = new Map<Bina, KaroKonumu[]>();
@@ -77,6 +107,20 @@ export class Oyun implements KurmaOrtamı {
 
   hazine(takım: Takım): Hazine {
     return this.hazineler[takım];
+  }
+
+  /** Tarafın çağı ve yaptığı geliştirmeler. */
+  gelişim(takım: Takım): Gelişim {
+    return this.gelişimler[takım];
+  }
+
+  çağ(takım: Takım): Çağ {
+    return this.gelişimler[takım].çağ;
+  }
+
+  /** Bina tarafın şu anki çağında kurulabilir mi? */
+  binaAçıkMı(tür: BinaTürü, takım: Takım): boolean {
+    return BİNA_BİLGİSİ[tür].çağ <= this.çağ(takım);
   }
 
   takımınBinaları(takım: Takım): readonly Bina[] {
@@ -107,6 +151,7 @@ export class Oyun implements KurmaOrtamı {
     z: number,
     köylüler: readonly Birim[] = [],
   ): KurmaSonucu {
+    if (!this.binaAçıkMı(tür, takım)) return "çağKilitli";
     const yerleşim = this.yerleşimDenetle(tür, takım, x, z);
     if (yerleşim !== "uygun") return yerleşim;
     if (!this.hazine(takım).harca(BİNA_BİLGİSİ[tür].maliyet)) return "kaynakYetersiz";
@@ -168,9 +213,7 @@ export class Oyun implements KurmaOrtamı {
       return;
     }
     if (!this.binaKaldır(bina)) return;
-    for (const üretim of bina.kuyruk) {
-      this.hazine(bina.takım).iadeEt(BİRİM_BİLGİSİ[üretim.tür].maliyet);
-    }
+    for (const üretim of bina.kuyruk) this.hazine(bina.takım).iadeEt(üretim.maliyet);
     bina.kuyruk.length = 0;
   }
 
@@ -267,9 +310,10 @@ export class Oyun implements KurmaOrtamı {
     return this.birimler.filter((b) => b.takım === takım && boştaMı(b));
   }
 
-  /** Takımın yük kabul eden bitmiş bir binası (oba ya da ambar) var mı? */
-  bırakmaYeriVarMı(takım: Takım): boolean {
-    return this.binalar.some((b) => b.takım === takım && b.bırakmaYeriMi);
+  /** Takımın bu cins yükü kabul eden bitmiş bir binası var mı? */
+  bırakmaYeriVarMı(takım: Takım, cins: KaynakCinsi): boolean {
+    for (const b of this.binalar) if (b.takım === takım && b.kabulEderMi(cins)) return true;
+    return false;
   }
 
   /** Bir obanın toplanma alanındaki yerler (obaya yakından uzağa). */
@@ -287,15 +331,95 @@ export class Oyun implements KurmaOrtamı {
     if (!bina.tamamlandı || !bina.bilgi.üretim) return "sıraDolu";
     if (bina.kuyruk.length >= ÜRETİM_SIRASI_SINIRI) return "sıraDolu";
     const bilgi = BİRİM_BİLGİSİ[tür];
-    if (!this.hazine(bina.takım).harca(bilgi.maliyet)) return "kaynakYetersiz";
-    bina.kuyruk.push({ tür, kalanSüre: bilgi.süre, toplamSüre: bilgi.süre });
+    return this.sırayaKoy(bina, tür, bilgi.maliyet, bilgi.süre);
+  }
+
+  /** Bedeli düşer ve işi binanın sırasına ekler. */
+  private sırayaKoy(bina: Bina, tür: İşTürü, maliyet: Maliyet, süre: number): ÜretimSonucu {
+    if (bina.kuyruk.length >= ÜRETİM_SIRASI_SINIRI) return "sıraDolu";
+    if (!this.hazine(bina.takım).harca(maliyet)) return "kaynakYetersiz";
+    bina.kuyruk.push({ tür, kalanSüre: süre, toplamSüre: süre, maliyet: { ...maliyet } });
     return "tamam";
   }
 
-  /** Sıradaki bir üretimi iptal eder ve bedelini tam olarak geri verir. */
+  /** Sıradaki bir işi iptal eder ve bedelini tam olarak geri verir. */
   üretimiİptalEt(bina: Bina, sıra: number): void {
     const [üretim] = bina.kuyruk.splice(sıra, 1);
-    if (üretim) this.hazine(bina.takım).iadeEt(BİRİM_BİLGİSİ[üretim.tür].maliyet);
+    if (üretim) this.hazine(bina.takım).iadeEt(üretim.maliyet);
+  }
+
+  /** Bu iş tarafın herhangi bir binasının sırasında mı? */
+  sıradaMı(takım: Takım, tür: İşTürü): boolean {
+    for (const bina of this.binalar) {
+      if (bina.takım !== takım) continue;
+      for (const üretim of bina.kuyruk) if (üretim.tür === tür) return true;
+    }
+    return false;
+  }
+
+  /** Bir sonraki çağa geçilebilir mi? Bedele bakmaz. */
+  çağAtlamaDurumu(takım: Takım): ÇağAtlamaDurumu {
+    const hedef = sonrakiÇağ(this.çağ(takım));
+    if (hedef === null) return "sonÇağ";
+    if (this.sıradaMı(takım, "çağAtla")) return "sürüyor";
+    return this.çağBinaSayısı(takım, (hedef - 1) as Çağ) >= ÇAĞ_ATLAMA[hedef].gerekenBina
+      ? "uygun"
+      : "binaEksik";
+  }
+
+  /** Tarafın bu çağa ait bitmiş bina sayısı; tarla sayılmaz. */
+  çağBinaSayısı(takım: Takım, çağ: Çağ): number {
+    let adet = 0;
+    for (const b of this.binalar) {
+      if (b.takım === takım && b.tamamlandı && b.tür !== "tarla" && b.bilgi.çağ === çağ) adet++;
+    }
+    return adet;
+  }
+
+  /** Obada çağ atlamayı başlatır; bedel hemen düşer. */
+  çağAtla(oba: Bina): ÇağAtlamaSonucu {
+    if (oba.tür !== "oba" || !oba.tamamlandı) return "sıraDolu";
+    const durum = this.çağAtlamaDurumu(oba.takım);
+    if (durum !== "uygun") return durum;
+    const bilgi = ÇAĞ_ATLAMA[sonrakiÇağ(this.çağ(oba.takım))!];
+    return this.sırayaKoy(oba, "çağAtla", bilgi.maliyet, bilgi.süre);
+  }
+
+  geliştirmeDurumu(takım: Takım, ad: GeliştirmeAdı): GeliştirmeDurumu {
+    const gelişim = this.gelişim(takım);
+    const bilgi = GELİŞTİRME_BİLGİSİ[ad];
+    if (gelişim.yapıldıMı(ad)) return "yapıldı";
+    if (this.sıradaMı(takım, ad)) return "sırada";
+    if (bilgi.çağ > gelişim.çağ) return "çağKilitli";
+    if (bilgi.önce && !gelişim.yapıldıMı(bilgi.önce)) return "önceKilitli";
+    return "uygun";
+  }
+
+  /** Binada bir geliştirmeyi başlatır; bedel hemen düşer. */
+  geliştir(bina: Bina, ad: GeliştirmeAdı): GeliştirmeSonucu {
+    const bilgi = GELİŞTİRME_BİLGİSİ[ad];
+    if (bina.tür !== bilgi.bina || !bina.tamamlandı) return "sıraDolu";
+    const durum = this.geliştirmeDurumu(bina.takım, ad);
+    if (durum !== "uygun") return durum;
+    return this.sırayaKoy(bina, ad, bilgi.maliyet, bilgi.süre);
+  }
+
+  /**
+   * Köylüleri tarlaya gönderir. Tarlada bir köylü çalışır; ötekiler yakındaki
+   * boş tarlalara dağılır, boş tarla yoksa işe başlamaz. İşe başlayan sayısını döndürür.
+   */
+  tarlayaGönder(birimler: readonly Birim[], tarla: Bina): number {
+    let başlayan = 0;
+    const merkez = tarla.merkez;
+    const sıralı = [...birimler].sort((a, b) => tarla.uzaklık(a) - tarla.uzaklık(b));
+    for (const birim of sıralı) {
+      const hedef = tarlayaBaşlat(this, birim, tarla)
+        ? tarla
+        : yakındakiBoşTarla(this, birim, merkez);
+      if (hedef === tarla) başlayan++;
+      else if (hedef && tarlayaBaşlat(this, birim, hedef)) başlayan++;
+    }
+    return başlayan;
   }
 
   toplanmaNoktasıKoy(bina: Bina, karo: KaroKonumu): void {
@@ -365,6 +489,7 @@ export class Oyun implements KurmaOrtamı {
       kurmaGüncelle(this, birim, dt);
       this.beklemeGüncelle(birim, dt);
     }
+    this.tükenenTarlalarıKaldır();
     this.birimYöneticisi.güncelle(dt);
   }
 
@@ -383,7 +508,11 @@ export class Oyun implements KurmaOrtamı {
       if (birim.boştaSüre < TOPLANMA_GECİKMESİ) return;
       birim.boştaSüre = 0;
       // Sırtında yük olan köylü önce yükünü bırakır; bırakınca yeniden boşa çıkar.
-      if (birim.taşınan && birim.taşınan.miktar > 0 && this.bırakmaYeriVarMı(birim.takım)) {
+      if (
+        birim.taşınan &&
+        birim.taşınan.miktar > 0 &&
+        this.bırakmaYeriVarMı(birim.takım, birim.taşınan.cins)
+      ) {
         bırakmayaYolla(birim);
         return;
       }
@@ -472,6 +601,14 @@ export class Oyun implements KurmaOrtamı {
     return enYakın;
   }
 
+  /** Yiyeceği biten tarla çöker; üzerindeki köylü bir sonraki karede yeni iş arar. */
+  private tükenenTarlalarıKaldır(): void {
+    for (let i = this.binalar.length - 1; i >= 0; i--) {
+      const bina = this.binalar[i]!;
+      if (bina.tür === "tarla" && bina.tamamlandı && bina.kalanYiyecek <= 0) this.binaKaldır(bina);
+    }
+  }
+
   private kurmaİlerlet(bina: Bina, dt: number): void {
     const hız = kurmaHızı(kuranSayısı(this.birimler, bina));
     if (hız === 0) return;
@@ -534,12 +671,16 @@ export class Oyun implements KurmaOrtamı {
       bina.bekliyor = false;
       return;
     }
-    bina.bekliyor = this.nüfus(bina.takım) >= this.nüfusSınırı(bina.takım);
+    const birimMi = birimTürüMü(üretim.tür);
+    bina.bekliyor = birimMi && this.nüfus(bina.takım) >= this.nüfusSınırı(bina.takım);
     if (bina.bekliyor) return;
     üretim.kalanSüre -= dt;
     if (üretim.kalanSüre > 0) return;
     bina.kuyruk.shift();
-    this.doğur(bina, üretim.tür);
+    const gelişim = this.gelişim(bina.takım);
+    if (birimTürüMü(üretim.tür)) this.doğur(bina, üretim.tür);
+    else if (üretim.tür === "çağAtla") gelişim.çağ = sonrakiÇağ(gelişim.çağ) ?? gelişim.çağ;
+    else gelişim.yapılanlar.add(üretim.tür);
   }
 
   /** Üretilen birimi binanın toplanma noktasına bakan yanına koyar ve oraya yollar. */
@@ -559,9 +700,17 @@ export class Oyun implements KurmaOrtamı {
       this.toplamayaGönder([birim], hedef);
       return;
     }
-    // Toplanma noktası kendi yarım temelindeyse yeni köylü kurmaya katılır.
-    const temel = this.binaBul(this.harita.binaKimliği(hedef.x, hedef.z));
-    if (temel && kurmayaBaşlat(birim, temel)) return;
+    // Toplanma noktası kendi yarım temelindeyse yeni köylü kurmaya katılır,
+    // kendi tarlasındaysa tarlada (doluysa yakındaki boş tarlada) çalışır.
+    const hedefBina = this.binaBul(this.harita.binaKimliği(hedef.x, hedef.z));
+    if (hedefBina && kurmayaBaşlat(birim, hedefBina)) return;
+    if (
+      hedefBina?.tür === "tarla" &&
+      hedefBina.takım === birim.takım &&
+      this.tarlayaGönder([birim], hedefBina)
+    ) {
+      return;
+    }
     this.yürüt([birim], hedef);
   }
 
@@ -586,6 +735,10 @@ export class Oyun implements KurmaOrtamı {
     }
     return null;
   }
+}
+
+function birimTürüMü(tür: İşTürü): tür is BirimTürü {
+  return tür in BİRİM_BİLGİSİ;
 }
 
 function uzaklık(birim: Birim, karo: KaroKonumu): number {

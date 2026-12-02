@@ -6,18 +6,23 @@ import {
   type BinaTürü,
 } from "../binalar/bina";
 import { kuranSayısı } from "../binalar/kurma";
+import type { İşTürü, Üretim } from "../binalar/bina";
+import { ÇAĞ_ANAHTARLARI, ÇAĞ_ATLAMA, sonrakiÇağ, type Çağ } from "../çağlar/çağ";
+import { GELİŞTİRMELER, GELİŞTİRME_BİLGİSİ, type GeliştirmeAdı } from "../çağlar/geliştirme";
 import type { Birim, Takım } from "../birimler/birim";
 import { BİRİM_BİLGİSİ } from "../birimler/birimBilgisi";
 import { yeniTohum } from "../çekirdek/rastgele";
 import { KAYNAK_MİKTARI, type KaroKonumu } from "../dünya/harita";
 import { KAYNAĞIN_CİNSİ, KAYNAK_CİNSLERİ, type KaynakCinsi, type Maliyet } from "../ekonomi/kaynak";
-import { TAŞIMA_KAPASİTESİ } from "../ekonomi/toplama";
+import { tarladakiKöylü } from "../ekonomi/toplama";
 import type { Seçim } from "../girdi/seçimDenetleyici";
 import type { Oyun } from "../oyun/oyun";
 import type { Çevirmen, MetinAnahtarı } from "./çeviri";
 import {
   BİNA_SİMGELERİ,
   BÖLGE_SİMGESİ,
+  ÇAĞ_SİMGESİ,
+  GELİŞTİRME_SİMGELERİ,
   KAYNAK_SİMGELERİ,
   KÖYLÜ_SİMGESİ,
   NÜFUS_SİMGESİ,
@@ -33,6 +38,9 @@ export interface HudEylemleri {
   temeliİptalEt(bina: Bina): void;
   /** Bitmiş binayı yıkar; onay için ikinci basış gerekir. */
   binayıYık(bina: Bina, kaynak: "tuş" | "düğme"): void;
+  /** Obada bir sonraki çağa geçişi başlatır. */
+  çağAtla(oba: Bina): void;
+  geliştir(bina: Bina, ad: GeliştirmeAdı): void;
 }
 
 /** Kurma menüsündeki kısayollar; harfin değil klavyedeki yerin karşılığıdır. */
@@ -40,6 +48,9 @@ export const KURMA_TUŞLARI: Record<BinaTürü, { kod: string; yazı: string }> 
   çadır: { kod: "KeyZ", yazı: "Z" },
   ambar: { kod: "KeyX", yazı: "X" },
   oba: { kod: "KeyC", yazı: "C" },
+  tarla: { kod: "KeyV", yazı: "V" },
+  değirmen: { kod: "KeyB", yazı: "B" },
+  demirci: { kod: "KeyN", yazı: "N" },
 };
 
 /** Kontroller panelindeki satırlar: tuş (çevrilir ya da olduğu gibi yazılır) ve eylem. */
@@ -50,7 +61,8 @@ const KISAYOLLAR: readonly [MetinAnahtarı | { sabit: string }, MetinAnahtarı][
   ["tuş.shift", "eylem.ekle"],
   ["tuş.sağTık", "eylem.sağTık"],
   [{ sabit: "K" }, "eylem.köylüÜret"],
-  [{ sabit: "Z, X, C" }, "eylem.kur"],
+  [{ sabit: "Z, X, C, V, B, N" }, "eylem.kur"],
+  [{ sabit: "T" }, "eylem.çağAtla"],
   [{ sabit: "Delete" }, "eylem.temeliİptal"],
   [{ sabit: "H" }, "eylem.obaSeç"],
   [{ sabit: "." }, "eylem.boştaki"],
@@ -71,7 +83,8 @@ type KöylüDurumu =
   | "taşıyor"
   | "temeleGidiyor"
   | "kuruyor"
-  | "alanaGidiyor";
+  | "alanaGidiyor"
+  | "tarlada";
 
 type SayaçAdı = KaynakCinsi | "nüfus" | "bölge";
 
@@ -90,6 +103,9 @@ export class Hud {
   private readonly sonSayılar = new Map<SayaçAdı, number>();
   private readonly boştakiDeğeri: HTMLElement;
   private sonBoştaki = -1;
+  private readonly çağYazısı: HTMLElement;
+  private readonly duyuruÖğesi: HTMLElement;
+  private sonÇağ: Çağ = 0;
   /** Panelin içeriği en son ne zaman denetlendi; seçim değişmedikçe saniyede 10 kez yeter. */
   private sonPanelDenetimi = 0;
   private sonSeçimİzi: {
@@ -109,6 +125,9 @@ export class Hud {
     this.boştakiDüğmesi = öğe("boştakiler") as HTMLButtonElement;
     this.boştakiDüğmesi.addEventListener("click", () => eylemler.boştakiniSeç());
     this.boştakiDeğeri = this.boştakiDüğmesi.querySelector(".değer")!;
+    this.çağYazısı = öğe("çağ");
+    this.duyuruÖğesi = öğe("duyuru");
+    this.duyuruÖğesi.addEventListener("animationend", () => (this.duyuruÖğesi.hidden = true));
 
     for (const li of document.querySelectorAll<HTMLElement>(".sayaç")) {
       const cins = li.dataset["cins"] as SayaçAdı;
@@ -171,12 +190,39 @@ export class Hud {
       this.boştakiDüğmesi.classList.toggle("yok", boştaki === 0);
     }
 
+    const çağ = this.oyun.çağ(0);
+    if (çağ !== this.sonÇağ) {
+      this.sonÇağ = çağ;
+      const ad = this.çağAdı(çağ);
+      this.çağYazısı.textContent = ad;
+      // İlk karede (Taş Devri) duyuru yapılmaz.
+      if (çağ > 0) this.büyükDuyuru(this.çevirmen.metin("duyuru.çağ", { çağ: ad }));
+    }
+
     this.paneliGüncelle(seçim, yerleştirilen);
+  }
+
+  /** Üst şeridin altında birkaç saniye görünen duyuru; animasyon bitince gizlenir. */
+  private büyükDuyuru(yazı: string): void {
+    const duyuru = this.duyuruÖğesi;
+    duyuru.textContent = yazı;
+    duyuru.hidden = false;
+    duyuru.style.animation = "none";
+    void duyuru.offsetWidth;
+    duyuru.style.animation = "";
+  }
+
+  private çağAdı(çağ: Çağ): string {
+    return this.çevirmen.metin(`çağ.${ÇAĞ_ANAHTARLARI[çağ]}`);
   }
 
   /** Kısa süreli bir bilgi gösterir ("Yeterli yiyecek yok"). */
   uyar(anahtar: MetinAnahtarı): void {
-    this.uyarı.textContent = this.çevirmen.metin(anahtar);
+    this.duyur(this.çevirmen.metin(anahtar));
+  }
+
+  private duyur(yazı: string): void {
+    this.uyarı.textContent = yazı;
     this.uyarı.hidden = false;
     // Aynı uyarı art arda gelirse sallanma yeniden oynasın.
     this.uyarı.classList.remove("titre");
@@ -227,6 +273,8 @@ export class Hud {
       this.panel.replaceChildren(
         ...(yerleştirilen ? this.yerleştirmePaneli(yerleştirilen) : this.panelİçeriği(seçim)),
       );
+      // Uyarı yazısı panelin hemen üstünde durur; panel uzayınca o da yukarı kayar.
+      document.documentElement.style.setProperty("--panel-boyu", `${this.panel.offsetHeight}px`);
     }
   }
 
@@ -236,7 +284,9 @@ export class Hud {
     if (!this.ilerlemeÇubuğu || !bina) return;
     const üretim = bina.kuyruk[0];
     let oran: number;
-    if (!bina.tamamlandı) oran = bina.ilerleme;
+    if (bina.tür === "tarla" && bina.tamamlandı) {
+      oran = bina.kalanYiyecek / (bina.bilgi.tarlaYiyeceği ?? 1);
+    } else if (!bina.tamamlandı) oran = bina.ilerleme;
     else if (üretim) oran = 1 - üretim.kalanSüre / üretim.toplamSüre;
     else return;
     // Binde bir adımla yazılır; değişmeyen değer için yeni metin oluşturulmaz.
@@ -251,11 +301,28 @@ export class Hud {
     return this.oyun.hazine(0).karşılarMı(maliyet);
   }
 
-  /** Kurma düğmelerinin görünüşünü belirleyen şey: hangi binalara kaynak yetiyor. */
+  /** Kurma düğmelerinin görünüşünü belirleyen şey: hangi binalar açık, hangisine kaynak yetiyor. */
   private kurmaİmzası(): string {
-    return KURULABİLİR_BİNALAR.map((t) => (this.karşılarMı(BİNA_BİLGİSİ[t].maliyet) ? 1 : 0)).join(
-      "",
+    let imza = "";
+    for (const t of KURULABİLİR_BİNALAR) {
+      if (!this.oyun.binaAçıkMı(t, 0)) imza += "-";
+      else imza += this.karşılarMı(BİNA_BİLGİSİ[t].maliyet) ? "1" : "0";
+    }
+    return imza;
+  }
+
+  /** Bu binada yapılabilecek geliştirmeler (açılmış, yapılmamış, sırada olmayan). */
+  private geliştirmeler(bina: Bina): GeliştirmeAdı[] {
+    return GELİŞTİRMELER.filter(
+      (ad) =>
+        GELİŞTİRME_BİLGİSİ[ad].bina === bina.tür &&
+        this.oyun.geliştirmeDurumu(bina.takım, ad) === "uygun",
     );
+  }
+
+  /** Bu binada hiç geliştirme yapılabilir mi (çağı ne olursa olsun)? */
+  private geliştirmeBinasıMı(bina: Bina): boolean {
+    return GELİŞTİRMELER.some((ad) => GELİŞTİRME_BİLGİSİ[ad].bina === bina.tür);
   }
 
   /** Panelin görünen içeriğini belirleyen her şey; değişmedikçe panel yeniden kurulmaz. */
@@ -268,8 +335,16 @@ export class Hud {
     if (seçim.bina) {
       const b = seçim.bina;
       if (!b.tamamlandı) return `temel:${b.kimlik}:${kuranSayısı(this.oyun.birimler, b)}`;
+      if (b.tür === "tarla") {
+        return `tarla:${b.kimlik}:${Math.ceil(b.kalanYiyecek)}:${tarladakiKöylü(this.oyun, b) !== null}`;
+      }
       const karşılar = this.karşılarMı(BİRİM_BİLGİSİ.köylü.maliyet);
-      return `bina:${b.kimlik}:${b.kuyruk.length}:${b.bekliyor}:${karşılar}:${b.toplanmaNoktası !== null}`;
+      const işler = b.kuyruk.map((ü) => ü.tür).join(",");
+      const geliştirmeler = this.geliştirmeler(b)
+        .map((ad) => `${ad}${this.karşılarMı(GELİŞTİRME_BİLGİSİ[ad].maliyet) ? 1 : 0}`)
+        .join(",");
+      const çağ = b.tür === "oba" ? this.çağAtlamaİmzası() : "";
+      return `bina:${b.kimlik}:${işler}:${b.bekliyor}:${karşılar}:${b.toplanmaNoktası !== null}:${geliştirmeler}:${çağ}`;
     }
     const birimler = [...seçim.birimler];
     if (birimler.length === 0) return "boş";
@@ -286,7 +361,10 @@ export class Hud {
     if (seçim.bina) {
       const b = seçim.bina;
       if (!b.tamamlandı) return this.temelPaneli(b);
-      return b.bilgi.üretim ? this.obaPaneli(b) : this.binaBilgiPaneli(b);
+      if (b.tür === "tarla") return this.tarlaPaneli(b);
+      return b.bilgi.üretim || this.geliştirmeBinasıMı(b)
+        ? this.işPaneli(b)
+        : this.binaBilgiPaneli(b);
     }
     const birimler = [...seçim.birimler];
     if (birimler.length === 0) return [yap("p", "panel-ipucu", this.çevirmen.metin("seçim.yok"))];
@@ -297,6 +375,7 @@ export class Hud {
   private tekKöylüPaneli(birim: Birim): Node[] {
     const durum = köylüDurumu(birim);
     const görev = birim.görev;
+    const kapasite = this.oyun.gelişim(birim.takım).taşımaKapasitesi;
     const değişkenler: Record<string, string> =
       görev?.tür === "toplama"
         ? { kaynak: this.çevirmen.metin(`kaynakAdı.${görev.cins}`) }
@@ -312,15 +391,13 @@ export class Hud {
       temeleGidiyor: "durum.temeleGidiyor",
       kuruyor: "durum.kuruyor",
       alanaGidiyor: "durum.alanaGidiyor",
+      tarlada: "durum.tarlada",
     };
     const satır = yap("div", "panel-satır");
     satır.append(yap("span", "panel-durum", this.çevirmen.cümle(metinler[durum], değişkenler)));
     if (birim.taşınan && birim.taşınan.miktar > 0) {
       satır.append(
-        this.rozet(
-          KAYNAK_SİMGELERİ[birim.taşınan.cins],
-          `${birim.taşınan.miktar}/${TAŞIMA_KAPASİTESİ}`,
-        ),
+        this.rozet(KAYNAK_SİMGELERİ[birim.taşınan.cins], `${birim.taşınan.miktar}/${kapasite}`),
       );
     }
     return [
@@ -335,6 +412,7 @@ export class Hud {
     const satır = yap("div", "panel-satır kurma-satırı");
     satır.append(yap("span", "satır-etiketi", this.çevirmen.metin("kur.başlık")));
     for (const tür of KURULABİLİR_BİNALAR) {
+      if (!this.oyun.binaAçıkMı(tür, 0)) continue;
       const bilgi = BİNA_BİLGİSİ[tür];
       const düğme = yap("button", "üret-düğmesi") as HTMLButtonElement;
       düğme.type = "button";
@@ -526,17 +604,127 @@ export class Hud {
     return parçalar.length > 0 ? parçalar.join(", ") : this.çevirmen.metin("kaynakPaneli.kimseYok");
   }
 
-  private obaPaneli(bina: Bina): Node[] {
-    const bilgi = BİRİM_BİLGİSİ.köylü;
-    const karşılar = this.karşılarMı(bilgi.maliyet);
+  /** Çağ atlama düğmesinin görünüşünü belirleyen şey. */
+  private çağAtlamaİmzası(): string {
+    const hedef = sonrakiÇağ(this.oyun.çağ(0));
+    const durum = this.oyun.çağAtlamaDurumu(0);
+    const karşılar = hedef !== null && this.karşılarMı(ÇAĞ_ATLAMA[hedef].maliyet);
+    const binalar = hedef !== null ? this.oyun.çağBinaSayısı(0, (hedef - 1) as Çağ) : 0;
+    return `${hedef}:${durum}:${karşılar}:${binalar}`;
+  }
 
+  /** Bir iş düğmesi: simge, ad, bedel ve varsa kısayol. */
+  private işDüğmesi(
+    simge: string,
+    ad: string,
+    maliyet: Maliyet,
+    ipucu: string,
+    tuş: string | null,
+    tık: () => void,
+  ): HTMLButtonElement {
     const düğme = yap("button", "üret-düğmesi") as HTMLButtonElement;
     düğme.type = "button";
-    düğme.classList.toggle("yetersiz", !karşılar);
-    düğme.innerHTML = KÖYLÜ_SİMGESİ;
-    düğme.append(yap("span", "üret-adı", this.çevirmen.metin("üret.köylü")));
-    düğme.append(this.bedel(bilgi.maliyet), yap("kbd", "", "K"));
-    düğme.addEventListener("click", () => this.eylemler.köylüÜret(bina));
+    düğme.title = ipucu;
+    düğme.classList.toggle("yetersiz", !this.karşılarMı(maliyet));
+    düğme.innerHTML = simge;
+    düğme.append(yap("span", "üret-adı", ad), this.bedel(maliyet));
+    if (tuş) düğme.append(yap("kbd", "", tuş));
+    düğme.addEventListener("click", tık);
+    return düğme;
+  }
+
+  private işSimgesi(tür: İşTürü): string {
+    if (tür === "köylü") return KÖYLÜ_SİMGESİ;
+    if (tür === "çağAtla") return ÇAĞ_SİMGESİ;
+    return GELİŞTİRME_SİMGELERİ[tür];
+  }
+
+  private işAdı(üretim: Üretim): string {
+    if (üretim.tür === "köylü") return this.çevirmen.metin("birim.köylü");
+    if (üretim.tür === "çağAtla") return this.çevirmen.metin("üret.çağAtla");
+    return this.çevirmen.metin(`geliştirme.${üretim.tür}`);
+  }
+
+  /**
+   * Sırası olan bina (oba, değirmen, demirci): köylü üretimi, çağ atlama,
+   * geliştirmeler ve sıradaki işler.
+   */
+  private işPaneli(bina: Bina): Node[] {
+    const düğmeler = yap("div", "panel-satır iş-düğmeleri");
+    const notlar: HTMLElement[] = [];
+
+    if (bina.bilgi.üretim) {
+      const bilgi = BİRİM_BİLGİSİ.köylü;
+      düğmeler.append(
+        this.işDüğmesi(
+          KÖYLÜ_SİMGESİ,
+          this.çevirmen.metin("üret.köylü"),
+          bilgi.maliyet,
+          this.çevirmen.metin("eylem.köylüÜret"),
+          "K",
+          () => this.eylemler.köylüÜret(bina),
+        ),
+      );
+    }
+
+    if (bina.tür === "oba") {
+      const hedef = sonrakiÇağ(this.oyun.çağ(bina.takım));
+      const durum = this.oyun.çağAtlamaDurumu(bina.takım);
+      if (hedef !== null && durum !== "sürüyor") {
+        const bilgi = ÇAĞ_ATLAMA[hedef];
+        const ad = this.çağAdı(hedef);
+        const düğme = this.işDüğmesi(
+          ÇAĞ_SİMGESİ,
+          this.çevirmen.metin("çağAtla.düğme", { çağ: ad }),
+          bilgi.maliyet,
+          this.çevirmen.metin("çağAtla.ipucu"),
+          "T",
+          () => this.eylemler.çağAtla(bina),
+        );
+        düğme.classList.add("çağ-düğmesi");
+        if (durum === "binaEksik") {
+          düğme.classList.add("yetersiz");
+          notlar.push(
+            yap(
+              "p",
+              "panel-not uyarı-notu",
+              this.çevirmen.metin("çağAtla.binaEksik", {
+                çağ: ad,
+                önceki: this.çağAdı((hedef - 1) as Çağ),
+                gereken: bilgi.gerekenBina,
+                var: this.oyun.çağBinaSayısı(bina.takım, (hedef - 1) as Çağ),
+              }),
+            ),
+          );
+        }
+        düğmeler.append(düğme);
+      } else if (hedef !== null) {
+        notlar.push(
+          yap(
+            "p",
+            "panel-not",
+            this.çevirmen.metin("çağAtla.sürüyor", { çağ: this.çağAdı(hedef) }),
+          ),
+        );
+      }
+    }
+
+    for (const ad of this.geliştirmeler(bina)) {
+      const bilgi = GELİŞTİRME_BİLGİSİ[ad];
+      düğmeler.append(
+        this.işDüğmesi(
+          GELİŞTİRME_SİMGELERİ[ad],
+          this.çevirmen.metin(`geliştirme.${ad}`),
+          bilgi.maliyet,
+          this.çevirmen.metin(`geliştirmeAçıklaması.${ad}`),
+          null,
+          () => this.eylemler.geliştir(bina, ad),
+        ),
+      );
+    }
+    if (!bina.bilgi.üretim && düğmeler.childElementCount === 0) {
+      notlar.push(yap("p", "panel-not", this.çevirmen.metin("geliştirme.yok")));
+    }
 
     const kuyruk = yap("ol", "kuyruk");
     for (let i = 0; i < ÜRETİM_SIRASI_SINIRI; i++) {
@@ -545,9 +733,10 @@ export class Hud {
       if (üretim) {
         const iptal = yap("button", "kuyruk-öğesi") as HTMLButtonElement;
         iptal.type = "button";
-        iptal.title = this.çevirmen.metin("üret.iptal");
-        iptal.setAttribute("aria-label", this.çevirmen.metin("üret.iptal"));
-        iptal.innerHTML = KÖYLÜ_SİMGESİ;
+        const ipucu = `${this.işAdı(üretim)}. ${this.çevirmen.metin("üret.iptal")}`;
+        iptal.title = ipucu;
+        iptal.setAttribute("aria-label", ipucu);
+        iptal.innerHTML = this.işSimgesi(üretim.tür);
         if (i === 0) {
           const çubuk = yap("span", "ilerleme");
           iptal.append(çubuk);
@@ -560,16 +749,41 @@ export class Hud {
       }
       kuyruk.append(li);
     }
+    const kuyrukSatırı = yap("div", "panel-satır");
+    kuyrukSatırı.append(kuyruk);
 
-    const not = bina.bekliyor
-      ? yap("p", "panel-not uyarı-notu", this.çevirmen.metin("üret.nüfusDolu"))
-      : yap("p", "panel-not", this.çevirmen.metin("üret.toplanmaİpucu"));
+    if (bina.bekliyor) {
+      notlar.push(yap("p", "panel-not uyarı-notu", this.çevirmen.metin("üret.nüfusDolu")));
+    } else if (bina.bilgi.üretim) {
+      notlar.push(yap("p", "panel-not", this.çevirmen.metin("üret.toplanmaİpucu")));
+    } else {
+      notlar.push(yap("p", "panel-not", this.çevirmen.metin(`binaAçıklaması.${bina.tür}`)));
+    }
 
-    const satır = yap("div", "panel-satır");
-    satır.append(düğme, kuyruk);
-    const başlık = this.başlık(BİNA_SİMGELERİ.oba, this.çevirmen.metin("bina.oba"));
+    const başlık = this.başlık(BİNA_SİMGELERİ[bina.tür], this.çevirmen.metin(`bina.${bina.tür}`));
     başlık.append(this.yıkDüğmesi(bina));
-    return [başlık, satır, not];
+    return [başlık, düğmeler, kuyrukSatırı, ...notlar];
+  }
+
+  /** Tarla: kalan yiyecek ve çalışan köylü. */
+  private tarlaPaneli(bina: Bina): Node[] {
+    const toplam = bina.bilgi.tarlaYiyeceği ?? 0;
+    const çubukKabı = yap("span", "temel-ilerleme");
+    const çubuk = yap("span", "ilerleme");
+    çubukKabı.append(çubuk);
+    this.ilerlemeÇubuğu = çubuk;
+    const kalan = this.çevirmen.metin("tarla.kalan", {
+      kalan: Math.ceil(bina.kalanYiyecek),
+      toplam,
+    });
+    const kalanYazısı = this.rozet(KAYNAK_SİMGELERİ.yiyecek, kalan);
+    const satır = yap("div", "panel-satır");
+    satır.append(kalanYazısı, çubukKabı, this.yıkDüğmesi(bina));
+    const çalışan = tarladakiKöylü(this.oyun, bina) !== null;
+    const not = çalışan
+      ? yap("p", "panel-not", this.çevirmen.metin("tarla.çalışan"))
+      : yap("p", "panel-not uyarı-notu", this.çevirmen.metin("tarla.boş"));
+    return [this.başlık(BİNA_SİMGELERİ.tarla, this.çevirmen.metin("bina.tarla")), satır, not];
   }
 
   private başlık(simge: string, yazı: string): HTMLElement {
@@ -617,6 +831,9 @@ export class Hud {
 }
 
 function köylüDurumu(b: Birim): KöylüDurumu {
+  if (b.görev?.tür === "toplama" && b.görev.tarla && b.görev.aşama === "topluyor") {
+    return "tarlada";
+  }
   if (b.görev?.tür === "kurma") {
     return b.görev.aşama === "kuruyor" ? "kuruyor" : "temeleGidiyor";
   }
