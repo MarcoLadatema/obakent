@@ -1,5 +1,6 @@
 import { Plane, Raycaster, Vector2, Vector3, type PerspectiveCamera } from "three";
 import type { Bina } from "../binalar/bina";
+import { hasarlıMı } from "../binalar/kurma";
 import type { Birim } from "../birimler/birim";
 import type { KaroKonumu } from "../dünya/harita";
 import type { Oyun } from "../oyun/oyun";
@@ -247,6 +248,11 @@ export class SeçimDenetleyici {
       if (!bina.tamamlandı) {
         if (this.oyun.kurmayaGönder(birimler, bina) > 0)
           this.işaret.göster(nokta.x, y, nokta.z, İŞ_RENGİ);
+        return;
+      }
+      // Hasarlı binaya sağ tık köylüleri onarmaya yollar.
+      if (hasarlıMı(bina) && this.oyun.onarmayaGönder(birimler, bina) > 0) {
+        this.işaret.göster(nokta.x, y, nokta.z, İŞ_RENGİ);
         return;
       }
       if (bina.tür === "tarla") {

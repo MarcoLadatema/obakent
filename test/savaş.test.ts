@@ -189,3 +189,58 @@ describe("Zafer", () => {
     expect(oyun.zaman).toBe(zaman);
   });
 });
+
+describe("Onarım", () => {
+  function hasarlıKışla() {
+    const oyun = kur();
+    oyun.binaKur("oba", 0, { x: 8, z: 30 });
+    const kışla = oyun.binaKur("kışla", 0, { x: 20, z: 20 });
+    kışla.can = 150;
+    return { oyun, kışla };
+  }
+
+  it("köylü hasarlı binayı onarır, bedelin bir kısmı düşer", () => {
+    const { oyun, kışla } = hasarlıKışla();
+    const köylü = ekle(oyun, "köylü", 0, 17, 20);
+    const odun = oyun.hazine(0).miktar("odun");
+    expect(oyun.onarmayaGönder([köylü], kışla)).toBe(1);
+    ilerlet(oyun, BİNA_BİLGİSİ.kışla.süre);
+    expect(kışla.can).toBeCloseTo(BİNA_BİLGİSİ.kışla.can);
+    // 300 canlık onarım: 150 odun × 0,5 × 300/450 = 50 odun.
+    expect(odun - oyun.hazine(0).miktar("odun")).toBeCloseTo(50, 0);
+    expect(köylü.görev?.tür).not.toBe("kurma");
+  });
+
+  it("kaynak yetmezse onarım durur", () => {
+    const { oyun, kışla } = hasarlıKışla();
+    const h = oyun.hazine(0);
+    h.harca({ odun: h.miktar("odun") });
+    oyun.onarmayaGönder([ekle(oyun, "köylü", 0, 17, 20)], kışla);
+    ilerlet(oyun, 10);
+    expect(kışla.can).toBe(150);
+    expect(kışla.onarımBekliyor).toBe(true);
+  });
+
+  it("hasarsız bina, yarım temel ve asker onarıma gönderilemez", () => {
+    const { oyun, kışla } = hasarlıKışla();
+    const asker = ekle(oyun, "mızraklı", 0, 17, 20);
+    expect(oyun.onarmayaGönder([asker], kışla)).toBe(0);
+    kışla.can = kışla.bilgi.can;
+    expect(oyun.onarmayaGönder([ekle(oyun, "köylü", 0, 17, 21)], kışla)).toBe(0);
+  });
+
+  it("iki köylü daha hızlı onarır", () => {
+    const süre = (adet: number) => {
+      const { oyun, kışla } = hasarlıKışla();
+      const köylüler = Array.from({ length: adet }, (_, i) => ekle(oyun, "köylü", 0, 17, 19 + i));
+      oyun.onarmayaGönder(köylüler, kışla);
+      let t = 0;
+      while (kışla.can < kışla.bilgi.can - 0.01 && t < 120) {
+        oyun.güncelle(0.05);
+        t += 0.05;
+      }
+      return t;
+    };
+    expect(süre(2)).toBeLessThan(süre(1));
+  });
+});

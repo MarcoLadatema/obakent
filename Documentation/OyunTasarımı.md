@@ -196,7 +196,15 @@ Kısayollar: `R` kışla, `F` atış alanı, `G` ahır, `Y` gözcü kulesi, `U` 
 - **Köylüler:** askerden darbe alan köylü en yakın obasına doğru kaçar, 5 saniye darbe almazsa işine döner. Köylüden darbe alan köylü karşılık verir. Köylü de sağ tıkla saldırtılabilir.
 - **Binalar ok atar:** bitmiş oba (4 hasar, menzil 6, 2 sn), gözcü kulesi ve kale menzildeki en yakın düşman birimine ok atar.
 - **Can çubuğu:** hasar almış ya da seçili birim ve binanın üstünde görünür.
-- Canı biten birim ölür, binası yıkılır. Düşmanın yıktığı binanın bedeli geri verilmez; sırasındaki işlerin bedeli geri verilir. Köylüler binayı onaramaz (sonra düşünülecek).
+- Canı biten birim ölür, binası yıkılır. Düşmanın yıktığı binanın bedeli geri verilmez; sırasındaki işlerin bedeli geri verilir. Köylüler hasarlı binayı onarabilir (aşağıda).
+
+### Onarım
+
+- Köylü seçiliyken kendi hasarlı bitmiş binasına sağ tıklamak (dokunmatikte Emir ver ile dokunmak) onu onarmaya yollar. Oba toplanma noktası hasarlı bir binadaysa yeni köylü de onarmaya katılır.
+- Tek köylü binayı, sıfırdan kurma süresi içinde tam cana getirecek hızla onarır; her ek köylü kurmadaki gibi tek köylünün %60'ı kadar hız katar.
+- Binayı tam onarmak bedelinin yarısını tutar; bedel onarıldıkça azar azar düşer. Hazine yetmezse onarım durur ve panelde yazar.
+- Yalnızca bitmiş bina onarılır; yarım temelin canı zaten kuruldukça artar. Onarım bitince köylü boşa çıkar; tarlayı onaran köylü tarlada çalışmaya başlar.
+- Hasarlı bina seçilince panelde onaran köylü sayısı ya da nasıl onarılacağı görünür.
 
 ### Zafer
 

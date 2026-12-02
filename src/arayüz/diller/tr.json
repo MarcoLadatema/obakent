@@ -79,7 +79,7 @@
   "eylem.kutu": "Kutu ile seç",
   "eylem.çiftTık": "Ekrandaki aynı türden birimleri seç",
   "eylem.ekle": "Seçime ekle",
-  "eylem.sağTık": "Yürü, topla, kur, saldır ya da yük bırak",
+  "eylem.sağTık": "Yürü, topla, kur, onar, saldır ya da yük bırak",
   "eylem.köylüÜret": "Köylü üret (oba seçiliyken)",
   "eylem.kur": "Bina kur (köylü seçiliyken)",
   "eylem.temeliİptal": "Temeli iptal et, binayı yık",
@@ -189,5 +189,10 @@
   "zafer.yeniMaç": "Yeni maç",
   "zafer.haritayaBak": "Haritaya bak",
   "eylem.birimÜret": "İlk ve ikinci birimi üret (bina seçiliyken)",
-  "uyarı.birimKilitli": "Bu birim daha sonraki bir çağda açılır"
+  "uyarı.birimKilitli": "Bu birim daha sonraki bir çağda açılır",
+  "durum.onarmayaGidiyor": "{bina} onarmaya gidiyor",
+  "durum.onarıyor": "{bina} onarıyor",
+  "onarım.ipucu": "Hasarlı. Onarmak için köylü seç ve binaya sağ tıkla.",
+  "onarım.onaran": "{adet} köylü onarıyor",
+  "onarım.kaynakYok": "Onarım duruyor: kaynak yetmiyor"
 }

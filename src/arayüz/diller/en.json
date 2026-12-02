@@ -79,7 +79,7 @@
   "eylem.kutu": "Box select",
   "eylem.çiftTık": "Select all units of that type on screen",
   "eylem.ekle": "Add to selection",
-  "eylem.sağTık": "Move, gather, build, attack or drop off",
+  "eylem.sağTık": "Move, gather, build, repair, attack or drop off",
   "eylem.köylüÜret": "Train villager (camp selected)",
   "eylem.kur": "Build (villagers selected)",
   "eylem.temeliİptal": "Cancel foundation, demolish building",
@@ -189,5 +189,10 @@
   "zafer.yeniMaç": "New match",
   "zafer.haritayaBak": "Look at the map",
   "eylem.birimÜret": "Train first and second unit (building selected)",
-  "uyarı.birimKilitli": "This unit unlocks in a later age"
+  "uyarı.birimKilitli": "This unit unlocks in a later age",
+  "durum.onarmayaGidiyor": "Heading to repair the {bina}",
+  "durum.onarıyor": "Repairing the {bina}",
+  "onarım.ipucu": "Damaged. Select villagers and right click the building to repair it.",
+  "onarım.onaran": "Villagers repairing: {adet}",
+  "onarım.kaynakYok": "Repair paused: not enough resources"
 }

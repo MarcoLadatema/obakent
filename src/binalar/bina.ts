@@ -215,6 +215,8 @@ export class Bina {
   atışSayacı = 0;
   /** En son hasar aldığı oyun zamanı (saniye); can çubuğu buna bakar. */
   sonHasar = -Infinity;
+  /** Onarılıyor ama bedeli karşılanamadığı için duruyor mu? */
+  onarımBekliyor = false;
   /** Oyundan kaldırıldı mı (yıkıldı, iptal edildi, tükendi)? Eski başvurular bunu denetler. */
   kaldırıldı = false;
 

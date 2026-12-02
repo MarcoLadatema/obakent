@@ -11,6 +11,8 @@ import {
   kurmaGüncelle,
   kurmaHızı,
   kurmayaBaşlat,
+  ONARIM_BEDEL_ORANI,
+  onarmayaBaşlat,
   type KurmaOrtamı,
 } from "../binalar/kurma";
 import type { Birim, BirimTürü, Takım } from "../birimler/birim";
@@ -19,7 +21,13 @@ import { BirimYöneticisi } from "../birimler/birimYöneticisi";
 import { ÇAĞ_ATLAMA, sonrakiÇağ, type Çağ } from "../çağlar/çağ";
 import { GELİŞTİRME_BİLGİSİ, Gelişim, type GeliştirmeAdı } from "../çağlar/geliştirme";
 import type { Harita, KaroKonumu } from "../dünya/harita";
-import { Hazine, KAYNAĞIN_CİNSİ, type KaynakCinsi, type Maliyet } from "../ekonomi/kaynak";
+import {
+  Hazine,
+  KAYNAĞIN_CİNSİ,
+  KAYNAK_CİNSLERİ,
+  type KaynakCinsi,
+  type Maliyet,
+} from "../ekonomi/kaynak";
 import {
   bırakmayaYolla,
   tarlayaBaşlat,
@@ -135,6 +143,13 @@ export class Oyun implements KurmaOrtamı, SavaşOrtamı {
   /** Kare içinde ölen birimler ve yıkılan binalar; döngüler bitince kaldırılır. */
   private readonly ölecekler: Birim[] = [];
   private readonly yıkılacaklar: Bina[] = [];
+  /** Onarımın kare başına bedeli; her karede yeni nesne açılmasın diye yeniden yazılır. */
+  private readonly onarımBedeli: Record<KaynakCinsi, number> = {
+    yiyecek: 0,
+    odun: 0,
+    taş: 0,
+    altın: 0,
+  };
 
   constructor(readonly harita: Harita) {
     this.birimYöneticisi = new BirimYöneticisi(harita);
@@ -645,6 +660,7 @@ export class Oyun implements KurmaOrtamı, SavaşOrtamı {
       if (!this.binalar.includes(bina)) continue;
       if (bina.tamamlandı) {
         this.üretimGüncelle(bina, dt);
+        this.onarımİlerlet(bina, dt);
         binaAtışı(this, bina, dt);
       } else this.kurmaİlerlet(bina, dt);
     }
@@ -779,6 +795,35 @@ export class Oyun implements KurmaOrtamı, SavaşOrtamı {
     }
   }
 
+  /** Köylüleri kendi hasarlı binasını onarmaya yollar; başlayan sayısını döndürür. */
+  onarmayaGönder(birimler: readonly Birim[], bina: Bina): number {
+    this.komutVerildi(birimler);
+    let başlayan = 0;
+    for (const b of birimler) if (onarmayaBaşlat(b, bina)) başlayan++;
+    return başlayan;
+  }
+
+  /**
+   * Onaranlar binayı kurma hızıyla onarır. Onarılan can için bedelin bir
+   * kısmı azar azar ödenir; hazine karşılayamazsa onarım durur.
+   */
+  private onarımİlerlet(bina: Bina, dt: number): void {
+    const enYüksek = bina.enYüksekCan;
+    if (bina.can >= enYüksek) {
+      bina.onarımBekliyor = false;
+      return;
+    }
+    const hız = kurmaHızı(kuranSayısı(this.birimler, bina));
+    if (hız === 0) return;
+    const artış = Math.min(enYüksek - bina.can, (enYüksek / bina.bilgi.süre) * hız * dt);
+    const oran = (artış / bina.bilgi.can) * ONARIM_BEDEL_ORANI;
+    const hazine = this.hazine(bina.takım);
+    const bedel = this.onarımBedeli;
+    for (const cins of KAYNAK_CİNSLERİ) bedel[cins] = (bina.bilgi.maliyet[cins] ?? 0) * oran;
+    bina.onarımBekliyor = !hazine.harca(bedel);
+    if (!bina.onarımBekliyor) bina.can += artış;
+  }
+
   private kurmaİlerlet(bina: Bina, dt: number): void {
     const hız = kurmaHızı(kuranSayısı(this.birimler, bina));
     if (hız === 0) return;
@@ -878,7 +923,7 @@ export class Oyun implements KurmaOrtamı, SavaşOrtamı {
     // Toplanma noktası kendi yarım temelindeyse yeni köylü kurmaya katılır,
     // kendi tarlasındaysa tarlada (doluysa yakındaki boş tarlada) çalışır.
     const hedefBina = this.binaBul(this.harita.binaKimliği(hedef.x, hedef.z));
-    if (hedefBina && kurmayaBaşlat(birim, hedefBina)) return;
+    if (hedefBina && (kurmayaBaşlat(birim, hedefBina) || onarmayaBaşlat(birim, hedefBina))) return;
     if (
       hedefBina?.tür === "tarla" &&
       hedefBina.takım === birim.takım &&
