@@ -8,11 +8,10 @@ import {
   YENİDEN_DENEME_SÜRESİ,
   YERDEN_KOPMA,
   yakındakiKaynak,
-  yolUzunluğu,
   type DuruşYeri,
   type ToplamaOrtamı,
 } from "../ekonomi/toplama";
-import { yolBul } from "../yolBulma/aYıldız";
+import { yolBul, yolBulEnYakına, yolBütçesiVarMı } from "../yolBulma/aYıldız";
 import type { Bina } from "./bina";
 
 /** Her ek köylünün kurma hızına katkısı, tek köylünün hızına oranla. */
@@ -23,8 +22,6 @@ const YENİ_TEMEL_YARIÇAPI = 8;
 const AMBAR_KAYNAK_YARIÇAPI = 6;
 /** Duruş noktası, komşu karonun merkezinden binaya doğru bu kadar kaydırılır. */
 const YER_KAYMASI = 0.24;
-/** Duruş yeri seçerken gerçek yolu hesaplanan en fazla aday sayısı. */
-const İNCELENEN_ADAY = 6;
 /** Köşe karoda durmanın bedeli; kenar karo tercih edilir. */
 const KÖŞE_CEZASI = 0.4;
 /** Temele ulaşılamazsa köylü bu kadar denemeden sonra vazgeçer. */
@@ -95,7 +92,7 @@ export function kurmaGüncelle(ortam: KurmaOrtamı, birim: Birim, dt: number): v
         görev.aşama = "kuruyor";
         return;
       }
-      if (birim.hareketEdiyorMu || görev.bekleme > 0) return;
+      if (birim.hareketEdiyorMu || görev.bekleme > 0 || !yolBütçesiVarMı()) return;
       if (yereYürü(ortam, birim, görev)) return;
       görev.bekleme = YENİDEN_DENEME_SÜRESİ;
       if (++görev.denemeler >= EN_FAZLA_DENEME) birim.görev = null;
@@ -171,21 +168,17 @@ function yereYürü(ortam: KurmaOrtamı, birim: Birim, görev: KurmaGörevi): bo
 
   const bina = görev.bina;
   const tutulan = tutulanYerler(ortam, birim);
+  // Başkasının tutmadığı çevre karolarından yürüme yolu en kısa olan, tek aramayla.
   const adaylar = bina
     .çevreKaroları(harita, birim)
     .filter((k) => !tutulan.has(`${k.x},${k.z}`))
-    .slice(0, İNCELENEN_ADAY);
-  let enİyi: { karo: KaroKonumu; yol: KaroKonumu[]; maliyet: number } | null = null;
-  for (const karo of adaylar) {
-    const yol = yolBul(harita, birim.karo, karo);
-    if (yol === null) continue;
-    const maliyet = yolUzunluğu(birim, yol) + (köşeMi(bina, karo) ? KÖŞE_CEZASI : 0);
-    if (!enİyi || maliyet < enİyi.maliyet) enİyi = { karo, yol, maliyet };
-  }
-  if (!enİyi) return false;
+    .map((karo) => ({ karo, ceza: köşeMi(bina, karo) ? KÖŞE_CEZASI : 0 }));
+  const bulunan = yolBulEnYakına(harita, birim.karo, adaylar);
+  if (!bulunan) return false;
 
-  görev.yer = { karo: enİyi.karo, nokta: duruşNoktası(bina, enİyi.karo) };
-  birim.yolAta(harita, enİyi.yol, görev.yer.nokta);
+  const karo = adaylar[bulunan.hedef]!.karo;
+  görev.yer = { karo, nokta: duruşNoktası(bina, karo) };
+  birim.yolAta(harita, bulunan.yol, görev.yer.nokta);
   return true;
 }
 

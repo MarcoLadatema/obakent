@@ -8,6 +8,7 @@ import {
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
+  OctahedronGeometry,
   RingGeometry,
   type BufferGeometry,
 } from "three";
@@ -63,6 +64,15 @@ const yükModelleri: Record<
   taş: {
     geometri: new DodecahedronGeometry(0.1, 0),
     malzeme: new MeshStandardMaterial({ color: "#a9a9b3", roughness: 0.9, flatShading: true }),
+  },
+  altın: {
+    geometri: new OctahedronGeometry(0.09, 0),
+    malzeme: new MeshStandardMaterial({
+      color: "#f2c14e",
+      roughness: 0.4,
+      metalness: 0.4,
+      flatShading: true,
+    }),
   },
 };
 

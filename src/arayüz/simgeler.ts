@@ -24,6 +24,11 @@ export const KAYNAK_SİMGELERİ: Record<KaynakCinsi, string> = {
     `<path d="M3 14.5 5.2 7l5-3.2 5.6 2.8 1.7 7.9-7.3 2.2Z" fill="#9b9ba6"/>
      <path d="M5.2 7l5-3.2 1.2 5.2-5.6 1.4Z" fill="#c3c3cc"/>`,
   ),
+  altın: çerçeve(
+    `<path d="M2.5 15.5 6 8.5h8l3.5 7Z" fill="#e8b532"/>
+   <path d="M6 8.5h8l-1.6 3.2H7.6Z" fill="#f7d873"/>
+   <path d="M2.5 15.5 6 8.5l1.6 3.2-2.3 3.8Z" fill="#c9931f"/>`,
+  ),
 };
 
 export const NÜFUS_SİMGESİ = çerçeve(

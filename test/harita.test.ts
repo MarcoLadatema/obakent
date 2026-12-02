@@ -13,7 +13,8 @@ describe("haritaÜret", () => {
   });
 
   it("farklı tohumlar farklı haritalar verir", () => {
-    expect(haritaÜret(1).araziler).not.toEqual(haritaÜret(2).araziler);
+    // Oynanamayan tohumda sonraki tohum denenir; bu yüzden aralıklı tohumlar karşılaştırılır.
+    expect(haritaÜret(10).araziler).not.toEqual(haritaÜret(500).araziler);
   });
 
   // Rastgele haritanın tek bir tohumda değil, geniş bir örneklemde oynanabilir olması gerekir.
@@ -23,7 +24,7 @@ describe("haritaÜret", () => {
     expect(a && b).toBeTruthy();
     expect(ulaşılabilirMi(harita, a!, b!)).toBe(true);
 
-    // Her başlangıcın yakınında üç kaynak türünün de bulunması adil bir başlangıç demektir.
+    // Her başlangıcın yakınında dört kaynak türünün de bulunması adil bir başlangıç demektir.
     for (const başlangıç of [a!, b!]) {
       const türler = new Set<string>();
       for (let dz = -10; dz <= 10; dz++) {
@@ -35,7 +36,7 @@ describe("haritaÜret", () => {
           if (kaynak) türler.add(kaynak);
         }
       }
-      expect([...türler].sort()).toEqual(["ağaç", "çalı", "taş"].sort());
+      expect([...türler].sort()).toEqual(["ağaç", "altın", "çalı", "taş"].sort());
     }
   });
 });

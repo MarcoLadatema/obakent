@@ -19,7 +19,7 @@ import {
   yaklaşılabilirMi,
   type DuruşYeri,
 } from "../ekonomi/toplama";
-import { hedefleriDağıt, yolBul } from "../yolBulma/aYıldız";
+import { hedefleriDağıt, yolBul, yolBütçesiniYenile, yolBütçesiVarMı } from "../yolBulma/aYıldız";
 import { toplanmaAlanıBul } from "./toplanmaAlanı";
 
 export const BAŞLANGIÇ_KAYNAKLARI: Maliyet = { yiyecek: 200, odun: 200, taş: 100 };
@@ -308,6 +308,7 @@ export class Oyun implements KurmaOrtamı {
   }
 
   güncelle(dt: number): void {
+    yolBütçesiniYenile();
     // Kopya üzerinde dönülür: biten oba başka temelleri iptal ettirebilir.
     for (const bina of [...this.binalar]) {
       if (!this.binalar.includes(bina)) continue;
@@ -370,7 +371,7 @@ export class Oyun implements KurmaOrtamı {
         return;
       }
     }
-    if (birim.hareketEdiyorMu || görev.bekleme > 0) return;
+    if (birim.hareketEdiyorMu || görev.bekleme > 0 || !yolBütçesiVarMı()) return;
     görev.aşama = "alanaGidiyor";
     görev.yer ??= this.toplanmaYeriSeç(birim, görev.oba);
     const yol = görev.yer ? yolBul(harita, birim.karo, görev.yer.karo) : null;

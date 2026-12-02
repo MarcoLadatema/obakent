@@ -10,6 +10,7 @@ import {
   Matrix4,
   Mesh,
   MeshStandardMaterial,
+  OctahedronGeometry,
   PlaneGeometry,
   Quaternion,
   Vector3,
@@ -72,7 +73,12 @@ export class HaritaGörünümü {
     this.rastgele = new Rastgele(harita.tohum ^ 0x9e37);
 
     this.grup.add(this.karolarıKur(), this.tahtayıKur(), this.suyuKur());
-    this.grup.add(...this.ağaçlarıKur(), this.taşlarıKur(), ...this.çalılarıKur());
+    this.grup.add(
+      ...this.ağaçlarıKur(),
+      this.taşlarıKur(),
+      ...this.çalılarıKur(),
+      ...this.altınlarıKur(),
+    );
 
     harita.kaynakDeğişince((x, z, kalan, tür) => this.kaynakGüncelle(x, z, kalan, tür));
   }
@@ -262,6 +268,53 @@ export class HaritaGörünümü {
     }
     örnekli.name = "taşlar";
     return örnekli;
+  }
+
+  /** Altın madenleri: koyu kayalar ve aralarından parlayan altın parçaları. */
+  private altınlarıKur(): InstancedMesh[] {
+    const karolar = this.kaynakKaroları("altın");
+    const kayaSayısı = 2;
+    const parçaSayısı = 3;
+    const kaya = örnekliKur(
+      new DodecahedronGeometry(0.22, 0),
+      malzeme("#ffffff"),
+      karolar.length * kayaSayısı,
+    );
+    const parça = örnekliKur(
+      new OctahedronGeometry(0.1, 0),
+      malzeme("#f2c14e", { roughness: 0.35, metalness: 0.45 }),
+      karolar.length * parçaSayısı,
+    );
+    const r = this.rastgele;
+    let k = 0;
+    let p = 0;
+    for (const karo of karolar) {
+      const y = this.harita.yükseklik(karo.x, karo.z);
+      for (let i = 0; i < kayaSayısı; i++) {
+        const boy = r.aralık(0.8, 1.2);
+        const konum = new Vector3(
+          karo.x + 0.5 + r.aralık(-0.2, 0.2),
+          y + 0.08 * boy,
+          karo.z + 0.5 + r.aralık(-0.2, 0.2),
+        );
+        const ölçek = new Vector3(boy, boy * r.aralık(0.6, 0.85), boy);
+        this.yerleştir(kaya, k, konum, r.aralık(0, Math.PI * 2), ölçek, karo);
+        kaya.setColorAt(k, this.tonla("#7d7468", 0.05));
+        k++;
+      }
+      for (let i = 0; i < parçaSayısı; i++) {
+        const konum = new Vector3(
+          karo.x + 0.5 + r.aralık(-0.28, 0.28),
+          y + r.aralık(0.1, 0.26),
+          karo.z + 0.5 + r.aralık(-0.28, 0.28),
+        );
+        const ölçek = new Vector3().setScalar(r.aralık(0.7, 1.2));
+        this.yerleştir(parça, p++, konum, r.aralık(0, Math.PI * 2), ölçek, karo);
+      }
+    }
+    kaya.name = "altın-kayaları";
+    parça.name = "altın-parçaları";
+    return [kaya, parça];
   }
 
   /** Meyve çalıları: yuvarlak yeşil bir öbek ve üzerinde kırmızı meyveler. */

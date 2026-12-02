@@ -8,10 +8,13 @@ export interface HaritaAyarları {
   derinlik: number;
 }
 
-const VARSAYILAN_AYARLAR: HaritaAyarları = { genişlik: 64, derinlik: 64 };
+const VARSAYILAN_AYARLAR: HaritaAyarları = { genişlik: 128, derinlik: 128 };
 
 /** Üretilen harita oynanamaz çıkarsa denenecek en fazla tohum sayısı. */
 const EN_FAZLA_DENEME = 25;
+
+/** Başlangıç noktasının çevresinde ağaç ve taş çıkmayan, düz kalan alanın yarıçapı. */
+const AÇIK_YARIÇAP = 8;
 
 /** Su yüzeyinin yüksekliği. Su karolarının tabanı bunun altında kalır. */
 export const SU_SEVİYESİ = -0.12;
@@ -43,9 +46,10 @@ function tekHaritaÜret(tohum: number, { genişlik, derinlik }: HaritaAyarları)
   const yükseklikGürültüsü = new Gürültü(tohum ^ 0x7e1);
   const ormanGürültüsü = new Gürültü(tohum ^ 0x0a9);
   const taşGürültüsü = new Gürültü(tohum ^ 0x3c3);
+  const altınGürültüsü = new Gürültü(tohum ^ 0x6d1);
 
   // Başlangıç noktaları karşılıklı iki köşeye yakın, biraz oynatılmış olarak seçilir.
-  const pay = 11;
+  const pay = Math.round(genişlik * 0.15);
   const a: KaroKonumu = {
     x: pay + rastgele.tamSayı(-2, 2),
     z: pay + rastgele.tamSayı(-2, 2),
@@ -64,7 +68,7 @@ function tekHaritaÜret(tohum: number, { genişlik, derinlik }: HaritaAyarları)
       // Kenarlara doğru su artar: harita bir ada gibi masanın üzerinde durur.
       if (kenaraUzaklık < 5) su -= (5 - kenaraUzaklık) * 0.09;
       // Başlangıç çevresi her zaman kuru ve düz kalır.
-      if (başlangıcaUzaklık < 8) su = Math.max(su, 0.6);
+      if (başlangıcaUzaklık < AÇIK_YARIÇAP + 1) su = Math.max(su, 0.6);
 
       if (su < 0.33) {
         harita.araziler[i] = "su";
@@ -74,24 +78,27 @@ function tekHaritaÜret(tohum: number, { genişlik, derinlik }: HaritaAyarları)
         harita.yükseklikler[i] = KUM_YÜKSEKLİĞİ;
       } else {
         harita.araziler[i] = "çimen";
-        const tepe = başlangıcaUzaklık < 6 ? 0 : yükseklikGürültüsü.katmanlı(x / 9, z / 9);
+        const tepe =
+          başlangıcaUzaklık < AÇIK_YARIÇAP - 1 ? 0 : yükseklikGürültüsü.katmanlı(x / 9, z / 9);
         const basamak = tepe > 0.62 ? 2 : tepe > 0.5 ? 1 : 0;
         harita.yükseklikler[i] = basamak * ÇİMEN_BASAMAĞI;
       }
     }
   }
 
-  // 2) Gürültüden doğan ormanlar ve taş yatakları.
+  // 2) Gürültüden doğan ormanlar, taş yatakları ve seyrek altın madenleri.
   for (let z = 0; z < derinlik; z++) {
     for (let x = 0; x < genişlik; x++) {
       if (harita.arazi(x, z) !== "çimen") continue;
       const başlangıcaUzaklık = Math.min(uzaklık({ x, z }, a), uzaklık({ x, z }, b));
-      if (başlangıcaUzaklık < 7) continue;
+      if (başlangıcaUzaklık < AÇIK_YARIÇAP) continue;
 
       if (ormanGürültüsü.katmanlı(x / 8, z / 8) > 0.6) {
         harita.kaynakYerleştir(x, z, "ağaç");
       } else if (taşGürültüsü.katmanlı(x / 5, z / 5) > 0.74) {
         harita.kaynakYerleştir(x, z, "taş");
+      } else if (başlangıcaUzaklık > 14 && altınGürültüsü.katmanlı(x / 4, z / 4) > 0.82) {
+        harita.kaynakYerleştir(x, z, "altın");
       } else if (rastgele.sonraki() < 0.006) {
         harita.kaynakYerleştir(x, z, "çalı");
       }
@@ -141,6 +148,7 @@ function başlangıçKaynakları(rastgele: Rastgele): KaynakYerleşimi[] {
   küme(2, -6, 2, "ağaç", 0.8);
   küme(6, -1, 1, "taş", 0.9);
   küme(-1, 6, 1, "çalı", 0.75);
+  küme(7, 6, 1, "altın", 0.7);
   return sonuç;
 }
 

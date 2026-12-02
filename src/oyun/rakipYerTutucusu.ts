@@ -22,15 +22,16 @@ export function rakibinBoştakileriniİşeKoş(oyun: Oyun, takım: Takım = 1): 
   const hazine = oyun.hazine(takım);
   // Bu turda bir cinse gönderilen her köylü, o cinsi biraz daha "dolu" sayar;
   // böylece aynı anda boşa çıkan köylüler yiyecek ve oduna bölüşülür.
-  const gönderilenler: Record<KaynakCinsi, number> = { yiyecek: 0, odun: 0, taş: 0 };
+  const gönderilenler: Record<KaynakCinsi, number> = { yiyecek: 0, odun: 0, taş: 0, altın: 0 };
   const ihtiyaç = (c: KaynakCinsi) => hazine.miktar(c) + gönderilenler[c] * KÖYLÜ_BAŞINA_PAY;
 
   let gönderilen = 0;
   for (const köylü of boştakiler) {
-    // Taş şimdilik hiçbir şeye harcanmıyor; yalnızca başka kaynak yoksa toplanır.
+    // Rakip bina kurmadığı için taş ve altın yalnızca başka kaynak yoksa toplanır.
     const öncelik: KaynakCinsi[] = [
       ...(["yiyecek", "odun"] as const).slice().sort((a, b) => ihtiyaç(a) - ihtiyaç(b)),
       "taş",
+      "altın",
     ];
     for (const cins of öncelik) {
       const kaynak = yakındakiKaynak(oyun.harita, köylü.karo, cins, undefined, ARAMA_YARIÇAPI);

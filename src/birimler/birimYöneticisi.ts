@@ -1,5 +1,5 @@
 import type { Harita, KaroKonumu } from "../dünya/harita";
-import { hedefleriDağıt, yolBul } from "../yolBulma/aYıldız";
+import { hedefleriDağıt, yolBul, yolBütçesiVarMı } from "../yolBulma/aYıldız";
 import { Birim, BİRİM_YARIÇAPI, type BirimTürü, type DünyaNoktası, type Takım } from "./birim";
 
 /** Haritadaki bütün birimleri tutar, günceller ve komutları uygular. */
@@ -53,6 +53,13 @@ export class BirimYöneticisi {
     sıralı.forEach((birim, i) => {
       const varış = varışlar[i];
       if (!varış) return;
+      // Bütçe bittiyse yol sonraki karelerde aranır; birim bu arada bekler.
+      if (!yolBütçesiVarMı()) {
+        birim.dur();
+        birim.bekleyenVarış = varış;
+        başarılı++;
+        return;
+      }
       const yol = yolBul(this.harita, birim.karo, varış);
       if (yol === null) return;
       birim.yolAta(this.harita, yol);
@@ -61,7 +68,20 @@ export class BirimYöneticisi {
     return başarılı;
   }
 
+  /** Yolu bütçe yüzünden ertelenmiş birimlerin yolunu, bütçe yettiğince arar. */
+  private bekleyenYollarıAra(): void {
+    for (const birim of this.birimler) {
+      const varış = birim.bekleyenVarış;
+      if (!varış) continue;
+      if (!yolBütçesiVarMı()) return;
+      const yol = yolBul(this.harita, birim.karo, varış);
+      if (yol === null) birim.dur();
+      else birim.yolAta(this.harita, yol);
+    }
+  }
+
   güncelle(dt: number): void {
+    this.bekleyenYollarıAra();
     this.kaçınmayıUygula(dt);
     for (const birim of this.birimler) birim.güncelle(dt, this.harita);
     this.itişmeleriÇöz();

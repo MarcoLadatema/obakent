@@ -1,6 +1,7 @@
 import "./stil.css";
 import { Çevirmen, dilBelirle } from "./arayüz/çeviri";
 import { Hud, KURMA_TUŞLARI, mobilUyarısınıKur, type HudEylemleri } from "./arayüz/hud";
+import { KüçükHarita } from "./arayüz/küçükHarita";
 import { KURULABİLİR_BİNALAR, type Bina } from "./binalar/bina";
 import type { Takım } from "./birimler/birim";
 import { yeniTohum } from "./çekirdek/rastgele";
@@ -16,7 +17,7 @@ import { BölgeGörünümü } from "./sahne/bölgeGörünümü";
 import { HaritaGörünümü } from "./sahne/haritaGörünümü";
 import { HedefİşaretiGösterici } from "./sahne/hedefİşareti";
 import { KaynakHalkası } from "./sahne/kaynakHalkası";
-import { sahneKur } from "./sahne/sahneKurulumu";
+import { gölgeyiOdağaTaşı, sahneKur } from "./sahne/sahneKurulumu";
 import { YerleştirmeHayaleti } from "./sahne/yerleştirmeHayaleti";
 
 /** Başlangıçta her tarafın sahip olduğu köylü sayısı. */
@@ -54,7 +55,7 @@ function başlat(): void {
   oyun.birimYöneticisi.kümeHalindeEkle("köylü", 1, rakipBaşlangıcı, BAŞLANGIÇ_KÖYLÜ_SAYISI);
   rakibinBoştakileriniİşeKoş(oyun);
 
-  const { çizici, sahne, kamera } = sahneKur(kap, harita);
+  const { çizici, sahne, kamera, güneş } = sahneKur(kap, harita);
   const haritaGörünümü = new HaritaGörünümü(harita);
   const binaGörünümü = new BinaGörünümü(harita);
   const birimGörünümü = new BirimGörünümü(harita);
@@ -118,6 +119,22 @@ function başlat(): void {
   };
   let yıkmaOnayı: { bina: Bina; zaman: number } | null = null;
   const hud = new Hud(çevirmen, oyun, eylemler);
+  const küçükHarita = new KüçükHarita(oyun, {
+    kameraAçısı: () => kameraDenetleyici.yönAçısı,
+    görüşAlanı: () => {
+      const kutu = çizici.domElement.getBoundingClientRect();
+      const köşeler = [
+        [kutu.left, kutu.top],
+        [kutu.right, kutu.top],
+        [kutu.right, kutu.bottom],
+        [kutu.left, kutu.bottom],
+      ] as const;
+      const noktalar = köşeler.map(([x, y]) => seçim.zemindekiNokta(x, y));
+      return noktalar.every((n) => n !== null) ? noktalar.map((n) => ({ x: n.x, z: n.z })) : [];
+    },
+    kamerayıTaşı: (x, z) => kameraDenetleyici.noktayaOdakla(x, z),
+    komutVer: (x, z) => seçim.komutVer(x, z),
+  });
   mobilUyarısınıKur();
 
   // Sağ tık oyunun komutudur; tarayıcının menüsü panellerin üstünde de açılmaz.
@@ -181,6 +198,7 @@ function başlat(): void {
       rakibinBoştakileriniİşeKoş(oyun);
     }
     kameraDenetleyici.güncelle(dt);
+    gölgeyiOdağaTaşı(güneş, kameraDenetleyici.odakNoktası, kameraDenetleyici.görüşUzaklığı);
     işaret.güncelle(dt);
     yerleştirme.güncelle();
     bölgeGörünümü.güncelle(oyun.bölgeSahipleri());
@@ -188,6 +206,7 @@ function başlat(): void {
     kaynakHalkası.güncelle(seçim.seçim.kaynak);
     birimGörünümü.güncelle(oyun.birimler, seçim.seçim.birimler, dt, zaman);
     hud.güncelle(seçim.seçim, yerleştirme.yerleştirilen);
+    küçükHarita.güncelle(dt);
     çizici.render(sahne, kamera);
   });
 }

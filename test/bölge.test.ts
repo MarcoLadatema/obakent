@@ -10,10 +10,10 @@ describe("Bölgeler", () => {
     expect(haritaÜret(4321).bölgeler).toEqual(haritaÜret(4321).bölgeler);
   });
 
-  it.each(TOHUMLAR)("%i tohumunda 7-9 bölge var ve kurallara uyuyor", (tohum) => {
+  it.each(TOHUMLAR)("%i tohumunda 16-20 bölge var ve kurallara uyuyor", (tohum) => {
     const harita = haritaÜret(tohum);
-    expect(harita.bölgeSayısı).toBeGreaterThanOrEqual(7);
-    expect(harita.bölgeSayısı).toBeLessThanOrEqual(9);
+    expect(harita.bölgeSayısı).toBeGreaterThanOrEqual(16);
+    expect(harita.bölgeSayısı).toBeLessThanOrEqual(20);
 
     const büyüklükler = new Array<number>(harita.bölgeSayısı).fill(0);
     for (let z = 0; z < harita.derinlik; z++) {

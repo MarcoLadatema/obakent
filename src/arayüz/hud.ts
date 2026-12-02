@@ -408,7 +408,7 @@ export class Hud {
   private işDağılımı(
     birimler: Birim[],
   ): Record<KaynakCinsi | "kurma" | "boşta" | "yürüyor", number> {
-    const dağılım = { yiyecek: 0, odun: 0, taş: 0, kurma: 0, boşta: 0, yürüyor: 0 };
+    const dağılım = { yiyecek: 0, odun: 0, taş: 0, altın: 0, kurma: 0, boşta: 0, yürüyor: 0 };
     for (const b of birimler) {
       if (b.görev?.tür === "toplama") dağılım[b.görev.cins]++;
       else if (b.görev?.tür === "kurma") dağılım.kurma++;

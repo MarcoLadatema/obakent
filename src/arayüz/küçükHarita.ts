@@ -1,0 +1,211 @@
+import type { Takım } from "../birimler/birim";
+import type { Arazi, KaynakTürü } from "../dünya/harita";
+import type { Oyun } from "../oyun/oyun";
+
+/** Küçük haritanın kenar uzunluğu (CSS pikseli). */
+const BOYUT = 190;
+/** Kaç saniyede bir yeniden çizildiği; birim noktaları için saniyede 10 kare yeter. */
+const ÇİZİM_ARALIĞI = 0.1;
+
+const ARAZİ_RENKLERİ: Record<Arazi, [number, number, number]> = {
+  çimen: [140, 207, 101],
+  kum: [241, 220, 156],
+  su: [91, 159, 194],
+};
+const KAYNAK_RENKLERİ: Record<KaynakTürü, [number, number, number]> = {
+  ağaç: [47, 122, 58],
+  taş: [150, 150, 160],
+  çalı: [200, 70, 80],
+  altın: [240, 190, 60],
+};
+const TAKIM_RENKLERİ: Record<Takım, [number, number, number]> = {
+  0: [61, 123, 224],
+  1: [224, 80, 61],
+};
+
+/** Küçük haritanın oyundan ve kameradan istedikleri. */
+export interface KüçükHaritaBağlantısı {
+  /** Kameranın yatay açısı; küçük harita kamerayla birlikte döner. */
+  kameraAçısı(): number;
+  /** Kameranın gördüğü zemin alanının dört köşesi (dünya koordinatı). */
+  görüşAlanı(): { x: number; z: number }[];
+  /** Sol tık ya da sürükleme: kamerayı oraya götür. */
+  kamerayıTaşı(x: number, z: number): void;
+  /** Sağ tık: seçili birimlere oraya komut ver. */
+  komutVer(x: number, z: number): void;
+}
+
+/**
+ * Sağ üst köşedeki küçük harita. Araziyi, kaynakları, sahipli bölgeleri,
+ * binaları, birimleri ve kameranın gördüğü alanı gösterir. Kamera dönünce
+ * küçük harita da döner: haritada "yukarı" her zaman ekrandaki "ileri"dir.
+ */
+export class KüçükHarita {
+  private readonly tuval: HTMLCanvasElement;
+  private readonly çizim: CanvasRenderingContext2D;
+  /** Arazi, kaynak ve bölge katmanı; yalnızca değişince yeniden boyanır. */
+  private readonly zemin: HTMLCanvasElement;
+  private zeminEskidi = true;
+  private sonBölgeİmzası = "";
+  private sayaç = ÇİZİM_ARALIĞI;
+  private sürükleniyor = false;
+
+  constructor(
+    private readonly oyun: Oyun,
+    private readonly bağlantı: KüçükHaritaBağlantısı,
+  ) {
+    const tuval = document.getElementById("küçük-harita");
+    if (!(tuval instanceof HTMLCanvasElement)) throw new Error("#küçük-harita bulunamadı.");
+    this.tuval = tuval;
+    const oran = Math.min(window.devicePixelRatio || 1, 2);
+    tuval.width = BOYUT * oran;
+    tuval.height = BOYUT * oran;
+    tuval.style.width = `${BOYUT}px`;
+    tuval.style.height = `${BOYUT}px`;
+    this.çizim = tuval.getContext("2d")!;
+
+    const { harita } = oyun;
+    this.zemin = document.createElement("canvas");
+    this.zemin.width = harita.genişlik;
+    this.zemin.height = harita.derinlik;
+    harita.kaynakDeğişince((_x, _z, kalan) => {
+      if (kalan === 0) this.zeminEskidi = true;
+    });
+
+    tuval.addEventListener("pointerdown", (o) => {
+      o.preventDefault();
+      const nokta = this.dünyaNoktası(o.clientX, o.clientY);
+      if (!nokta) return;
+      if (o.button === 2) {
+        this.bağlantı.komutVer(nokta.x, nokta.z);
+        return;
+      }
+      if (o.button !== 0) return;
+      this.sürükleniyor = true;
+      tuval.setPointerCapture(o.pointerId);
+      this.bağlantı.kamerayıTaşı(nokta.x, nokta.z);
+    });
+    tuval.addEventListener("pointermove", (o) => {
+      if (!this.sürükleniyor) return;
+      const nokta = this.dünyaNoktası(o.clientX, o.clientY);
+      if (nokta) this.bağlantı.kamerayıTaşı(nokta.x, nokta.z);
+    });
+    tuval.addEventListener("pointerup", () => (this.sürükleniyor = false));
+  }
+
+  güncelle(dt: number): void {
+    this.sayaç += dt;
+    if (this.sayaç < ÇİZİM_ARALIĞI && !this.sürükleniyor) return;
+    this.sayaç = 0;
+
+    const bölgeİmzası = this.oyun.bölgeSahipleri().join(",");
+    if (bölgeİmzası !== this.sonBölgeİmzası) {
+      this.sonBölgeİmzası = bölgeİmzası;
+      this.zeminEskidi = true;
+    }
+    if (this.zeminEskidi) this.zeminiBoya();
+    this.çiz();
+  }
+
+  /** Arazi, kaynaklar ve sahipli bölgelerin hafif renk tonu. */
+  private zeminiBoya(): void {
+    this.zeminEskidi = false;
+    const { harita } = this.oyun;
+    const sahipler = this.oyun.bölgeSahipleri();
+    const resim = new ImageData(harita.genişlik, harita.derinlik);
+    for (let z = 0; z < harita.derinlik; z++) {
+      for (let x = 0; x < harita.genişlik; x++) {
+        const kaynak = harita.kaynak(x, z);
+        let [r, g, b] = kaynak ? KAYNAK_RENKLERİ[kaynak] : ARAZİ_RENKLERİ[harita.arazi(x, z)];
+        const bölge = harita.bölge(x, z);
+        const sahip = bölge === null ? null : (sahipler[bölge] ?? null);
+        if (sahip !== null && !kaynak) {
+          const [tr, tg, tb] = TAKIM_RENKLERİ[sahip];
+          r = r * 0.72 + tr * 0.28;
+          g = g * 0.72 + tg * 0.28;
+          b = b * 0.72 + tb * 0.28;
+        }
+        const i = (z * harita.genişlik + x) * 4;
+        resim.data[i] = r;
+        resim.data[i + 1] = g;
+        resim.data[i + 2] = b;
+        resim.data[i + 3] = 255;
+      }
+    }
+    this.zemin.getContext("2d")!.putImageData(resim, 0, 0);
+  }
+
+  private çiz(): void {
+    const ç = this.çizim;
+    const { harita } = this.oyun;
+    ç.setTransform(1, 0, 0, 1, 0, 0);
+    ç.clearRect(0, 0, this.tuval.width, this.tuval.height);
+    this.dönüşümüKur();
+
+    ç.imageSmoothingEnabled = false;
+    ç.drawImage(this.zemin, 0, 0);
+
+    for (const bina of this.oyun.binalar) {
+      const [r, g, b] = TAKIM_RENKLERİ[bina.takım];
+      ç.fillStyle = bina.tamamlandı ? `rgb(${r} ${g} ${b})` : `rgb(${r} ${g} ${b} / 0.5)`;
+      ç.fillRect(bina.x - 0.5, bina.z - 0.5, bina.boyut + 1, bina.boyut + 1);
+    }
+    for (const birim of this.oyun.birimler) {
+      const [r, g, b] = TAKIM_RENKLERİ[birim.takım];
+      ç.fillStyle = `rgb(${r} ${g} ${b})`;
+      ç.fillRect(birim.x - 1, birim.z - 1, 2, 2);
+    }
+
+    // Kameranın gördüğü alan.
+    const alan = this.bağlantı.görüşAlanı();
+    if (alan.length === 4) {
+      ç.beginPath();
+      alan.forEach((n, i) => (i === 0 ? ç.moveTo(n.x, n.z) : ç.lineTo(n.x, n.z)));
+      ç.closePath();
+      ç.lineWidth = harita.genişlik / 90;
+      ç.strokeStyle = "rgb(255 255 255 / 0.9)";
+      ç.stroke();
+    }
+  }
+
+  /**
+   * Dünya koordinatından tuval pikseline dönüşüm: harita ortası tuvalin
+   * ortasına gelir, kameranın ileri yönü yukarı bakar. Harita her açıda
+   * sığsın diye köşegeni tuvale sığdırılır.
+   */
+  private dönüşümüKur(): void {
+    const { a, b, c, d, e, f } = this.matris();
+    this.çizim.setTransform(a, b, c, d, e, f);
+  }
+
+  private matris(): DOMMatrix {
+    const { harita } = this.oyun;
+    const açı = this.bağlantı.kameraAçısı();
+    const kenar = this.tuval.width;
+    const ölçek = kenar / (Math.hypot(harita.genişlik, harita.derinlik) * 1.02);
+    // Ekranın sağı (cos a, -sin a), ileri (-sin a, -cos a) yönündedir.
+    const sağX = Math.cos(açı);
+    const sağZ = -Math.sin(açı);
+    const ileriX = -Math.sin(açı);
+    const ileriZ = -Math.cos(açı);
+    // Tuval x'i sağ bileşen, tuval y'si ileri bileşenin tersi.
+    const m = new DOMMatrix([sağX * ölçek, -ileriX * ölçek, sağZ * ölçek, -ileriZ * ölçek, 0, 0]);
+    const merkez = m.transformPoint({ x: harita.genişlik / 2, y: harita.derinlik / 2 });
+    m.e = kenar / 2 - merkez.x;
+    m.f = kenar / 2 - merkez.y;
+    return m;
+  }
+
+  /** Ekrandaki bir noktanın dünya karşılığı; harita dışındaysa `null`. */
+  private dünyaNoktası(ekranX: number, ekranY: number): { x: number; z: number } | null {
+    const kutu = this.tuval.getBoundingClientRect();
+    const px = ((ekranX - kutu.left) / kutu.width) * this.tuval.width;
+    const py = ((ekranY - kutu.top) / kutu.height) * this.tuval.height;
+    const nokta = this.matris().inverse().transformPoint({ x: px, y: py });
+    const { harita } = this.oyun;
+    if (nokta.x < 0 || nokta.y < 0 || nokta.x > harita.genişlik || nokta.y > harita.derinlik) {
+      return null;
+    }
+    return { x: nokta.x, z: nokta.y };
+  }
+}

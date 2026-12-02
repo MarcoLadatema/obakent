@@ -59,6 +59,7 @@ body {
 
 /* Paneller oyunun üstünde durur; tıklamayı yalnızca kendi alanlarında yakalar. */
 .üst-şerit,
+.küçük-harita,
 .seçim-paneli,
 .yardım,
 .yardım-düğmesi,
@@ -520,4 +521,14 @@ kbd {
   margin-left: auto;
   padding: 3px 8px;
   font-size: 0.85rem;
+}
+
+/* Sağ üstteki küçük harita. */
+.küçük-harita {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  padding: 0;
+  cursor: crosshair;
+  touch-action: none;
 }

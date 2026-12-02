@@ -10,9 +10,9 @@ Bu belge oyunun ne olduğunu ve ne olmadığını tanımlar. Bir özellik buraya
 | ---------- | ------------------------------------------------------------------------------ |
 | Tür        | Tepeden bakan 3D, low poly, gerçek zamanlı strateji                            |
 | Ton        | Sevimli, oyuncak gibi; masa üstünde duran bir diorama hissi                    |
-| Maç süresi | 5–10 dakika, tek maç                                                           |
+| Maç süresi | 15–25 dakika, tek maç                                                          |
 | Rakip      | Tek yapay zekâ; Kolay / Normal / Zor                                           |
-| Harita     | Her maçta rastgele üretilir; aynı tohum aynı haritayı verir                    |
+| Harita     | 128 × 128 karo, her maçta rastgele üretilir; aynı tohum aynı haritayı verir    |
 | Platform   | Önce masaüstü (fare + klavye). Dokunmatik kontrol sonraki bir sürümde gelir    |
 | Dil        | Türkçe ve İngilizce; dil adresteki `?dil=tr` / `?dil=en` parametresinden gelir |
 | Dağıtım    | Yalnızca tarayıcı; indirilebilir sürüm yok                                     |
@@ -34,13 +34,16 @@ Kesin birim ve bina listesi ilgili faz başladığında bu belgeye işlenir.
 
 ## Ekonomi
 
-Üç kaynak vardır: **yiyecek**, **odun**, **taş**. Altın bilinçli olarak yoktur; küçük bir oyunda dördüncü kaynak karmaşıklık katar, karar çeşitliliği katmaz.
+Dört kaynak vardır: **yiyecek**, **odun**, **taş**, **altın**.
 
 | Kaynak  | Nereden      | Karodaki miktar | Toplama hızı (birim/sn) |
 | ------- | ------------ | --------------- | ----------------------- |
 | Yiyecek | Meyve çalısı | 100             | 0,65                    |
 | Odun    | Ağaç         | 80              | 0,55                    |
 | Taş     | Taş yatağı   | 150             | 0,40                    |
+| Altın   | Altın madeni | 200             | 0,35                    |
+
+- **Altın** nadirdir: her başlangıcın yakınında küçük bir maden vardır, gerisi haritaya seyrek dağılır. Bu fazda altınla alınan bir şey yoktur; çağ atlama (4. faz) ve ileri birimler (5. faz) altın ister.
 
 - Kaynakları **köylüler** toplar. Bir köylü en fazla **10** birim taşır, sonra en yakın obaya götürüp bırakır ve aynı kaynağa döner.
 - Kaynak tükenince karo açılır (yürünebilir olur). Köylü yakındaki aynı türden kaynağa kendiliğinden geçer; yakında yoksa boşta kalır.
@@ -48,7 +51,7 @@ Kesin birim ve bina listesi ilgili faz başladığında bu belgeye işlenir.
 - Boştaki köylü sayısı arayüzde görünür; tek tıkla ya da `.` tuşuyla sıradaki boştaki köylü seçilir.
 - Yiyecek, ileride av hayvanları ve tarlalarla da gelecek (Tunç Çağı).
 
-**Başlangıç:** 200 yiyecek, 200 odun, 100 taş, 6 köylü, 1 oba.
+**Başlangıç:** 200 yiyecek, 200 odun, 100 taş, 0 altın, 6 köylü, 1 oba.
 
 ### Oba
 
@@ -86,14 +89,14 @@ Taş Devri'nde üç bina kurulur. Sonraki çağların binaları 4. fazda eklenir
 
 ## Bölgeler
 
-Harita 7–9 bölgeye ayrılır. Su karoları hiçbir bölgeye ait değildir.
+Harita 16–20 bölgeye ayrılır. Su karoları hiçbir bölgeye ait değildir.
 
 - **Üretim:** iki başlangıç noktası birer bölgenin merkezidir. Kalan merkezler ayna simetrisiyle çift olarak seçilir (bir merkez ve haritanın ortasına göre karşılığı); haritanın ortası kuruysa oraya da bir merkez konabilir. Her kara karosu en yakın merkezin bölgesine girer. Çok küçük kalan bölge silinir ve karoları komşulara dağıtılır. Aynı tohum aynı bölgeleri verir.
 - **Sahiplik:** bir bölgede **bitmiş** obası olan taraf o bölgenin sahibidir. Temel bölgeyi sahiplenmez. Oba yıkılırsa bölge sahipsiz kalır.
 - **Oba temeli** yalnızca sahipsiz bir bölgeye konur ve bütün karoları aynı bölgede olmalıdır. Aynı bölgeye iki taraf da oba temeli koyabilir (bir taraf en fazla bir tane). Bölgede ilk biten oba, oradaki bütün öbür oba temellerini iptal ettirir; iptal edilen temelin yapılmamış kısmının bedeli sahibine geri verilir. Böylece her bölgede en fazla bir bitmiş oba olur.
 - **Çadır ve ambar** yalnızca sahibi olunan bölgeye kurulur; bütün karoları o bölgededir.
 - Bölge sınırları zeminde ince şeritlerle çizilir. Şerit sınırın iki yanında ayrı boyanır: sahipli bölgenin yanı sahibin renginde, sahipsiz bölgenin yanı açık renktedir.
-- Üst şeritte oyuncunun sahip olduğu bölge sayısı görünür ("Bölge 1/8").
+- Üst şeritte oyuncunun sahip olduğu bölge sayısı görünür ("Bölge 1/18").
 - Kurulamayan yere tıklanınca nedeni kısa bir uyarıyla söylenir: engel var, bölge senin değil, bu bölgede zaten oba var, bu bölgede zaten oba temelin var, kaynak yetmiyor.
 
 ### Toplanma alanı
@@ -107,10 +110,14 @@ Boşta kalan köylüler olduğu yerde durmaz; kendi bölgesindeki obanın yakın
 - Toplanma alanındaki köylü boşta sayılır: boştaki sayacında görünür ve yeni iş verilince alandan ayrılır.
 - Alanın üstüne bina kurulursa alan yeniden seçilir.
 
-**Zafer koşulları** (hangisi önce gerçekleşirse):
+**Zafer koşulu:** tek bir koşul vardır, rakibi yok etmek: bütün binaları yıkılan ve bütün birimleri ölen taraf kaybeder. Bölgeler zafer getirmez; kaynak, nüfus ve yer sağlar.
 
-- Rakibin bütün obalarını yıkmak
-- Bölgelerin çoğunu belirli bir süre elde tutmak
+## Harita
+
+- 128 × 128 karo. İki başlangıç haritanın karşılıklı köşelerine yakındır; aralarında yaklaşık 125 karo vardır (yürüyerek bir dakika kadar).
+- Göl ve koylar, ormanlar, taş yatakları, meyve çalıları ve altın madenleri gürültüyle dağıtılır. Her başlangıcın çevresi aynı kaynak setiyle, ayna simetrisiyle donatılır.
+- **Küçük harita** sağ üst köşededir: araziyi, kaynakları, binaları, birimleri ve kameranın gördüğü alanı gösterir. Sol tık ya da sürükleme kamerayı oraya götürür; sağ tık seçili birimleri oraya yürütür.
+- Haritaya sonra eklenecekler (6. faz): av hayvanları, nehirler ve köprüler, tarafsız köyler.
 
 ## Yapay zekâ
 
@@ -126,14 +133,15 @@ Zorluk seviyesi yapay zekânın hızını, ekonomi verimliliğini ve saldırganl
 
 ## Teknik
 
-| Konu        | Karar                                                                             |
-| ----------- | --------------------------------------------------------------------------------- |
-| Dil         | TypeScript                                                                        |
-| Derleme     | Vite                                                                              |
-| 3D          | Three.js, `WebGLRenderer` (WebGPU çizicisi çok nesneli sahnelerde hâlâ yavaş)     |
-| Yol bulma   | Karo ızgarasında A\*; birim sayısı yetmezse akış alanına (flow field) geçilir     |
-| Rastgelelik | Tohumlu sözde rastgele üreteç; oyun mantığı `Math.random` kullanmaz               |
-| Yayın       | `main` dalına push → GitHub Actions → GitHub Pages → `marcoladatema.com/obakent/` |
+| Konu        | Karar                                                                                       |
+| ----------- | ------------------------------------------------------------------------------------------- |
+| Dil         | TypeScript                                                                                  |
+| Derleme     | Vite                                                                                        |
+| 3D          | Three.js, `WebGLRenderer` (WebGPU çizicisi çok nesneli sahnelerde hâlâ yavaş)               |
+| Yol bulma   | Karo ızgarasında A\*; kare başına bir arama bütçesi vardır, aşan istek sonraki kareye kalır |
+| Gölge       | Güneşin gölge kamerası yalnızca kameranın baktığı yeri kapsar; alan yakınlaştırmayla büyür  |
+| Rastgelelik | Tohumlu sözde rastgele üreteç; oyun mantığı `Math.random` kullanmaz                         |
+| Yayın       | `main` dalına push → GitHub Actions → GitHub Pages → `marcoladatema.com/obakent/`           |
 
 Oyun mantığı (harita, yol bulma, birim durumu) Three.js'e bağlı değildir; görünüm katmanı mantığı okur ve çizer. Bu sayede mantık testle sınanabilir.
 
@@ -143,13 +151,14 @@ Oyun kendi deposunda yaşar. Kişisel site (`MarcoLadatema.github.io`) yalnızca
 
 ## Fazlar
 
-| Faz | Kapsam                                                                 | Durum |
-| --- | ---------------------------------------------------------------------- | ----- |
-| 1   | İskelet, yayın hattı, rastgele harita, kamera, birim seçme ve yürütme  | ✅    |
-| 2   | Ekonomi: kaynak toplama, oba, köylü üretimi, arayüzde kaynak sayaçları | ✅    |
-| 3   | Bina kurma ve bölgeler                                                 | ✅    |
-| 4   | Çağ atlama                                                             |       |
-| 5   | Savaş ve yapay zekâ rakip, zafer koşulları, zorluk seviyeleri          |       |
-| 6   | CC0 modeller, ses efektleri, müzik                                     |       |
-| 7   | Ana menü, sitedeki "Oyna" düğmesi ve çerçeve sayfası                   |       |
-| 8   | Dokunmatik kontroller                                                  |       |
+| Faz | Kapsam                                                                  | Durum |
+| --- | ----------------------------------------------------------------------- | ----- |
+| 1   | İskelet, yayın hattı, rastgele harita, kamera, birim seçme ve yürütme   | ✅    |
+| 2   | Ekonomi: kaynak toplama, oba, köylü üretimi, arayüzde kaynak sayaçları  | ✅    |
+| 3   | Bina kurma, bölgeler, 128 × 128 harita, küçük harita, altın             | ✅    |
+| 4   | Çağ atlama                                                              |       |
+| 5   | Savaş ve yapay zekâ rakip, zafer koşulu, zorluk seviyeleri              |       |
+| 6   | Harita zenginliği: av hayvanları, nehirler ve köprüler, tarafsız köyler |       |
+| 7   | CC0 modeller, ses efektleri, müzik                                      |       |
+| 8   | Ana menü, sitedeki "Oyna" düğmesi ve çerçeve sayfası                    |       |
+| 9   | Dokunmatik kontroller                                                   |       |

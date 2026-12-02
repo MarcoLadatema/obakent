@@ -15,6 +15,32 @@ const YÖNLER: readonly (readonly [number, number, number])[] = [
 ];
 
 /**
+ * Bir karede yol aramalarında açılabilecek en fazla karo. 128 × 128'lik
+ * haritada bir uçtan öbür uca bir arama birkaç bin karo açar; bütçe birkaç
+ * uzun aramaya yeter. Bütçe bitince iş mantığı yol istemeyi sonraki kareye
+ * bırakır; böylece aynı anda çok sayıda komut tek karede takılma yapmaz.
+ */
+export const KARE_BÜTÇESİ = 40_000;
+let kalanBütçe = KARE_BÜTÇESİ;
+
+/** Yeni karede bütçeyi doldurur; oyun döngüsü her karenin başında çağırır. */
+export function yolBütçesiniYenile(): void {
+  kalanBütçe = KARE_BÜTÇESİ;
+}
+
+/** Bu karede yeni bir yol araması yapılabilir mi? */
+export function yolBütçesiVarMı(): boolean {
+  return kalanBütçe > 0;
+}
+
+/** Çok hedefli aramada bir aday: varılacak karo ve oraya varmanın ek bedeli. */
+export interface YolHedefi {
+  karo: KaroKonumu;
+  /** Bu hedefi seçmenin yol uzunluğuna eklenen bedeli (karo cinsinden). */
+  ceza?: number;
+}
+
+/**
  * İki karo arasında en kısa yolu A* ile bulur.
  *
  * Sekiz yönlü hareket edilir; köşegen adım, iki yanındaki düz karodan
@@ -27,30 +53,73 @@ export function yolBul(
   başlangıç: KaroKonumu,
   hedef: KaroKonumu,
 ): KaroKonumu[] | null {
-  if (!harita.geçilebilirMi(hedef.x, hedef.z)) return null;
-  if (başlangıç.x === hedef.x && başlangıç.z === hedef.z) return [];
+  return yolBulEnYakına(harita, başlangıç, [{ karo: hedef }])?.yol ?? null;
+}
 
-  const adet = harita.genişlik * harita.derinlik;
-  const gMaliyeti = new Float32Array(adet).fill(Infinity);
-  const nereden = new Int32Array(adet).fill(-1);
-  const kapalı = new Uint8Array(adet);
-  const açık = new İkiliYığın();
+/**
+ * Birden çok hedeften, yol uzunluğu ile cezası toplamı en küçük olana giden
+ * yolu tek bir A* aramasıyla bulur. `hedef` seçilenin dizideki sırasıdır.
+ * Hiçbirine yol yoksa `null` döner.
+ */
+export function yolBulEnYakına(
+  harita: Harita,
+  başlangıç: KaroKonumu,
+  hedefler: readonly YolHedefi[],
+): { yol: KaroKonumu[]; hedef: number } | null {
+  const geçerli: { i: number; x: number; z: number; ceza: number; sıra: number }[] = [];
+  hedefler.forEach((h, sıra) => {
+    if (!harita.geçilebilirMi(h.karo.x, h.karo.z)) return;
+    const i = harita.indeks(h.karo.x, h.karo.z);
+    geçerli.push({ i, x: h.karo.x, z: h.karo.z, ceza: h.ceza ?? 0, sıra });
+  });
+  if (geçerli.length === 0) return null;
 
+  // Aynı karoyu gösteren hedeflerden cezası en küçük olanı geçerlidir.
+  const hedefCezası = new Map<number, { ceza: number; sıra: number }>();
+  for (const h of geçerli) {
+    const önceki = hedefCezası.get(h.i);
+    if (!önceki || h.ceza < önceki.ceza) hedefCezası.set(h.i, { ceza: h.ceza, sıra: h.sıra });
+  }
+  // Kabul edilebilir tahmin: en yakın hedefe octile uzaklık artı onun cezası.
+  const sezgisel = (x: number, z: number) => {
+    let enAz = Infinity;
+    for (const h of geçerli) {
+      const dx = Math.abs(x - h.x);
+      const dz = Math.abs(z - h.z);
+      const d = dx + dz + (KÖŞEGEN - 2) * Math.min(dx, dz) + h.ceza;
+      if (d < enAz) enAz = d;
+    }
+    return enAz;
+  };
+
+  const t = tamponlar(harita.genişlik * harita.derinlik);
+  const nesil = ++t.nesil;
   const başlangıçİ = harita.indeks(başlangıç.x, başlangıç.z);
-  const hedefİ = harita.indeks(hedef.x, hedef.z);
-  gMaliyeti[başlangıçİ] = 0;
-  açık.ekle(başlangıçİ, sezgisel(başlangıç.x, başlangıç.z, hedef));
+  t.damga[başlangıçİ] = nesil;
+  t.g[başlangıçİ] = 0;
+  t.nereden[başlangıçİ] = -1;
+  const açık = t.yığın;
+  açık.temizle();
+  açık.ekle(başlangıçİ, sezgisel(başlangıç.x, başlangıç.z));
 
+  let enİyi: { i: number; toplam: number; sıra: number } | null = null;
+  let açılan = 0;
   while (açık.boyut > 0) {
+    // Açıktaki hiçbir yol bulunan en iyiden kısa olamaz: arama biter.
+    if (enİyi && açık.enKüçükÖncelik >= enİyi.toplam) break;
     const i = açık.çıkar();
-    if (i === hedefİ) return yoluKur(harita, nereden, hedefİ);
-    if (kapalı[i]) continue;
-    kapalı[i] = 1;
+    if (t.kapalı[i] === nesil) continue;
+    t.kapalı[i] = nesil;
+    açılan++;
+    const g = t.g[i]!;
+
+    const hedef = hedefCezası.get(i);
+    if (hedef && (!enİyi || g + hedef.ceza < enİyi.toplam)) {
+      enİyi = { i, toplam: g + hedef.ceza, sıra: hedef.sıra };
+    }
 
     const x = i % harita.genişlik;
     const z = (i - x) / harita.genişlik;
-    const g = gMaliyeti[i]!;
-
     for (const [dx, dz, maliyet] of YÖNLER) {
       const nx = x + dx;
       const nz = z + dz;
@@ -59,22 +128,48 @@ export function yolBul(
         if (!harita.geçilebilirMi(x + dx, z) || !harita.geçilebilirMi(x, z + dz)) continue;
       }
       const ni = harita.indeks(nx, nz);
-      if (kapalı[ni]) continue;
+      if (t.kapalı[ni] === nesil) continue;
       const yeniG = g + maliyet;
-      if (yeniG >= gMaliyeti[ni]!) continue;
-      gMaliyeti[ni] = yeniG;
-      nereden[ni] = i;
-      açık.ekle(ni, yeniG + sezgisel(nx, nz, hedef));
+      if (t.damga[ni] === nesil && yeniG >= t.g[ni]!) continue;
+      t.damga[ni] = nesil;
+      t.g[ni] = yeniG;
+      t.nereden[ni] = i;
+      açık.ekle(ni, yeniG + sezgisel(nx, nz));
     }
   }
-  return null;
+  kalanBütçe -= açılan;
+  if (!enİyi) return null;
+  return { yol: yoluKur(harita, t.nereden, enİyi.i), hedef: enİyi.sıra };
 }
 
-/** Sekiz yönlü ızgarada kabul edilebilir uzaklık tahmini (octile). */
-function sezgisel(x: number, z: number, hedef: KaroKonumu): number {
-  const dx = Math.abs(x - hedef.x);
-  const dz = Math.abs(z - hedef.z);
-  return dx + dz + (KÖŞEGEN - 2) * Math.min(dx, dz);
+interface Tamponlar {
+  nesil: number;
+  /** Karonun `g` değerinin yazıldığı nesil; eski nesildeki değer geçersizdir. */
+  damga: Uint32Array;
+  kapalı: Uint32Array;
+  g: Float32Array;
+  nereden: Int32Array;
+  yığın: İkiliYığın;
+}
+
+/**
+ * Arama dizileri bir kez ayrılır ve her aramada yeniden kullanılır. Diziler
+ * sıfırlanmaz; her arama yeni bir nesil numarası alır ve damgası eski
+ * nesilde kalan karo hiç ziyaret edilmemiş sayılır.
+ */
+let ortakTamponlar: Tamponlar | null = null;
+function tamponlar(adet: number): Tamponlar {
+  if (!ortakTamponlar || ortakTamponlar.g.length !== adet || ortakTamponlar.nesil > 4e9) {
+    ortakTamponlar = {
+      nesil: 0,
+      damga: new Uint32Array(adet),
+      kapalı: new Uint32Array(adet),
+      g: new Float32Array(adet),
+      nereden: new Int32Array(adet),
+      yığın: new İkiliYığın(),
+    };
+  }
+  return ortakTamponlar;
 }
 
 function yoluKur(harita: Harita, nereden: Int32Array, hedefİ: number): KaroKonumu[] {
@@ -146,44 +241,53 @@ class İkiliYığın {
     return this.öğeler.length;
   }
 
+  get enKüçükÖncelik(): number {
+    return this.öncelikler[0] ?? Infinity;
+  }
+
+  temizle(): void {
+    this.öğeler.length = 0;
+    this.öncelikler.length = 0;
+  }
+
   ekle(öğe: number, öncelik: number): void {
-    this.öğeler.push(öğe);
-    this.öncelikler.push(öncelik);
-    let i = this.öğeler.length - 1;
+    const ö = this.öğeler;
+    const p = this.öncelikler;
+    let i = ö.length;
+    ö.push(öğe);
+    p.push(öncelik);
     while (i > 0) {
       const ata = (i - 1) >> 1;
-      if (this.öncelikler[ata]! <= this.öncelikler[i]!) break;
-      this.takas(i, ata);
+      if (p[ata]! <= öncelik) break;
+      ö[i] = ö[ata]!;
+      p[i] = p[ata]!;
       i = ata;
     }
+    ö[i] = öğe;
+    p[i] = öncelik;
   }
 
   çıkar(): number {
-    const ilk = this.öğeler[0]!;
-    const sonÖğe = this.öğeler.pop()!;
-    const sonÖncelik = this.öncelikler.pop()!;
-    if (this.öğeler.length > 0) {
-      this.öğeler[0] = sonÖğe;
-      this.öncelikler[0] = sonÖncelik;
-      let i = 0;
-      for (;;) {
-        const sol = 2 * i + 1;
-        const sağ = sol + 1;
-        let enKüçük = i;
-        if (sol < this.öğeler.length && this.öncelikler[sol]! < this.öncelikler[enKüçük]!)
-          enKüçük = sol;
-        if (sağ < this.öğeler.length && this.öncelikler[sağ]! < this.öncelikler[enKüçük]!)
-          enKüçük = sağ;
-        if (enKüçük === i) break;
-        this.takas(i, enKüçük);
-        i = enKüçük;
-      }
+    const ö = this.öğeler;
+    const p = this.öncelikler;
+    const ilk = ö[0]!;
+    const sonÖğe = ö.pop()!;
+    const sonÖncelik = p.pop()!;
+    const n = ö.length;
+    if (n === 0) return ilk;
+    let i = 0;
+    for (;;) {
+      const sol = 2 * i + 1;
+      if (sol >= n) break;
+      const sağ = sol + 1;
+      const çocuk = sağ < n && p[sağ]! < p[sol]! ? sağ : sol;
+      if (p[çocuk]! >= sonÖncelik) break;
+      ö[i] = ö[çocuk]!;
+      p[i] = p[çocuk]!;
+      i = çocuk;
     }
+    ö[i] = sonÖğe;
+    p[i] = sonÖncelik;
     return ilk;
-  }
-
-  private takas(a: number, b: number): void {
-    [this.öğeler[a], this.öğeler[b]] = [this.öğeler[b]!, this.öğeler[a]!];
-    [this.öncelikler[a], this.öncelikler[b]] = [this.öncelikler[b]!, this.öncelikler[a]!];
   }
 }

@@ -61,8 +61,15 @@ export class Birim {
     this.z = konum.z;
   }
 
+  /**
+   * Yürü komutu verilmiş ama yolu henüz aranmamış birimin varış karosu.
+   * Karenin yol bütçesi bitince yol sonraki karelerde aranır; bu arada birim
+   * yürüyor sayılır ki boşta görünmesin.
+   */
+  bekleyenVarış: KaroKonumu | null = null;
+
   get hareketEdiyorMu(): boolean {
-    return this.yol.length > 0;
+    return this.yol.length > 0 || this.bekleyenVarış !== null;
   }
 
   get karo(): KaroKonumu {
@@ -80,6 +87,7 @@ export class Birim {
       else noktalar.push({ ...varış });
     }
     this.yol = yoluDüzleştir(harita, { x: this.x, z: this.z }, noktalar);
+    this.bekleyenVarış = null;
   }
 
   /** Yürüyorsa sıradaki ara noktaya doğru birim vektör; duruyorsa `null`. */
@@ -100,6 +108,7 @@ export class Birim {
 
   dur(): void {
     this.yol = [];
+    this.bekleyenVarış = null;
   }
 
   /**

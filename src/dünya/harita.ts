@@ -2,13 +2,14 @@
 export type Arazi = "çimen" | "kum" | "su";
 
 /** Bir karonun üzerinde duran kaynak. Kaynak bulunan karodan geçilemez. */
-export type KaynakTürü = "ağaç" | "taş" | "çalı";
+export type KaynakTürü = "ağaç" | "taş" | "çalı" | "altın";
 
 /** Bir kaynak karosunun başlangıçtaki miktarı. */
 export const KAYNAK_MİKTARI: Record<KaynakTürü, number> = {
   ağaç: 80,
   taş: 150,
   çalı: 100,
+  altın: 200,
 };
 
 export interface KaroKonumu {

@@ -167,7 +167,16 @@ export class SeçimDenetleyici {
 
   private sağTık(ekranX: number, ekranY: number): void {
     const nokta = this.zemindekiNokta(ekranX, ekranY);
-    if (!nokta) return;
+    if (nokta) this.komutVer(nokta.x, nokta.z);
+  }
+
+  /**
+   * Dünyadaki bir noktaya sağ tık komutu: seçime ve noktadaki şeye göre
+   * yürütür, toplatır, kurdurur, yük bıraktırır ya da toplanma noktası koyar.
+   * Küçük haritadaki sağ tık da buradan geçer.
+   */
+  komutVer(x: number, z: number): void {
+    const nokta = { x, z };
     const { harita } = this.oyun;
     const karo = harita.karoBul(nokta.x, nokta.z);
     if (!harita.içindeMi(karo.x, karo.z)) return;

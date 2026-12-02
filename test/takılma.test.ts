@@ -95,7 +95,8 @@ describe("Takılma", () => {
     const b = oyun.birimYöneticisi.kümeHalindeEkle("köylü", 1, r, 6);
     oyun.yürüt(a, { x: r.x - 4, z: r.z - 4 });
     oyun.yürüt(b, { x: p.x + 4, z: p.z + 4 });
-    ilerlet(oyun, 40);
+    // 128 × 128 haritada iki başlangıç arası yaklaşık bir dakikalık yürüyüştür.
+    ilerlet(oyun, 90);
     expect([...a, ...b].filter((k) => k.hareketEdiyorMu)).toHaveLength(0);
   });
 });

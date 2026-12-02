@@ -1,14 +1,18 @@
 import { Rastgele } from "../çekirdek/rastgele";
 import { BÖLGE_YOK, type Harita } from "./harita";
 
-/** İki bölge merkezi arasında aranan uzaklıklar; yer bulunamazsa sıradakine inilir. */
-const MERKEZ_ARALIKLARI = [17, 15, 13, 12];
+/**
+ * İki bölge merkezi arasında aranan uzaklık, bölge başına düşen alanın
+ * kareköküne bu oranla bağlıdır. Yer bulunamazsa aralık adım adım küçültülür.
+ */
+const ARALIK_ORANI = 0.8;
+const ARALIK_ADIMLARI = [1, 0.9, 0.8, 0.72];
 /** Her aralıkta denenecek rastgele nokta sayısı. */
 const DENEME_SAYISI = 400;
 /** Bundan az kara karosu kalan bölge silinir; içine oba bile sığmayan bölge anlamsızdır. */
 const EN_KÜÇÜK_BÖLGE = 45;
-/** Başlangıç bölgeleri dışında aranan ayna çifti sayısı. */
-const ÇİFT_SAYISI = 3;
+/** 64 × 64'lük haritada başlangıç bölgeleri dışında aranan ayna çifti sayısı; alanla büyür. */
+const TEMEL_ÇİFT_SAYISI = 3;
 /** Merkezler harita kenarına bu kadar karodan fazla yaklaşmaz. */
 const KENAR_PAYI = 5;
 
@@ -48,8 +52,13 @@ export function bölgeleriÜret(harita: Harita): void {
   );
   if (ortaKuru && rastgele.sonraki() < 0.5) merkezler.push(orta);
 
-  const istenen = merkezler.length + ÇİFT_SAYISI * 2;
-  for (const aralık of MERKEZ_ARALIKLARI) {
+  // Çift sayısı alanın 3/4 kuvvetiyle büyür: 64'lükte 3, 128'likte 8 çift.
+  const ölçek = (genişlik * derinlik) / (64 * 64);
+  const çiftSayısı = Math.round(TEMEL_ÇİFT_SAYISI * ölçek ** 0.75);
+  const istenen = merkezler.length + çiftSayısı * 2;
+  const temelAralık = ARALIK_ORANI * Math.sqrt((genişlik * derinlik) / istenen);
+  for (const adım of ARALIK_ADIMLARI) {
+    const aralık = temelAralık * adım;
     for (let d = 0; d < DENEME_SAYISI && merkezler.length < istenen; d++) {
       const p = karoOrtası({
         x: rastgele.tamSayı(KENAR_PAYI, genişlik - 1 - KENAR_PAYI),
