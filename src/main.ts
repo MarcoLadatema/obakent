@@ -5,6 +5,7 @@ import { Hud, KURMA_TUŞLARI, type HudEylemleri } from "./arayüz/hud";
 import { KüçükHarita } from "./arayüz/küçükHarita";
 import { MobilKontroller } from "./arayüz/mobilKontroller";
 import { KURULABİLİR_BİNALAR, type Bina } from "./binalar/bina";
+import { binanınBirimleri } from "./birimler/birimBilgisi";
 import type { Takım } from "./birimler/birim";
 import { yeniTohum } from "./çekirdek/rastgele";
 import { haritaÜret } from "./dünya/haritaÜreteci";
@@ -13,7 +14,8 @@ import { KameraDenetleyici } from "./girdi/kameraDenetleyici";
 import { SeçimDenetleyici, type Seçim } from "./girdi/seçimDenetleyici";
 import { YerleştirmeDenetleyici } from "./girdi/yerleştirmeDenetleyici";
 import { Oyun } from "./oyun/oyun";
-import { rakibinBoştakileriniİşeKoş } from "./oyun/rakipYerTutucusu";
+import { RakipYerTutucusu } from "./oyun/rakipYerTutucusu";
+import { AtışGörünümü } from "./sahne/atışGörünümü";
 import { BinaGörünümü } from "./sahne/binaGörünümü";
 import { BirimGörünümü } from "./sahne/birimGörünümü";
 import { BölgeGörünümü } from "./sahne/bölgeGörünümü";
@@ -27,8 +29,6 @@ import { YerleştirmeHayaleti } from "./sahne/yerleştirmeHayaleti";
 const BAŞLANGIÇ_KÖYLÜ_SAYISI = 6;
 /** Bir karede işlenecek en uzun süre; sekme arkadan dönünce birimler ışınlanmasın. */
 const EN_UZUN_KARE = 0.05;
-/** Rakibin boştaki köylülerine kaç saniyede bir iş bakılacağı (geçici, 5. faza kadar). */
-const RAKİP_KONTROL_ARALIĞI = 2;
 /** Yıkma onayı için ikinci basışın beklendiği süre (ms). */
 const YIKMA_ONAY_SÜRESİ = 3000;
 
@@ -56,7 +56,6 @@ function başlat(): void {
   };
   oyun.birimYöneticisi.kümeHalindeEkle("köylü", 0, oyuncuBaşlangıcı, BAŞLANGIÇ_KÖYLÜ_SAYISI);
   oyun.birimYöneticisi.kümeHalindeEkle("köylü", 1, rakipBaşlangıcı, BAŞLANGIÇ_KÖYLÜ_SAYISI);
-  rakibinBoştakileriniİşeKoş(oyun);
 
   const { çizici, sahne, kamera, güneş } = sahneKur(kap, harita);
   const haritaGörünümü = new HaritaGörünümü(harita);
@@ -66,6 +65,7 @@ function başlat(): void {
   const kaynakHalkası = new KaynakHalkası(harita);
   const bölgeGörünümü = new BölgeGörünümü(harita);
   const hayalet = new YerleştirmeHayaleti(harita);
+  const atışGörünümü = new AtışGörünümü(harita);
   sahne.add(
     haritaGörünümü.grup,
     bölgeGörünümü.şeritler,
@@ -73,6 +73,7 @@ function başlat(): void {
     hayalet.grup,
     birimGörünümü.grup,
     işaret.grup,
+    atışGörünümü.grup,
     kaynakHalkası.halka,
   );
 
@@ -114,10 +115,11 @@ function başlat(): void {
       seçim.birimleriSeç([köylü]);
       kameraDenetleyici.odakla(köylü.karo);
     },
-    köylüÜret: (bina) => {
-      const sonuç = oyun.üretimeEkle(bina);
-      if (sonuç === "kaynakYetersiz") hud.uyar("uyarı.yiyecekYetersiz");
+    birimÜret: (bina, tür) => {
+      const sonuç = oyun.üretimeEkle(bina, tür);
+      if (sonuç === "kaynakYetersiz") hud.uyar("uyarı.kaynakYetersiz");
       else if (sonuç === "sıraDolu") hud.uyar("uyarı.sıraDolu");
+      else if (sonuç === "çağKilitli") hud.uyar("uyarı.birimKilitli");
     },
     üretimiİptalEt: (bina, sıra) => oyun.üretimiİptalEt(bina, sıra),
     çağAtla: (oba) => {
@@ -223,9 +225,14 @@ function başlat(): void {
       case "KeyH":
         obayaDön();
         break;
-      case "KeyK": {
+      case "KeyK":
+      case "KeyL": {
+        // Seçili binanın ilk (K) ya da ikinci (L) birimi.
         const bina = seçim.seçim.bina;
-        if (bina && !o.repeat) eylemler.köylüÜret(bina);
+        const tür = bina?.tamamlandı
+          ? binanınBirimleri(bina.tür)[o.code === "KeyK" ? 0 : 1]
+          : undefined;
+        if (bina && tür && bina.takım === 0 && !o.repeat) eylemler.birimÜret(bina, tür);
         break;
       }
       case "KeyT": {
@@ -253,27 +260,24 @@ function başlat(): void {
   }
 
   let öncekiZaman = performance.now();
-  let rakipSayacı = 0;
+  const rakip = new RakipYerTutucusu(oyun);
   çizici.setAnimationLoop((şimdi: number) => {
     const dt = Math.min(EN_UZUN_KARE, (şimdi - öncekiZaman) / 1000);
     öncekiZaman = şimdi;
     const zaman = şimdi / 1000;
 
     oyun.güncelle(dt);
-    rakipSayacı += dt;
-    if (rakipSayacı >= RAKİP_KONTROL_ARALIĞI) {
-      rakipSayacı = 0;
-      rakibinBoştakileriniİşeKoş(oyun);
-    }
+    if (oyun.kazanan === null) rakip.güncelle(dt);
     dokunmatik.güncelle();
     kameraDenetleyici.güncelle(dt);
     gölgeyiOdağaTaşı(güneş, kameraDenetleyici.odakNoktası, kameraDenetleyici.görüşUzaklığı);
     işaret.güncelle(dt);
     yerleştirme.güncelle();
     bölgeGörünümü.güncelle(oyun.bölgeSahipleri());
-    binaGörünümü.güncelle(oyun.binalar, seçim.seçim.bina, zaman, dt);
+    binaGörünümü.güncelle(oyun.binalar, seçim.seçim.bina, zaman, dt, oyun.zaman);
     kaynakHalkası.güncelle(seçim.seçim.kaynak);
-    birimGörünümü.güncelle(oyun.birimler, seçim.seçim.birimler, dt, zaman);
+    birimGörünümü.güncelle(oyun.birimler, seçim.seçim.birimler, dt, zaman, oyun.zaman);
+    atışGörünümü.güncelle(oyun, dt);
     const seçili = seçim.seçim;
     const emirVerilebilir = emirVerilebilirMi(seçili);
     if (!emirVerilebilir) emirBekleniyor = false;

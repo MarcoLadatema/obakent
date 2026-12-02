@@ -20,6 +20,7 @@ import type { Bina, BinaTürü } from "../binalar/bina";
 import type { Takım } from "../birimler/birim";
 import type { Harita } from "../dünya/harita";
 import { TAKIM_RENKLERİ } from "./birimGörünümü";
+import { CanÇubuğu, ÇUBUK_GÖRÜNME_SÜRESİ } from "./canÇubuğu";
 
 function malzeme(renk: string, ek: Partial<MeshStandardMaterial> = {}): MeshStandardMaterial {
   return Object.assign(
@@ -37,6 +38,10 @@ const sürülmüşToprak = malzeme("#8f6a42");
 const ekin = malzeme("#d9b44a");
 const taşDuvar = malzeme("#a3a3ad");
 const koyuDemir = malzeme("#4a4a52");
+const koyuTaş = malzeme("#8a8a94");
+const saman = malzeme("#e2c46a");
+const hedefBeyazı = malzeme("#f3ead6");
+const hedefKırmızısı = malzeme("#c0392b");
 const alev = new MeshStandardMaterial({
   color: "#ffb347",
   emissive: "#ff7a1a",
@@ -119,6 +124,41 @@ const geometriler = {
   ocak: new BoxGeometry(0.34, 0.2, 0.06).translate(0, 0.2, 0.36),
   örsGövdesi: new BoxGeometry(0.12, 0.16, 0.12).translate(0, 0.08, 0),
   örsTepesi: new BoxGeometry(0.34, 0.08, 0.14).translate(0, 0.2, 0),
+  // Kışla
+  kışlaZemini: new BoxGeometry(2.86, 0.05, 2.86).translate(0, 0.025, 0),
+  kışlaGövdesi: new BoxGeometry(2.2, 0.7, 1.5).translate(0, 0.4, -0.3),
+  kışlaÇatısı: new CylinderGeometry(0.95, 0.95, 2.34, 3, 1, false, Math.PI / 2)
+    .rotateZ(Math.PI / 2)
+    .scale(1, 0.55, 0.85)
+    .translate(0, 1.02, -0.3),
+  kışlaKapısı: new BoxGeometry(0.42, 0.5, 0.05).translate(0, 0.3, 0.46),
+  mızrak: new CylinderGeometry(0.02, 0.02, 0.9, 5).translate(0, 0.45, 0),
+  mızrakUcu: new ConeGeometry(0.045, 0.12, 5).translate(0, 0.95, 0),
+  // Atış alanı
+  atölye: new BoxGeometry(1.3, 0.6, 0.9).translate(0, 0.35, 0),
+  hedef: new CylinderGeometry(0.32, 0.32, 0.06, 14).rotateX(Math.PI / 2),
+  hedefİçi: new CylinderGeometry(0.13, 0.13, 0.07, 10).rotateX(Math.PI / 2),
+  hedefAyağı: new BoxGeometry(0.06, 0.55, 0.06).translate(0, 0.27, 0),
+  çitDireği: new BoxGeometry(0.06, 0.3, 0.06).translate(0, 0.15, 0),
+  çitTahtası: new BoxGeometry(1, 0.04, 0.03),
+  // Ahır
+  ahırGövdesi: new BoxGeometry(2.3, 0.65, 1.3).translate(0, 0.37, -0.5),
+  ahırÇatısı: new CylinderGeometry(0.85, 0.85, 2.44, 3, 1, false, Math.PI / 2)
+    .rotateZ(Math.PI / 2)
+    .scale(1, 0.5, 0.85)
+    .translate(0, 0.94, -0.5),
+  balya: new BoxGeometry(0.34, 0.22, 0.24).translate(0, 0.11, 0),
+  // Gözcü kulesi
+  kuleGövdesi: new CylinderGeometry(0.3, 0.38, 1.5, 8).translate(0, 0.75, 0),
+  kuleTepesi: new BoxGeometry(0.86, 0.14, 0.86).translate(0, 1.55, 0),
+  mazgal: new BoxGeometry(0.16, 0.16, 0.16).translate(0, 1.7, 0),
+  // Kale
+  kaleZemini: new BoxGeometry(3.86, 0.05, 3.86).translate(0, 0.025, 0),
+  kaleDuvarı: new BoxGeometry(3.0, 0.85, 3.0).translate(0, 0.45, 0),
+  kaleKulesi: new CylinderGeometry(0.42, 0.46, 1.3, 8).translate(0, 0.65, 0),
+  kuleÇatısı: new ConeGeometry(0.5, 0.5, 8).translate(0, 1.55, 0),
+  kaleBurcu: new BoxGeometry(1.3, 1.5, 1.3).translate(0, 0.8, 0),
+  kaleKapısı: new BoxGeometry(0.55, 0.6, 0.06).translate(0, 0.32, 1.51),
   // Temel
   kazık: new BoxGeometry(0.07, 0.26, 0.07).translate(0, 0.13, 0),
 };
@@ -308,8 +348,153 @@ export function binaGövdesiKur(tür: BinaTürü, takım: Takım): BinaGövdesi 
       kök.add(bayrak);
       return { kök, alev: ocak, ekin: null, pervane: null };
     }
+
+    case "kışla": {
+      kök.add(
+        parça(geometriler.kışlaZemini, toprak, false),
+        parça(geometriler.kışlaGövdesi, tahta),
+        parça(geometriler.kışlaÇatısı, takımMalzemeleri[takım]),
+        parça(geometriler.kışlaKapısı, koyuAhşap),
+      );
+      for (let i = 0; i < 3; i++) {
+        const sap = parça(geometriler.mızrak, ahşap);
+        const uç = parça(geometriler.mızrakUcu, taşDuvar);
+        sap.position.set(0.7 + i * 0.16, 0, 0.75);
+        uç.position.copy(sap.position);
+        kök.add(sap, uç);
+      }
+      kök.add(bayrakKur(takım, -1.25, 0.75));
+      return { kök, alev: null, ekin: null, pervane: null };
+    }
+
+    case "atışAlanı": {
+      kök.add(parça(geometriler.kışlaZemini, toprak, false));
+      const atölye = parça(geometriler.atölye, tahta);
+      atölye.position.set(-0.6, 0, -0.8);
+      const çatı = parça(geometriler.kışlaÇatısı, takımMalzemeleri[takım]);
+      çatı.scale.set(0.55, 0.75, 0.55);
+      çatı.position.set(-0.6, -0.15, -0.65);
+      kök.add(atölye, çatı);
+      for (const x of [0.4, 1.0]) {
+        const hedef = new Group();
+        hedef.position.set(x, 0, -0.9);
+        const tahta = parça(geometriler.hedef, hedefBeyazı);
+        tahta.position.y = 0.6;
+        const iç = parça(geometriler.hedefİçi, hedefKırmızısı);
+        iç.position.y = 0.6;
+        hedef.add(parça(geometriler.hedefAyağı, ahşap), tahta, iç);
+        kök.add(hedef);
+      }
+      kök.add(çitKur(1.2), bayrakKur(takım, 1.25, 1.2));
+      return { kök, alev: null, ekin: null, pervane: null };
+    }
+
+    case "ahır": {
+      kök.add(
+        parça(geometriler.kışlaZemini, toprak, false),
+        parça(geometriler.ahırGövdesi, koyuAhşap),
+        parça(geometriler.ahırÇatısı, takımMalzemeleri[takım]),
+        çitKur(1.25),
+      );
+      for (const [x, z] of [
+        [0.8, 0.3],
+        [1.05, 0.55],
+      ] as const) {
+        const balya = parça(geometriler.balya, saman);
+        balya.position.set(x, 0, z);
+        kök.add(balya);
+      }
+      return { kök, alev: null, ekin: null, pervane: null };
+    }
+
+    case "gözcüKulesi": {
+      kök.add(parça(geometriler.kuleGövdesi, taşDuvar), parça(geometriler.kuleTepesi, koyuAhşap));
+      for (const [x, z] of [
+        [-0.33, -0.33],
+        [0.33, -0.33],
+        [-0.33, 0.33],
+        [0.33, 0.33],
+      ] as const) {
+        const mazgal = parça(geometriler.mazgal, taşDuvar);
+        mazgal.position.set(x, 0, z);
+        kök.add(mazgal);
+      }
+      const bayrak = bayrakKur(takım, 0, 0);
+      bayrak.position.y = 1.6;
+      kök.add(bayrak);
+      return { kök, alev: null, ekin: null, pervane: null };
+    }
+
+    case "kale": {
+      kök.add(
+        parça(geometriler.kaleZemini, toprak, false),
+        parça(geometriler.kaleDuvarı, taşDuvar),
+        parça(geometriler.kaleBurcu, koyuTaş),
+        parça(geometriler.kaleKapısı, koyuAhşap),
+      );
+      for (const [x, z] of [
+        [-1.45, -1.45],
+        [1.45, -1.45],
+        [-1.45, 1.45],
+        [1.45, 1.45],
+      ] as const) {
+        const kule = parça(geometriler.kaleKulesi, koyuTaş);
+        const çatı = parça(geometriler.kuleÇatısı, takımMalzemeleri[takım]);
+        kule.position.set(x, 0, z);
+        çatı.position.set(x, 0, z);
+        kök.add(kule, çatı);
+      }
+      const bayrak = bayrakKur(takım, 0, 0);
+      bayrak.position.y = 1.5;
+      kök.add(bayrak);
+      return { kök, alev: null, ekin: null, pervane: null };
+    }
   }
 }
+
+/** Takım renginde küçük bir bayrak. */
+function bayrakKur(takım: Takım, x: number, z: number): Group {
+  const bayrak = new Group();
+  bayrak.position.set(x, 0.05, z);
+  bayrak.add(
+    parça(geometriler.küçükDirek, ahşap),
+    parça(geometriler.küçükBayrak, takımBayrakları[takım]),
+  );
+  return bayrak;
+}
+
+/** Binanın önünde alçak bir çit: üç direk, iki tahta. */
+function çitKur(z: number): Group {
+  const çit = new Group();
+  for (const x of [-1.2, -0.25, 0.7]) {
+    const direk = parça(geometriler.çitDireği, ahşap);
+    direk.position.set(x, 0, z);
+    çit.add(direk);
+  }
+  for (const x of [-0.72, 0.22]) {
+    for (const y of [0.12, 0.24]) {
+      const tahta = parça(geometriler.çitTahtası, ahşap);
+      tahta.position.set(x, y, z);
+      çit.add(tahta);
+    }
+  }
+  return çit;
+}
+
+/** Can çubuğunun binanın üstündeki yüksekliği. */
+const ÇUBUK_YÜKSEKLİKLERİ: Record<BinaTürü, number> = {
+  oba: 1.7,
+  çadır: 1.5,
+  ambar: 1.4,
+  tarla: 0.7,
+  değirmen: 1.9,
+  demirci: 1.4,
+  kışla: 1.5,
+  atışAlanı: 1.3,
+  ahır: 1.4,
+  gözcüKulesi: 2.2,
+  kale: 2.3,
+};
 
 /** Temelin köşe kazıkları ve toprağı; bina bitince gizlenir. */
 function temelKur(boyut: number): Group {
@@ -338,6 +523,7 @@ interface BinaModeli {
   temel: Group;
   halka: Mesh;
   toplanmaBayrağı: Group;
+  çubuk: CanÇubuğu;
   /** Havuz anahtarı: aynı tür ve takımın modelleri birbirinin yerine kullanılır. */
   anahtar: string;
   /** Modelin en son hangi karede bir binaya eşlendiği; eşlenmeyen model yıkılmış binanındır. */
@@ -399,7 +585,14 @@ export class BinaGörünümü {
     }
   }
 
-  güncelle(binalar: readonly Bina[], seçili: Bina | null, zaman: number, dt: number): void {
+  /** `oyunZamanı` can çubuğunun ne zamandır hasar almadığını ölçmek içindir. */
+  güncelle(
+    binalar: readonly Bina[],
+    seçili: Bina | null,
+    zaman: number,
+    dt: number,
+    oyunZamanı = 0,
+  ): void {
     const kare = ++this.kareNo;
     for (const bina of binalar) {
       const model = this.modeller.get(bina.kimlik) ?? this.modelAl(bina);
@@ -424,6 +617,11 @@ export class BinaGörünümü {
 
       const seçiliMi = bina === seçili;
       model.halka.visible = seçiliMi;
+      const enYüksek = bina.enYüksekCan;
+      model.çubuk.grup.visible =
+        bina.can < enYüksek - 0.5 &&
+        (seçiliMi || oyunZamanı - bina.sonHasar < ÇUBUK_GÖRÜNME_SÜRESİ);
+      if (model.çubuk.grup.visible) model.çubuk.ayarla(bina.can / enYüksek);
       const nokta = bina.toplanmaNoktası;
       model.toplanmaBayrağı.visible = seçiliMi && nokta !== null;
       if (nokta) {
@@ -451,6 +649,7 @@ export class BinaGörünümü {
     model.yıkım = 0;
     model.yıkımBoyu = model.gövde.visible ? model.gövde.scale.y : 0;
     model.halka.visible = false;
+    model.çubuk.grup.visible = false;
     model.toplanmaBayrağı.visible = false;
     model.temel.visible = false;
     if (model.alev) model.alev.visible = false;
@@ -538,7 +737,9 @@ export class BinaGörünümü {
     halka.position.y = 0.08;
     halka.visible = false;
     halka.renderOrder = 1;
-    kök.add(gövde, temel, halka);
+    const çubuk = new CanÇubuğu(bina.takım, Math.min(1.6, 0.5 + bina.boyut * 0.3));
+    çubuk.grup.position.y = ÇUBUK_YÜKSEKLİKLERİ[bina.tür];
+    kök.add(gövde, temel, halka, çubuk.grup);
     this.grup.add(kök);
 
     const toplanmaBayrağı = new Group();
@@ -558,6 +759,7 @@ export class BinaGörünümü {
       temel,
       halka,
       toplanmaBayrağı,
+      çubuk,
       anahtar: havuzAnahtarı(bina),
       kare: 0,
       yıkım: 0,

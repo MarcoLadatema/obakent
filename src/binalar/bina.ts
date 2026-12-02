@@ -4,7 +4,18 @@ import type { Çağ } from "../çağlar/çağ";
 import type { GeliştirmeAdı } from "../çağlar/geliştirme";
 import { KAYNAK_CİNSLERİ, type KaynakCinsi, type Maliyet } from "../ekonomi/kaynak";
 
-export type BinaTürü = "oba" | "çadır" | "ambar" | "tarla" | "değirmen" | "demirci";
+export type BinaTürü =
+  | "oba"
+  | "çadır"
+  | "ambar"
+  | "tarla"
+  | "değirmen"
+  | "demirci"
+  | "kışla"
+  | "atışAlanı"
+  | "ahır"
+  | "gözcüKulesi"
+  | "kale";
 
 /** Kurma menüsündeki sıra; menüde yalnızca açılmış olanlar görünür. */
 export const KURULABİLİR_BİNALAR: readonly BinaTürü[] = [
@@ -14,7 +25,19 @@ export const KURULABİLİR_BİNALAR: readonly BinaTürü[] = [
   "tarla",
   "değirmen",
   "demirci",
+  "kışla",
+  "atışAlanı",
+  "ahır",
+  "gözcüKulesi",
+  "kale",
 ];
+
+/** Binanın menzildeki düşmana attığı ok. */
+export interface BinaOku {
+  saldırı: number;
+  menzil: number;
+  aralık: number;
+}
 
 export interface BinaBilgisi {
   /** Binanın kapladığı kare alanın kenar uzunluğu (karo). */
@@ -26,8 +49,12 @@ export interface BinaBilgisi {
   süre: number;
   /** Köylülerin buraya bırakabildiği kaynak cinsleri; boşsa bina yük almaz. */
   bırakılan: readonly KaynakCinsi[];
-  /** Köylü üretir mi? */
+  /** Birim üretir mi? Üreten binaya toplanma noktası konabilir. */
   üretim: boolean;
+  /** Bitmiş binanın canı. */
+  can: number;
+  /** Ok atıyorsa okunun değerleri. */
+  ok?: BinaOku;
   /** Binanın açıldığı çağ. */
   çağ: Çağ;
   /** Tarlaysa verdiği toplam yiyecek. */
@@ -42,7 +69,9 @@ export const BİNA_BİLGİSİ: Record<BinaTürü, BinaBilgisi> = {
     süre: 60,
     bırakılan: KAYNAK_CİNSLERİ,
     üretim: true,
+    can: 600,
     çağ: 0,
+    ok: { saldırı: 4, menzil: 6, aralık: 2 },
   },
   çadır: {
     boyut: 2,
@@ -51,6 +80,7 @@ export const BİNA_BİLGİSİ: Record<BinaTürü, BinaBilgisi> = {
     süre: 15,
     bırakılan: [],
     üretim: false,
+    can: 150,
     çağ: 0,
   },
   ambar: {
@@ -60,6 +90,7 @@ export const BİNA_BİLGİSİ: Record<BinaTürü, BinaBilgisi> = {
     süre: 25,
     bırakılan: KAYNAK_CİNSLERİ,
     üretim: false,
+    can: 250,
     çağ: 0,
   },
   tarla: {
@@ -69,6 +100,7 @@ export const BİNA_BİLGİSİ: Record<BinaTürü, BinaBilgisi> = {
     süre: 15,
     bırakılan: [],
     üretim: false,
+    can: 100,
     çağ: 1,
     tarlaYiyeceği: 300,
   },
@@ -79,6 +111,7 @@ export const BİNA_BİLGİSİ: Record<BinaTürü, BinaBilgisi> = {
     süre: 30,
     bırakılan: ["yiyecek"],
     üretim: false,
+    can: 250,
     çağ: 1,
   },
   demirci: {
@@ -88,9 +121,65 @@ export const BİNA_BİLGİSİ: Record<BinaTürü, BinaBilgisi> = {
     süre: 40,
     bırakılan: [],
     üretim: false,
+    can: 300,
     çağ: 2,
   },
+  kışla: {
+    boyut: 3,
+    nüfus: 0,
+    maliyet: { odun: 150 },
+    süre: 40,
+    bırakılan: [],
+    üretim: true,
+    can: 450,
+    çağ: 0,
+  },
+  atışAlanı: {
+    boyut: 3,
+    nüfus: 0,
+    maliyet: { odun: 150 },
+    süre: 40,
+    bırakılan: [],
+    üretim: true,
+    can: 400,
+    çağ: 1,
+  },
+  ahır: {
+    boyut: 3,
+    nüfus: 0,
+    maliyet: { odun: 175 },
+    süre: 45,
+    bırakılan: [],
+    üretim: true,
+    can: 450,
+    çağ: 1,
+  },
+  gözcüKulesi: {
+    boyut: 1,
+    nüfus: 0,
+    maliyet: { taş: 125, odun: 50 },
+    süre: 50,
+    bırakılan: [],
+    üretim: false,
+    can: 400,
+    çağ: 2,
+    ok: { saldırı: 6, menzil: 7, aralık: 2 },
+  },
+  kale: {
+    boyut: 4,
+    nüfus: 0,
+    maliyet: { taş: 600 },
+    süre: 120,
+    bırakılan: [],
+    üretim: true,
+    can: 1500,
+    çağ: 3,
+    ok: { saldırı: 10, menzil: 8, aralık: 2 },
+  },
 };
+
+/** Temelin canı en az bitmiş binanın bu kadarıdır. */
+export const TEMEL_CAN_ORANI = 0.1;
 
 /** Tarladaki toplama hızı (yiyecek/sn); geliştirmelerle artar. */
 export const TARLA_HIZI = 0.45;
@@ -120,6 +209,14 @@ export class Bina {
   ilerleme: number;
   /** Tarlada kalan yiyecek; tarla olmayan binada 0. */
   kalanYiyecek: number;
+  /** Kalan can; temelde ilerlemeyle birlikte artar. */
+  can: number;
+  /** Sonraki oka kalan süre (ok atan binalar). */
+  atışSayacı = 0;
+  /** En son hasar aldığı oyun zamanı (saniye); can çubuğu buna bakar. */
+  sonHasar = -Infinity;
+  /** Oyundan kaldırıldı mı (yıkıldı, iptal edildi, tükendi)? Eski başvurular bunu denetler. */
+  kaldırıldı = false;
 
   constructor(
     readonly kimlik: number,
@@ -132,6 +229,7 @@ export class Bina {
   ) {
     this.ilerleme = ilerleme;
     this.kalanYiyecek = BİNA_BİLGİSİ[tür].tarlaYiyeceği ?? 0;
+    this.can = BİNA_BİLGİSİ[tür].can * Math.max(TEMEL_CAN_ORANI, ilerleme);
   }
 
   get bilgi(): BinaBilgisi {
@@ -140,6 +238,11 @@ export class Bina {
 
   get boyut(): number {
     return this.bilgi.boyut;
+  }
+
+  /** Binanın şu anki en yüksek canı: temelde ilerlemeyle orantılı. */
+  get enYüksekCan(): number {
+    return this.bilgi.can * Math.max(TEMEL_CAN_ORANI, this.ilerleme);
   }
 
   get tamamlandı(): boolean {

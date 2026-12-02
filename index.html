@@ -41,6 +41,17 @@
 
     <p id="uyarı" class="uyarı" role="status" aria-live="polite" hidden></p>
     <p id="duyuru" class="duyuru" role="status" aria-live="polite" hidden></p>
+
+    <div id="maç-sonu" class="maç-sonu" role="dialog" aria-modal="true" hidden>
+      <div class="maç-sonu-kartı">
+        <h2 id="maç-sonu-başlık"></h2>
+        <p id="maç-sonu-süre"></p>
+        <div class="maç-sonu-düğmeleri">
+          <button id="yeni-maç" type="button" data-metin="zafer.yeniMaç"></button>
+          <button id="haritaya-bak" type="button" data-metin="zafer.haritayaBak"></button>
+        </div>
+      </div>
+    </div>
     <section id="seçim-paneli" class="seçim-paneli" aria-live="polite"></section>
 
     <div class="mobil-kontroller">

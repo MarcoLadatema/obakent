@@ -89,8 +89,9 @@ describe("Takılma", () => {
       { x: number; z: number },
       { x: number; z: number },
     ];
-    oyun.binaKur("oba", 0, p);
-    oyun.binaKur("oba", 1, r);
+    // Obalar ok atar; burada yalnızca aynı boyda engel gerekir, ok atmayan kışla kullanılır.
+    oyun.binaKur("kışla", 0, p);
+    oyun.binaKur("kışla", 1, r);
     const a = oyun.birimYöneticisi.kümeHalindeEkle("köylü", 0, p, 6);
     const b = oyun.birimYöneticisi.kümeHalindeEkle("köylü", 1, r, 6);
     oyun.yürüt(a, { x: r.x - 4, z: r.z - 4 });

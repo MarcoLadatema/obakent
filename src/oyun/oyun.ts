@@ -29,6 +29,14 @@ import {
   yaklaşılabilirMi,
   type DuruşYeri,
 } from "../ekonomi/toplama";
+import {
+  binaAtışı,
+  nöbetGüncelle,
+  saldırıGüncelle,
+  saldırıyaBaşlat,
+  type SaldırıHedefi,
+  type SavaşOrtamı,
+} from "../savaş/savaş";
 import { hedefleriDağıt, yolBul, yolBütçesiniYenile, yolBütçesiVarMı } from "../yolBulma/aYıldız";
 import { toplanmaAlanıBul } from "./toplanmaAlanı";
 
@@ -40,7 +48,23 @@ export const TOPLANMA_GECİKMESİ = 1.5;
 /** Toplanma alanındaki yere bu kadar yaklaşan köylü varmış sayılır. */
 const TOPLANMA_VARIŞ_PAYI = 0.12;
 
-export type ÜretimSonucu = "tamam" | "kaynakYetersiz" | "sıraDolu";
+export type ÜretimSonucu = "tamam" | "kaynakYetersiz" | "sıraDolu" | "çağKilitli";
+
+/** Askerden darbe alan köylünün kaçtığı süre (saniye); darbe aldıkça yenilenir. */
+export const KAÇIŞ_SÜRESİ = 5;
+/** Köylünün kaçarken saldırgandan uzaklaştığı mesafe (karo). */
+const KAÇIŞ_UZAKLIĞI = 6;
+/** Görünümün okuyacağı atış halkasının boyu; eski atışların üstüne yazılır. */
+export const ATIŞ_HALKASI = 64;
+
+/** Bir ok ya da mancınık taşının uçuşu (yalnızca görünüm için). */
+export interface Atış {
+  x1: number;
+  z1: number;
+  x2: number;
+  z2: number;
+  taş: boolean;
+}
 
 /**
  * Bir binanın verilen yere kurulup kurulamayacağı:
@@ -77,7 +101,7 @@ export type GeliştirmeSonucu =
  * Oyun dünyasının tamamı: harita, birimler, binalar ve hazineler.
  * Çizimden ve girdiden habersizdir; arayüz yalnızca buradaki komutları çağırır.
  */
-export class Oyun implements KurmaOrtamı {
+export class Oyun implements KurmaOrtamı, SavaşOrtamı {
   readonly birimYöneticisi: BirimYöneticisi;
   readonly binalar: Bina[] = [];
   private readonly hazineler: Record<Takım, Hazine>;
@@ -95,6 +119,22 @@ export class Oyun implements KurmaOrtamı {
   private bölgeSahipleriSürümü = -1;
   /** Güncelleme sırasında binalar listesinin kopyası; her karede yeni dizi açılmasın. */
   private readonly binaKopyası: Bina[] = [];
+  /** Maçın başından beri geçen oyun süresi (saniye). */
+  zaman = 0;
+  /** Maç bittiyse kazanan taraf; bitince oyun durur. */
+  kazanan: Takım | null = null;
+  /** Atışlar halka biçiminde tutulur; `atışSayısı` toplam atış sayısıdır. */
+  readonly atışlar: Atış[] = Array.from({ length: ATIŞ_HALKASI }, () => ({
+    x1: 0,
+    z1: 0,
+    x2: 0,
+    z2: 0,
+    taş: false,
+  }));
+  atışSayısı = 0;
+  /** Kare içinde ölen birimler ve yıkılan binalar; döngüler bitince kaldırılır. */
+  private readonly ölecekler: Birim[] = [];
+  private readonly yıkılacaklar: Bina[] = [];
 
   constructor(readonly harita: Harita) {
     this.birimYöneticisi = new BirimYöneticisi(harita);
@@ -232,6 +272,7 @@ export class Oyun implements KurmaOrtamı {
     const i = this.binalar.indexOf(bina);
     if (i < 0) return false;
     this.binalar.splice(i, 1);
+    bina.kaldırıldı = true;
     this.harita.binaKaldır(bina.kimlik);
     this.binalarDeğişti();
     return true;
@@ -239,6 +280,7 @@ export class Oyun implements KurmaOrtamı {
 
   /** Köylüleri bir temeli kurmaya yollar; işe başlayan köylü sayısını döndürür. */
   kurmayaGönder(birimler: readonly Birim[], bina: Bina): number {
+    this.komutVerildi(birimler);
     return birimler.filter((b) => kurmayaBaşlat(b, bina)).length;
   }
 
@@ -328,14 +370,20 @@ export class Oyun implements KurmaOrtamı {
 
   /** Birimi sıraya alır; bedel hemen düşülür. Bitmemiş ya da üretmeyen binaya `sıraDolu` döner. */
   üretimeEkle(bina: Bina, tür: BirimTürü = "köylü"): ÜretimSonucu {
-    if (!bina.tamamlandı || !bina.bilgi.üretim) return "sıraDolu";
+    if (!bina.tamamlandı || BİRİM_BİLGİSİ[tür].bina !== bina.tür) return "sıraDolu";
+    if (BİRİM_BİLGİSİ[tür].çağ > this.çağ(bina.takım)) return "çağKilitli";
     if (bina.kuyruk.length >= ÜRETİM_SIRASI_SINIRI) return "sıraDolu";
     const bilgi = BİRİM_BİLGİSİ[tür];
     return this.sırayaKoy(bina, tür, bilgi.maliyet, bilgi.süre);
   }
 
   /** Bedeli düşer ve işi binanın sırasına ekler. */
-  private sırayaKoy(bina: Bina, tür: İşTürü, maliyet: Maliyet, süre: number): ÜretimSonucu {
+  private sırayaKoy(
+    bina: Bina,
+    tür: İşTürü,
+    maliyet: Maliyet,
+    süre: number,
+  ): "tamam" | "kaynakYetersiz" | "sıraDolu" {
     if (bina.kuyruk.length >= ÜRETİM_SIRASI_SINIRI) return "sıraDolu";
     if (!this.hazine(bina.takım).harca(maliyet)) return "kaynakYetersiz";
     bina.kuyruk.push({ tür, kalanSüre: süre, toplamSüre: süre, maliyet: { ...maliyet } });
@@ -409,6 +457,7 @@ export class Oyun implements KurmaOrtamı {
    * boş tarlalara dağılır, boş tarla yoksa işe başlamaz. İşe başlayan sayısını döndürür.
    */
   tarlayaGönder(birimler: readonly Birim[], tarla: Bina): number {
+    this.komutVerildi(birimler);
     let başlayan = 0;
     const merkez = tarla.merkez;
     const sıralı = [...birimler].sort((a, b) => tarla.uzaklık(a) - tarla.uzaklık(b));
@@ -429,6 +478,7 @@ export class Oyun implements KurmaOrtamı {
 
   /** Birimleri yürütür; süren işlerini bırakırlar ve vardıkları yerde beklerler. */
   yürüt(birimler: readonly Birim[], hedef: KaroKonumu): number {
+    this.komutVerildi(birimler);
     for (const b of birimler) {
       b.görev = null;
       b.yerindeBekle = true;
@@ -444,6 +494,7 @@ export class Oyun implements KurmaOrtamı {
   toplamayaGönder(birimler: readonly Birim[], karo: KaroKonumu): number {
     const tür = this.harita.kaynak(karo.x, karo.z);
     if (tür === null) return 0;
+    this.komutVerildi(birimler);
     const köylüler = birimler
       .filter((b) => b.tür === "köylü")
       .sort((a, b) => uzaklık(a, karo) - uzaklık(b, karo));
@@ -468,10 +519,123 @@ export class Oyun implements KurmaOrtamı {
 
   /** Yük taşıyan köylüleri yüklerini en yakın obaya bırakmaya yollar. */
   bırakmayaGönder(birimler: readonly Birim[]): number {
+    this.komutVerildi(birimler);
     return birimler.filter((b) => bırakmayaYolla(b)).length;
   }
 
+  /** Birimleri bir düşman birimine ya da binasına saldırtır; başlayan sayısını döndürür. */
+  saldırtGönder(birimler: readonly Birim[], hedef: SaldırıHedefi): number {
+    this.komutVerildi(birimler);
+    let başlayan = 0;
+    for (const b of birimler) if (saldırıyaBaşlat(b, hedef)) başlayan++;
+    return başlayan;
+  }
+
+  /** Oyuncu komutu kaçışı bitirir: köylü artık verilen işi yapar. */
+  private komutVerildi(birimler: readonly Birim[]): void {
+    for (const b of birimler) b.kaçış = null;
+  }
+
+  atışEkle(x1: number, z1: number, x2: number, z2: number, taş: boolean): void {
+    const atış = this.atışlar[this.atışSayısı % ATIŞ_HALKASI]!;
+    atış.x1 = x1;
+    atış.z1 = z1;
+    atış.x2 = x2;
+    atış.z2 = z2;
+    atış.taş = taş;
+    this.atışSayısı++;
+  }
+
+  birimeHasar(saldıran: SaldırıHedefi, hedef: Birim, miktar: number): void {
+    if (!hedef.canlı || hedef.can <= 0) return;
+    hedef.can -= miktar;
+    hedef.sonHasar = this.zaman;
+    if (hedef.can <= 0) {
+      this.ölecekler.push(hedef);
+      return;
+    }
+    const saldıranBirim = "canlı" in saldıran ? saldıran : null;
+    if (hedef.tür === "köylü") {
+      // Köylüden darbe alan köylü karşılık verir; asker ya da ok gelince kaçar.
+      if (saldıranBirim?.tür === "köylü") {
+        if (hedef.görev?.tür !== "saldırı") saldırıyaBaşlat(hedef, saldıranBirim, true);
+      } else {
+        this.kaç(hedef, saldıran);
+      }
+      return;
+    }
+    // Boştaki asker kendisine vurana döner.
+    if (hedef.görev === null) saldırıyaBaşlat(hedef, saldıran, true);
+  }
+
+  binayaHasar(_saldıran: Birim, hedef: Bina, miktar: number): void {
+    if (hedef.kaldırıldı || hedef.can <= 0) return;
+    hedef.can -= miktar;
+    hedef.sonHasar = this.zaman;
+    if (hedef.can <= 0) this.yıkılacaklar.push(hedef);
+  }
+
+  /** Köylü saldırgandan uzağa koşar; kaçış sürerken darbe alırsa süre yenilenir. */
+  private kaç(köylü: Birim, saldıran: SaldırıHedefi): void {
+    if (köylü.kaçış) {
+      köylü.kaçış.kalan = KAÇIŞ_SÜRESİ;
+      if (köylü.hareketEdiyorMu) return;
+    } else {
+      köylü.kaçış = { kalan: KAÇIŞ_SÜRESİ, önceki: köylü.görev };
+    }
+    köylü.görev = null;
+    köylü.yerindeBekle = true;
+    const kaynakX = "canlı" in saldıran ? saldıran.x : saldıran.merkez.x;
+    const kaynakZ = "canlı" in saldıran ? saldıran.z : saldıran.merkez.z;
+    let dx = köylü.x - kaynakX;
+    let dz = köylü.z - kaynakZ;
+    const u = Math.hypot(dx, dz) || 1;
+    dx /= u;
+    dz /= u;
+    const { harita } = this;
+    const hedef = harita.karoBul(
+      Math.min(Math.max(köylü.x + dx * KAÇIŞ_UZAKLIĞI, 0), harita.genişlik - 1),
+      Math.min(Math.max(köylü.z + dz * KAÇIŞ_UZAKLIĞI, 0), harita.derinlik - 1),
+    );
+    const [varış] = hedefleriDağıt(harita, hedef, 1);
+    if (!varış || !yolBütçesiVarMı()) return;
+    const yol = yolBul(harita, köylü.karo, varış);
+    if (yol) köylü.yolAta(harita, yol);
+  }
+
+  /** Kaçış süresi dolan köylü eski işine döner. */
+  private kaçışGüncelle(birim: Birim, dt: number): void {
+    const kaçış = birim.kaçış;
+    if (!kaçış) return;
+    kaçış.kalan -= dt;
+    if (kaçış.kalan > 0 || birim.hareketEdiyorMu) return;
+    birim.kaçış = null;
+    birim.yerindeBekle = false;
+    if (birim.görev === null) birim.görev = kaçış.önceki;
+  }
+
+  /** Kare içinde ölen birimleri ve yıkılan binaları kaldırır, maçın bitip bitmediğine bakar. */
+  private kayıplarıKaldır(): void {
+    if (this.ölecekler.length === 0 && this.yıkılacaklar.length === 0) return;
+    for (const birim of this.ölecekler) this.birimiKaldır(birim);
+    for (const bina of this.yıkılacaklar) this.binayıYık(bina);
+    this.ölecekler.length = 0;
+    this.yıkılacaklar.length = 0;
+    this.zaferDenetle();
+  }
+
+  /** Bir tarafın hiç binası ve birimi kalmadıysa öbür taraf kazanır. */
+  private zaferDenetle(): void {
+    const ayakta = [false, false];
+    for (const b of this.binalar) ayakta[b.takım] = true;
+    for (const b of this.birimler) ayakta[b.takım] = true;
+    if (!ayakta[0]) this.kazanan = 1;
+    else if (!ayakta[1]) this.kazanan = 0;
+  }
+
   güncelle(dt: number): void {
+    if (this.kazanan !== null) return;
+    this.zaman += dt;
     yolBütçesiniYenile();
     // Kopya üzerinde dönülür: biten oba başka temelleri iptal ettirebilir.
     const kopya = this.binaKopyası;
@@ -479,16 +643,22 @@ export class Oyun implements KurmaOrtamı {
     for (const bina of this.binalar) kopya.push(bina);
     for (const bina of kopya) {
       if (!this.binalar.includes(bina)) continue;
-      if (bina.tamamlandı) this.üretimGüncelle(bina, dt);
-      else this.kurmaİlerlet(bina, dt);
+      if (bina.tamamlandı) {
+        this.üretimGüncelle(bina, dt);
+        binaAtışı(this, bina, dt);
+      } else this.kurmaİlerlet(bina, dt);
     }
     for (const birim of this.birimler) {
       // İş verilen birim artık oyuncunun bıraktığı yerde beklemez.
       if (birim.görev && birim.görev.tür !== "bekleme") birim.yerindeBekle = false;
       toplamaGüncelle(this, birim, dt);
       kurmaGüncelle(this, birim, dt);
+      saldırıGüncelle(this, birim, dt);
+      nöbetGüncelle(this, birim, dt);
+      this.kaçışGüncelle(birim, dt);
       this.beklemeGüncelle(birim, dt);
     }
+    this.kayıplarıKaldır();
     this.tükenenTarlalarıKaldır();
     this.birimYöneticisi.güncelle(dt);
   }
@@ -612,7 +782,12 @@ export class Oyun implements KurmaOrtamı {
   private kurmaİlerlet(bina: Bina, dt: number): void {
     const hız = kurmaHızı(kuranSayısı(this.birimler, bina));
     if (hız === 0) return;
+    const önce = bina.ilerleme;
     bina.ilerleme = Math.min(1, bina.ilerleme + (dt / bina.bilgi.süre) * hız);
+    // Kurulan kısım canı da artırır; temel hasar aldıysa aradaki fark korunur.
+    if (bina.ilerleme > Math.max(önce, 0.1)) {
+      bina.can += bina.bilgi.can * (bina.ilerleme - Math.max(önce, 0.1));
+    }
     if (!bina.tamamlandı) return;
     this.binalarDeğişti();
     // Bölgede ilk biten oba bölgeyi alır; oradaki öbür oba temelleri iptal edilir.

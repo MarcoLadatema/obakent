@@ -397,6 +397,66 @@ kbd {
   animation: titre 0.3s ease-in-out;
 }
 
+/* Maç sonu: kazanan ya da kaybeden taraf, süre ve yeni maç. */
+.maç-sonu {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(20 24 30 / 0.45);
+  z-index: 5;
+}
+
+.maç-sonu[hidden] {
+  display: none;
+}
+
+.maç-sonu-kartı {
+  display: grid;
+  gap: 10px;
+  min-width: 260px;
+  padding: 22px 28px;
+  text-align: center;
+  background: var(--panel);
+  border: 1px solid var(--panel-kenar);
+  border-radius: var(--köşe);
+  box-shadow: var(--gölge);
+}
+
+.maç-sonu-kartı h2 {
+  margin: 0;
+  font-size: 1.8rem;
+}
+
+.maç-sonu-kartı p {
+  margin: 0;
+  color: var(--yazı-soluk);
+}
+
+.maç-sonu-düğmeleri {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  margin-top: 6px;
+}
+
+.maç-sonu-düğmeleri button {
+  padding: 8px 16px;
+  border: 1px solid var(--panel-kenar);
+  border-radius: 8px;
+  background: #fffaf0;
+  font-weight: 600;
+}
+
+#yeni-maç {
+  background: #245dac;
+  color: #fff;
+}
+
+.can-rozeti.az {
+  color: var(--uyarı);
+}
+
 /* Çağ atlama gibi büyük olayların duyurusu: üst şeridin altında belirip söner. */
 .duyuru {
   position: fixed;
