@@ -111,7 +111,7 @@ function başlat(): void {
   // Yalnızca geliştirme sunucusunda: tarayıcı testleri oyunu doğrudan sürebilsin.
   // Üretim derlemesinde bu blok tamamen silinir.
   if (import.meta.env.DEV) {
-    Object.assign(window, { obakent: { oyun, kamera, seçim, harita } });
+    Object.assign(window, { obakent: { oyun, kamera, seçim, harita, kameraDenetleyici } });
   }
 
   let öncekiZaman = performance.now();

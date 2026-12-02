@@ -92,11 +92,20 @@ function yoluKur(harita: Harita, nereden: Int32Array, hedefİ: number): KaroKonu
  * Bir hedefin çevresinde, hedefe en yakından başlayarak `adet` tane boş
  * karo bulur. Bir grup birim aynı noktaya yürütüldüğünde her birine ayrı
  * bir varış karosu vermek için kullanılır. Hedef kapalıysa (ağaç, su)
- * çevresindeki en yakın açık karolardan başlanır.
+ * çevresindeki en yakın açık karolardan başlanır. `dolu` içindeki
+ * ("x,z" biçiminde) karolar atlanır.
  */
-export function hedefleriDağıt(harita: Harita, hedef: KaroKonumu, adet: number): KaroKonumu[] {
-  const sonuç: KaroKonumu[] = [];
-  if (adet <= 0 || !harita.içindeMi(hedef.x, hedef.z)) return sonuç;
+export function hedefleriDağıt(
+  harita: Harita,
+  hedef: KaroKonumu,
+  adet: number,
+  dolu: ReadonlySet<string> = new Set(),
+  yakınlık?: { x: number; z: number },
+): KaroKonumu[] {
+  const adaylar: KaroKonumu[] = [];
+  if (adet <= 0 || !harita.içindeMi(hedef.x, hedef.z)) return adaylar;
+  // Gelenlerin yönü biliniyorsa birkaç fazla aday toplanır ki o yana yakın olanlar seçilebilsin.
+  const istenen = yakınlık ? adet + 8 : adet;
 
   const ziyaret = new Uint8Array(harita.genişlik * harita.derinlik);
   const kuyruk: KaroKonumu[] = [hedef];
@@ -105,9 +114,9 @@ export function hedefleriDağıt(harita: Harita, hedef: KaroKonumu, adet: number
   // ama arama alanı sınırlıdır.
   const enFazlaAdım = 4000;
 
-  for (let baş = 0; baş < kuyruk.length && sonuç.length < adet && baş < enFazlaAdım; baş++) {
+  for (let baş = 0; baş < kuyruk.length && adaylar.length < istenen && baş < enFazlaAdım; baş++) {
     const k = kuyruk[baş]!;
-    if (harita.geçilebilirMi(k.x, k.z)) sonuç.push(k);
+    if (harita.geçilebilirMi(k.x, k.z) && !dolu.has(`${k.x},${k.z}`)) adaylar.push(k);
     for (const [dx, dz] of YÖNLER) {
       const nx = k.x + dx;
       const nz = k.z + dz;
@@ -118,7 +127,14 @@ export function hedefleriDağıt(harita: Harita, hedef: KaroKonumu, adet: number
       kuyruk.push({ x: nx, z: nz });
     }
   }
-  return sonuç;
+  if (!yakınlık) return adaylar;
+
+  // Hedefe yakınlık esastır; gelinen yöne yakınlık eşitliği bozar. Böylece birimler
+  // hedefin öbür yanına geçmek için orada duranların arasından yürümez.
+  const puan = (k: KaroKonumu) =>
+    Math.hypot(k.x - hedef.x, k.z - hedef.z) +
+    0.3 * Math.hypot(k.x + 0.5 - yakınlık.x, k.z + 0.5 - yakınlık.z);
+  return adaylar.sort((a, b) => puan(a) - puan(b)).slice(0, adet);
 }
 
 /** A* için öncelik kuyruğu: en küçük öncelikli öğe en önce çıkar. */

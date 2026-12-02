@@ -1,5 +1,5 @@
 import type { Bina } from "../binalar/bina";
-import type { Birim, Takım } from "../birimler/birim";
+import type { Birim, DünyaNoktası, Takım } from "../birimler/birim";
 import type { Harita, KaroKonumu } from "../dünya/harita";
 import { yolBul } from "../yolBulma/aYıldız";
 import { KAYNAĞIN_CİNSİ, type Hazine, type KaynakCinsi } from "./kaynak";
@@ -14,8 +14,16 @@ export const TOPLAMA_HIZI: Record<KaynakCinsi, number> = {
   taş: 0.4,
 };
 
-/** Köylü merkezinin kaynak karosunun merkezine en fazla bu kadar uzakta toplayabilir (köşegen komşu dahil). */
-const TOPLAMA_ERİŞİMİ = 1.5;
+/**
+ * Duruş yeri, komşu karonun merkezinden kaynağa doğru bu kadar kaydırılır;
+ * köylü kaynağın tam dibinde durur, karonun ortasında değil.
+ */
+const YER_KAYMASI = 0.24;
+const YER_KAYMASI_KÖŞEGEN = 0.36;
+/** Köylü duruş yerine bu kadar yaklaşınca varmış sayılır. */
+const VARIŞ_PAYI = 0.12;
+/** Çalışan köylü yerinden bu kadar uzaklaşırsa toplamayı bırakıp geri yürür. */
+const YERDEN_KOPMA = 0.3;
 /** Köylü, binanın kenarına bu kadar yaklaşınca yükünü bırakır. */
 const BIRAKMA_ERİŞİMİ = 0.85;
 /** Kaynak tükenince yenisi bu yarıçap içinde aranır. */
@@ -27,10 +35,20 @@ const EN_FAZLA_DENEME = 3;
 
 export type ToplamaAşaması = "kaynağaGidiyor" | "topluyor" | "bırakmayaGidiyor";
 
+/** Kaynağın yanında bir köylüye ayrılmış duruş yeri. */
+export interface DuruşYeri {
+  /** Köylünün durduğu komşu karo; aynı karoyu iki köylü paylaşmaz. */
+  karo: KaroKonumu;
+  /** Köylünün tam olarak durduğu nokta. */
+  nokta: DünyaNoktası;
+}
+
 export interface ToplamaGörevi {
   kaynak: KaroKonumu;
   cins: KaynakCinsi;
   aşama: ToplamaAşaması;
+  /** Kaynağın yanında bu köylüye ayrılmış yer; henüz seçilmediyse boş. */
+  yer: DuruşYeri | null;
   /** Bir birimin altında kalan toplama ilerlemesi. */
   birikim: number;
   /** Yol bulunamadıktan sonra kalan bekleme süresi. */
@@ -43,6 +61,7 @@ export interface ToplamaGörevi {
 /** Toplama mantığının oyundan ihtiyaç duyduğu her şey. */
 export interface ToplamaOrtamı {
   readonly harita: Harita;
+  readonly birimler: readonly Birim[];
   hazine(takım: Takım): Hazine;
   takımınBinaları(takım: Takım): readonly Bina[];
 }
@@ -63,6 +82,7 @@ export function toplamayaBaşlat(birim: Birim, harita: Harita, karo: KaroKonumu)
     kaynak: { ...karo },
     cins,
     aşama: "kaynağaGidiyor",
+    yer: null,
     birikim: 0,
     bekleme: 0,
     denemeler: 0,
@@ -83,6 +103,7 @@ export function bırakmayaYolla(birim: Birim): boolean {
     kaynak: birim.karo,
     cins: birim.taşınan.cins,
     aşama: "bırakmayaGidiyor",
+    yer: null,
     birikim: 0,
     bekleme: 0,
     denemeler: 0,
@@ -105,14 +126,16 @@ export function toplamaGüncelle(ortam: ToplamaOrtamı, birim: Birim, dt: number
         kaynakTükendi(ortam, birim, görev);
         return;
       }
-      if (kaynağaUzaklık(birim, görev.kaynak) <= TOPLAMA_ERİŞİMİ) {
+      // Duruş yeri artık yürünemiyorsa (ör. oraya bina kuruldu) yenisi seçilir.
+      if (görev.yer && !harita.geçilebilirMi(görev.yer.karo.x, görev.yer.karo.z)) görev.yer = null;
+      if (görev.yer && uzaklık(birim, görev.yer.nokta) <= VARIŞ_PAYI) {
         birim.dur();
         görev.aşama = "topluyor";
         return;
       }
       if (birim.hareketEdiyorMu || görev.bekleme > 0) return;
-      if (kaynağaYolAta(harita, birim, görev.kaynak)) return;
-      // Kaynak ulaşılamaz (ör. etrafı başka kaynaklarla kapalı): bir süre sonra yeniden dene,
+      if (yereYürü(ortam, birim, görev)) return;
+      // Kaynağın yanında boş ya da ulaşılabilir yer yok: bir süre sonra yeniden dene,
       // birkaç denemeden sonra yakındaki başka bir kaynağa geç.
       görev.bekleme = YENİDEN_DENEME_SÜRESİ;
       if (++görev.denemeler >= EN_FAZLA_DENEME) kaynakTükendi(ortam, birim, görev, görev.kaynak);
@@ -124,8 +147,7 @@ export function toplamaGüncelle(ortam: ToplamaOrtamı, birim: Birim, dt: number
         kaynakTükendi(ortam, birim, görev);
         return;
       }
-      // Başka bir birim tarafından itildiyse kaynağa geri yürür.
-      if (kaynağaUzaklık(birim, görev.kaynak) > TOPLAMA_ERİŞİMİ + 0.3) {
+      if (!görev.yer || uzaklık(birim, görev.yer.nokta) > YERDEN_KOPMA) {
         görev.aşama = "kaynağaGidiyor";
         return;
       }
@@ -194,11 +216,13 @@ function kaynakTükendi(
   const yeni = yakındakiKaynak(ortam.harita, görev.kaynak, görev.cins, hariç);
   if (yeni) {
     görev.kaynak = yeni;
+    görev.yer = null;
     görev.aşama = "kaynağaGidiyor";
     görev.denemeler = 0;
     görev.birikim = 0;
     return;
   }
+  görev.yer = null;
   if (birim.taşınan && birim.taşınan.miktar > 0) {
     görev.kaynakKalmadı = true;
     görev.aşama = "bırakmayaGidiyor";
@@ -206,6 +230,123 @@ function kaynakTükendi(
   }
   birim.dur();
   birim.görev = null;
+}
+
+/**
+ * Köylüyü kaynağın yanındaki duruş yerine yürütür. Önceden ayrılmış bir yer
+ * varsa ona döner. Yoksa hedef kaynağın ve hemen yanındaki aynı cins
+ * kaynakların boş komşu karolarından, **yürüme yolu** en kısa olanı seçer:
+ * kuş uçuşu yakın ama ağaç sırasının arkasında kalan bir yer seçilmez.
+ * Seçilen yer yandaki bir kaynağa aitse köylü o kaynağa geçer.
+ * Yer bulunamazsa `false` döner.
+ */
+function yereYürü(ortam: ToplamaOrtamı, birim: Birim, görev: ToplamaGörevi): boolean {
+  const { harita } = ortam;
+  if (görev.yer) {
+    const yol = yolBul(harita, birim.karo, görev.yer.karo);
+    if (yol !== null) {
+      birim.yolAta(harita, yol, görev.yer.nokta);
+      return true;
+    }
+    görev.yer = null;
+  }
+
+  const adaylar = yerAdayları(ortam, birim, görev)
+    .sort((a, b) => a.tahmin - b.tahmin)
+    .slice(0, İNCELENEN_ADAY);
+  let enİyi: { aday: YerAdayı; yol: KaroKonumu[]; maliyet: number } | null = null;
+  for (const aday of adaylar) {
+    // Kuş uçuşu tahmin bile en iyi gerçek yoldan uzunsa daha fazla bakmaya gerek yok.
+    if (enİyi && aday.tahmin >= enİyi.maliyet) break;
+    const yol = yolBul(harita, birim.karo, aday.karo);
+    if (yol === null) continue;
+    const maliyet = yolUzunluğu(birim, yol) + aday.ceza;
+    if (!enİyi || maliyet < enİyi.maliyet) enİyi = { aday, yol, maliyet };
+  }
+  if (!enİyi) return false;
+
+  const { aday, yol } = enİyi;
+  if (aday.kaynak.x !== görev.kaynak.x || aday.kaynak.z !== görev.kaynak.z) {
+    görev.kaynak = aday.kaynak;
+    görev.birikim = 0;
+  }
+  görev.yer = { karo: aday.karo, nokta: duruşNoktası(aday.karo, aday.kaynak) };
+  birim.yolAta(harita, yol, görev.yer.nokta);
+  return true;
+}
+
+/** Duruş yeri seçerken gerçek yolu hesaplanan en fazla aday sayısı. */
+const İNCELENEN_ADAY = 6;
+/** Hedef yerine yandaki kaynağa geçmenin bedeli (karo cinsinden yol eşdeğeri). */
+const YAN_KAYNAK_CEZASI = 1.5;
+/** Köşegen komşuda durmanın bedeli; düz komşu tercih edilir. */
+const KÖŞEGEN_CEZASI = 0.4;
+
+interface YerAdayı {
+  karo: KaroKonumu;
+  kaynak: KaroKonumu;
+  ceza: number;
+  /** Kuş uçuşu uzaklık + ceza; gerçek yol bundan kısa olamaz. */
+  tahmin: number;
+}
+
+function yerAdayları(ortam: ToplamaOrtamı, birim: Birim, görev: ToplamaGörevi): YerAdayı[] {
+  const { harita } = ortam;
+  const tutulan = tutulanYerler(ortam, birim);
+  const adaylar: YerAdayı[] = [];
+  for (let dz = -2; dz <= 2; dz++) {
+    for (let dx = -2; dx <= 2; dx++) {
+      const kaynak = { x: görev.kaynak.x + dx, z: görev.kaynak.z + dz };
+      const tür = harita.kaynak(kaynak.x, kaynak.z);
+      if (tür === null || KAYNAĞIN_CİNSİ[tür] !== görev.cins) continue;
+      const yanCezası = dx === 0 && dz === 0 ? 0 : YAN_KAYNAK_CEZASI;
+      for (const karo of yaklaşılabilirKomşular(harita, kaynak)) {
+        if (tutulan.has(`${karo.x},${karo.z}`)) continue;
+        const köşegen = karo.x !== kaynak.x && karo.z !== kaynak.z;
+        const ceza = yanCezası + (köşegen ? KÖŞEGEN_CEZASI : 0);
+        const tahmin = Math.hypot(karo.x + 0.5 - birim.x, karo.z + 0.5 - birim.z) + ceza;
+        adaylar.push({ karo, kaynak, ceza, tahmin });
+      }
+    }
+  }
+  return adaylar;
+}
+
+/** Başka köylülerin duruş yeri olarak tuttuğu karolar ("x,z"). */
+function tutulanYerler(ortam: ToplamaOrtamı, birim: Birim): Set<string> {
+  const tutulan = new Set<string>();
+  for (const b of ortam.birimler) {
+    if (b === birim || !b.görev?.yer) continue;
+    tutulan.add(`${b.görev.yer.karo.x},${b.görev.yer.karo.z}`);
+  }
+  return tutulan;
+}
+
+function yolUzunluğu(birim: Birim, yol: KaroKonumu[]): number {
+  let uzunluk = 0;
+  let önceki = { x: birim.x, z: birim.z };
+  for (const k of yol) {
+    const nokta = { x: k.x + 0.5, z: k.z + 0.5 };
+    uzunluk += Math.hypot(nokta.x - önceki.x, nokta.z - önceki.z);
+    önceki = nokta;
+  }
+  return uzunluk;
+}
+
+/**
+ * Komşu karonun merkezinden kaynağa doğru kaydırılmış nokta. Köşegen
+ * komşuda daha çok kaydırılır ki köylü kaynağa uzak durmasın.
+ */
+function duruşNoktası(karo: KaroKonumu, kaynak: KaroKonumu): DünyaNoktası {
+  const dx = kaynak.x - karo.x;
+  const dz = kaynak.z - karo.z;
+  const köşegen = dx !== 0 && dz !== 0;
+  const kayma = köşegen ? YER_KAYMASI_KÖŞEGEN : YER_KAYMASI;
+  const uzunluk = Math.hypot(dx, dz);
+  return {
+    x: karo.x + 0.5 + (dx / uzunluk) * kayma,
+    z: karo.z + 0.5 + (dz / uzunluk) * kayma,
+  };
 }
 
 /**
@@ -228,11 +369,11 @@ export function yakındakiKaynak(
       if (hariç && hariç.x === x && hariç.z === z) continue;
       const tür = harita.kaynak(x, z);
       if (tür === null || KAYNAĞIN_CİNSİ[tür] !== cins) continue;
-      const uzaklık = Math.hypot(dx, dz);
-      if (uzaklık > yarıçap || uzaklık >= enİyiUzaklık) continue;
+      const mesafe = Math.hypot(dx, dz);
+      if (mesafe > yarıçap || mesafe >= enİyiUzaklık) continue;
       if (!yaklaşılabilirMi(harita, { x, z })) continue;
       enİyi = { x, z };
-      enİyiUzaklık = uzaklık;
+      enİyiUzaklık = mesafe;
     }
   }
   return enİyi;
@@ -248,35 +389,30 @@ function yaklaşılabilirKomşular(harita: Harita, karo: KaroKonumu): KaroKonumu
   for (let dz = -1; dz <= 1; dz++) {
     for (let dx = -1; dx <= 1; dx++) {
       if (dx === 0 && dz === 0) continue;
-      if (harita.geçilebilirMi(karo.x + dx, karo.z + dz)) {
-        komşular.push({ x: karo.x + dx, z: karo.z + dz });
+      const x = karo.x + dx;
+      const z = karo.z + dz;
+      if (!harita.geçilebilirMi(x, z)) continue;
+      const köşegen = dx !== 0 && dz !== 0;
+      if (
+        köşegen &&
+        !harita.geçilebilirMi(karo.x + dx, karo.z) &&
+        !harita.geçilebilirMi(karo.x, karo.z + dz)
+      ) {
+        continue;
       }
+      komşular.push({ x, z });
     }
   }
   return komşular;
 }
 
-function kaynağaUzaklık(birim: Birim, karo: KaroKonumu): number {
-  return Math.hypot(birim.x - (karo.x + 0.5), birim.z - (karo.z + 0.5));
+function uzaklık(birim: Birim, nokta: DünyaNoktası): number {
+  return Math.hypot(birim.x - nokta.x, birim.z - nokta.z);
 }
 
-/** Kaynağın, köylüye en yakın yaklaşılabilir komşusuna yol bulur. */
-function kaynağaYolAta(harita: Harita, birim: Birim, kaynak: KaroKonumu): boolean {
-  const komşular = yaklaşılabilirKomşular(harita, kaynak).sort(
-    (a, b) =>
-      Math.hypot(a.x + 0.5 - birim.x, a.z + 0.5 - birim.z) -
-      Math.hypot(b.x + 0.5 - birim.x, b.z + 0.5 - birim.z),
-  );
-  return komşularaYolAta(harita, birim, komşular);
-}
-
+/** Binanın çevresindeki ilk ulaşılabilir karoya yol atar; en fazla dört karo denenir. */
 function binayaYolAta(harita: Harita, birim: Birim, bina: Bina): boolean {
-  return komşularaYolAta(harita, birim, bina.çevreKaroları(harita, birim));
-}
-
-/** Sıradaki karolardan ilk ulaşılabilir olana yol atar; en fazla dört karo denenir. */
-function komşularaYolAta(harita: Harita, birim: Birim, karolar: KaroKonumu[]): boolean {
-  for (const karo of karolar.slice(0, 4)) {
+  for (const karo of bina.çevreKaroları(harita, birim).slice(0, 4)) {
     const yol = yolBul(harita, birim.karo, karo);
     if (yol === null) continue;
     birim.yolAta(harita, yol);
@@ -289,10 +425,10 @@ function enYakınBina(ortam: ToplamaOrtamı, birim: Birim): Bina | null {
   let enYakın: Bina | null = null;
   let enYakınUzaklık = Infinity;
   for (const bina of ortam.takımınBinaları(birim.takım)) {
-    const uzaklık = bina.uzaklık(birim);
-    if (uzaklık < enYakınUzaklık) {
+    const mesafe = bina.uzaklık(birim);
+    if (mesafe < enYakınUzaklık) {
       enYakın = bina;
-      enYakınUzaklık = uzaklık;
+      enYakınUzaklık = mesafe;
     }
   }
   return enYakın;

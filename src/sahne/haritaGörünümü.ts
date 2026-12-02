@@ -39,6 +39,11 @@ interface Parça {
   konum: Vector3;
   dönüş: number;
   ölçek: Vector3;
+  /**
+   * Kaynağın küçülme merkezi: karonun ortası, zemin hizasında. Bütün parçalar
+   * buna doğru birlikte küçülür; meyve öbekten ayrılmaz, öbek yerden kalkmaz.
+   */
+  çapa: Vector3;
   /** Meyveyse sırası; kaynak azaldıkça meyveler birer birer kaybolur. */
   meyve?: number;
 }
@@ -46,6 +51,7 @@ interface Parça {
 const geçiciMatris = new Matrix4();
 const geçiciDönüş = new Quaternion();
 const geçiciÖlçek = new Vector3();
+const geçiciKonum = new Vector3();
 const geçiciRenk = new Color();
 const yukarı = new Vector3(0, 1, 0);
 
@@ -79,10 +85,12 @@ export class HaritaGörünümü {
     const çarpan = kalan === 0 ? 0 : EN_KÜÇÜK_ORAN + (1 - EN_KÜÇÜK_ORAN) * oran;
 
     for (const p of parçalar) {
-      const ölçek = p.meyve === undefined ? çarpan : p.meyve < görünenMeyve ? 1 : 0;
-      geçiciÖlçek.copy(p.ölçek).multiplyScalar(ölçek);
+      const görünür = p.meyve === undefined || p.meyve < görünenMeyve;
+      // Konum da boyutla aynı oranda çapaya yaklaşır; parçalar birbirine ve zemine yapışık kalır.
+      geçiciKonum.copy(p.konum).sub(p.çapa).multiplyScalar(çarpan).add(p.çapa);
+      geçiciÖlçek.copy(p.ölçek).multiplyScalar(görünür ? çarpan : 0);
       geçiciDönüş.setFromAxisAngle(yukarı, p.dönüş);
-      p.örnekli.setMatrixAt(p.i, geçiciMatris.compose(p.konum, geçiciDönüş, geçiciÖlçek));
+      p.örnekli.setMatrixAt(p.i, geçiciMatris.compose(geçiciKonum, geçiciDönüş, geçiciÖlçek));
       p.örnekli.instanceMatrix.needsUpdate = true;
     }
     if (kalan === 0) this.parçalar.delete(this.harita.indeks(x, z));
@@ -104,7 +112,8 @@ export class HaritaGörünümü {
     if (!karo) return;
     const anahtar = this.harita.indeks(karo.x, karo.z);
     const liste = this.parçalar.get(anahtar) ?? [];
-    liste.push({ örnekli, i, konum: konum.clone(), dönüş, ölçek: ölçekVektörü, meyve });
+    const çapa = new Vector3(karo.x + 0.5, this.harita.yükseklik(karo.x, karo.z), karo.z + 0.5);
+    liste.push({ örnekli, i, konum: konum.clone(), dönüş, ölçek: ölçekVektörü, çapa, meyve });
     this.parçalar.set(anahtar, liste);
   }
 

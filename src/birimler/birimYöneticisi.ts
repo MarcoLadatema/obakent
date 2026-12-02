@@ -29,7 +29,20 @@ export class BirimYöneticisi {
    */
   yürüt(seçililer: readonly Birim[], hedef: KaroKonumu): number {
     if (seçililer.length === 0) return 0;
-    const varışlar = hedefleriDağıt(this.harita, hedef, seçililer.length);
+    // Gruba dahil olmayan duran birimlerin karoları ve köylülerin duruş yerleri
+    // varış olarak seçilmez; yoksa varan birim orada duranı iterdi.
+    const grup = new Set(seçililer);
+    const dolu = new Set<string>();
+    for (const b of this.birimler) {
+      if (grup.has(b)) continue;
+      if (!b.hareketEdiyorMu) dolu.add(`${b.karo.x},${b.karo.z}`);
+      if (b.görev?.yer) dolu.add(`${b.görev.yer.karo.x},${b.görev.yer.karo.z}`);
+    }
+    const ağırlıkMerkezi = {
+      x: seçililer.reduce((t, b) => t + b.x, 0) / seçililer.length,
+      z: seçililer.reduce((t, b) => t + b.z, 0) / seçililer.length,
+    };
+    const varışlar = hedefleriDağıt(this.harita, hedef, seçililer.length, dolu, ağırlıkMerkezi);
     const merkezX = hedef.x + 0.5;
     const merkezZ = hedef.z + 0.5;
     const sıralı = [...seçililer].sort(
@@ -49,13 +62,53 @@ export class BirimYöneticisi {
   }
 
   güncelle(dt: number): void {
+    this.kaçınmayıUygula(dt);
     for (const birim of this.birimler) birim.güncelle(dt);
     this.itişmeleriÇöz();
   }
 
   /**
-   * Üst üste binen birimleri birbirinden uzaklaştırır. Duran birim hareket
-   * edenden daha az itilir; böylece yürüyen birim duranın etrafından süzülür.
+   * Yürüyen birim, önündeki birimi yandan dolaşır. Karşıdan gelen iki birim
+   * ikisi de kendi sağına (aynı kurala göre) kaydığı için çarpışmadan geçer.
+   * Aynı yöne yürüyen birimler (bir grubun üyeleri) birbirinden kaçınmaz.
+   */
+  private kaçınmayıUygula(dt: number): void {
+    const çap = BİRİM_YARIÇAPI * 2;
+    for (const a of this.birimler) {
+      const yön = a.gidişYönü;
+      if (!yön) continue;
+      // Sıradaki noktanın ötesindeki birim yol üstünde değildir.
+      const bakış = Math.min(KAÇINMA_BAKIŞI, a.sıradakiNoktayaUzaklık + çap);
+      let enYakınİleri = Infinity;
+      let kaçışYanı = 0;
+
+      for (const b of this.birimler) {
+        if (b === a) continue;
+        const rx = b.x - a.x;
+        const rz = b.z - a.z;
+        const ileri = rx * yön.x + rz * yön.z;
+        if (ileri <= 0.05 || ileri > bakış) continue;
+        // Yürüme yönüne dik eksende (sol pozitif) b'nin konumu.
+        const yanal = -rx * yön.z + rz * yön.x;
+        if (Math.abs(yanal) > çap + 0.1) continue;
+        const bYönü = b.gidişYönü;
+        if (bYönü && bYönü.x * yön.x + bYönü.z * yön.z > 0.5) continue;
+        if (ileri < enYakınİleri) {
+          enYakınİleri = ileri;
+          // b solda ya da tam öndeyse sağa, sağdaysa sola kaçılır.
+          kaçışYanı = yanal < -0.04 ? 1 : -1;
+        }
+      }
+      if (kaçışYanı === 0) continue;
+      const güç = (1 - enYakınİleri / KAÇINMA_BAKIŞI) * a.hız * dt * KAÇINMA_GÜCÜ;
+      this.it(a, -yön.z * kaçışYanı * güç, yön.x * kaçışYanı * güç);
+    }
+  }
+
+  /**
+   * Üst üste binen birimleri birbirinden uzaklaştırır. Kim ne kadar yol
+   * verir `esneklik` belirler: çalışan köylü yerinden oynamaz, duran birim
+   * biraz kayar, yürüyen birim çarptığının etrafından süzülür.
    * Birim sayısı yüzleri geçmediği sürece ikili karşılaştırma yeterince hızlıdır.
    */
   private itişmeleriÇöz(): void {
@@ -71,13 +124,15 @@ export class BirimYöneticisi {
         if (mesafeKare >= enAzMesafe * enAzMesafe) continue;
 
         const mesafe = Math.sqrt(mesafeKare) || 1e-3;
-        const örtüşme = (enAzMesafe - mesafe) * 0.5;
+        const örtüşme = enAzMesafe - mesafe;
         // Tam üst üste duranlar için kimlikten türeyen sabit bir yön kullanılır.
         const yx = mesafeKare > 1e-6 ? dx / mesafe : Math.cos(a.kimlik);
         const yz = mesafeKare > 1e-6 ? dz / mesafe : Math.sin(a.kimlik);
-        const aPayı = a.hareketEdiyorMu === b.hareketEdiyorMu ? 0.5 : a.hareketEdiyorMu ? 0.8 : 0.2;
-        this.it(a, -yx * örtüşme * 2 * aPayı, -yz * örtüşme * 2 * aPayı);
-        this.it(b, yx * örtüşme * 2 * (1 - aPayı), yz * örtüşme * 2 * (1 - aPayı));
+        const ea = esneklik(a);
+        const eb = esneklik(b);
+        const aPayı = ea + eb > 0 ? ea / (ea + eb) : 0.5;
+        this.it(a, -yx * örtüşme * aPayı, -yz * örtüşme * aPayı);
+        this.it(b, yx * örtüşme * (1 - aPayı), yz * örtüşme * (1 - aPayı));
       }
     }
   }
@@ -91,4 +146,15 @@ export class BirimYöneticisi {
       birim.z = yeniZ;
     }
   }
+}
+
+/** Yürüyen birimin önüne ne kadar ileri baktığı (karo). */
+const KAÇINMA_BAKIŞI = 1.1;
+/** Yandan dolaşırken yürüme hızının ne kadarıyla yana kayıldığı. */
+const KAÇINMA_GÜCÜ = 0.9;
+
+/** Bir birimin itişmede ne kadar yol verdiği: 0 hiç kıpırdamaz, 1 tamamen kayar. */
+function esneklik(birim: Birim): number {
+  if (birim.görev?.aşama === "topluyor") return 0;
+  return birim.hareketEdiyorMu ? 1 : 0.35;
 }
