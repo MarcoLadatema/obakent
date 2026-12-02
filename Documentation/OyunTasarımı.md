@@ -59,9 +59,42 @@ Oyuncunun merkez binasıdır; 3 × 3 karo kaplar.
 - **Nüfus:** her oba 20 nüfus sağlar. Sınır doluyken üretim bekler.
 - Oba seçiliyken sağ tık **toplanma noktası** koyar. Toplanma noktası bir kaynaksa yeni köylü doğrudan toplamaya başlar.
 
+## Binalar
+
+Taş Devri'nde üç bina kurulur. Sonraki çağların binaları 4. fazda eklenir.
+
+| Bina  | Alan  | Bedel             | Kurma süresi | Görevi                                                       |
+| ----- | ----- | ----------------- | ------------ | ------------------------------------------------------------ |
+| Oba   | 3 × 3 | 200 odun, 100 taş | 60 sn        | Köylü üretir, kaynak bırakılır, 20 nüfus, bölgeyi sahiplenir |
+| Çadır | 2 × 2 | 40 odun           | 15 sn        | 5 nüfus                                                      |
+| Ambar | 2 × 2 | 80 odun           | 25 sn        | Kaynak bırakılır                                             |
+
+**Kurma akışı:**
+
+- Köylü seçiliyken panelde bina düğmeleri görünür. Kısayollar klavyedeki yerlerine göre seçilir: `Z` çadır, `X` ambar, `C` oba.
+- Bina seçilince imlecin altında yarı saydam bir hayalet belirir: kurulabilecek yerde yeşil, kurulamayacak yerde kırmızıdır.
+- Sol tık temeli koyar. `Shift` basılıysa aynı binadan bir tane daha koymak için hayalet kalır. Sağ tık ya da `Esc` vazgeçer.
+- Bedel temel konunca düşer. Temel karoları hemen kapatır; içinde kalan birimler en yakın boş karoya çıkar, yolu temelden geçen birimler yeni yol bulur.
+- Seçili köylüler temele yürür ve kurar. Tek köylü binayı tablodaki sürede bitirir; her ek köylü hızı tek köylünün %60'ı kadar artırır (2 köylü 1,6 kat, 3 köylü 2,2 kat).
+- Köylü seçiliyken kendi temeline sağ tıklamak köylüleri kurmaya yollar.
+- Temel bitince kuranlar 8 karo içindeki yarım kalmış başka bir temele geçer. Yoksa ambarı kuranlar ambarın yakınındaki en yakın kaynağı toplamaya başlar; diğerleri boşta kalır.
+- Temel seçilince ilerlemesi görünür. Panelden ya da `Delete` tuşuyla iptal edilebilir; yapılmamış kısmın bedeli geri verilir (yarısı yapılmış temel bedelin yarısını geri verir, aşağı yuvarlanır).
+- Bitmiş bina bu fazda yıkılamaz; yıkım savaşla birlikte 5. fazda gelir.
+- Temel nüfus vermez, kaynak kabul etmez, köylü üretmez. Bunların hepsi bina bitince başlar.
+
+**Yerleşim kuralları:** binanın bütün karoları haritanın içinde, su olmayan, kaynak ve bina bulunmayan karolar olmalıdır. Binalar birbirine bitişik kurulabilir.
+
 ## Bölgeler
 
-Harita birkaç bölgeye ayrılır (küçük haritada 7–9). Bir bölgeye **oba** kuran oyuncu orayı sahiplenir. Bölge içinde yalnızca sahibi bina kurabilir.
+Harita 7–9 bölgeye ayrılır. Su karoları hiçbir bölgeye ait değildir.
+
+- **Üretim:** iki başlangıç noktası birer bölgenin merkezidir. Kalan merkezler ayna simetrisiyle çift olarak seçilir (bir merkez ve haritanın ortasına göre karşılığı); haritanın ortası kuruysa oraya da bir merkez konabilir. Her kara karosu en yakın merkezin bölgesine girer. Çok küçük kalan bölge silinir ve karoları komşulara dağıtılır. Aynı tohum aynı bölgeleri verir.
+- **Sahiplik:** bir bölgede obası (temel de sayılır) olan taraf o bölgenin sahibidir. Oba iptal edilir ya da yıkılırsa bölge sahipsiz kalır.
+- **Oba** yalnızca sahipsiz bir bölgeye kurulur ve bütün karoları aynı bölgede olmalıdır. Böylece her bölgede en fazla bir oba olur.
+- **Çadır ve ambar** yalnızca sahibi olunan bölgeye kurulur; bütün karoları o bölgededir.
+- Bölge sınırları zeminde ince şeritlerle çizilir. Şerit sınırın iki yanında ayrı boyanır: sahipli bölgenin yanı sahibin renginde, sahipsiz bölgenin yanı açık renktedir.
+- Üst şeritte oyuncunun sahip olduğu bölge sayısı görünür ("Bölge 1/8").
+- Kurulamayan yere tıklanınca nedeni kısa bir uyarıyla söylenir: engel var, bölge senin değil, bu bölgede zaten oba var, kaynak yetmiyor.
 
 **Zafer koşulları** (hangisi önce gerçekleşirse):
 
@@ -70,7 +103,7 @@ Harita birkaç bölgeye ayrılır (küçük haritada 7–9). Bir bölgeye **oba*
 
 ## Yapay zekâ
 
-5. faza kadar rakip yalnızca geçici bir kuralla oynar: boşta kalan köylüleri birkaç saniyede bir, hazinede en az olan kaynağın en yakın karosuna gönderilir (`src/oyun/rakipYerTutucusu.ts`). Gerçek yapay zekâ gelince bu kural silinir.
+5. faza kadar rakip yalnızca geçici bir kuralla oynar: boşta kalan köylüleri birkaç saniyede bir, hazinede en az olan kaynağın en yakın karosuna gönderilir (`src/oyun/rakipYerTutucusu.ts`). Rakip bu sürede bina kurmaz. Gerçek yapay zekâ gelince bu kural silinir.
 
 Zorluk seviyesi yapay zekânın hızını, ekonomi verimliliğini ve saldırganlığını değiştirir; hile (bedava kaynak) yalnızca Zor seviyede ve küçük ölçüde kullanılır.
 
@@ -103,7 +136,7 @@ Oyun kendi deposunda yaşar. Kişisel site (`MarcoLadatema.github.io`) yalnızca
 | --- | ---------------------------------------------------------------------- | ----- |
 | 1   | İskelet, yayın hattı, rastgele harita, kamera, birim seçme ve yürütme  | ✅    |
 | 2   | Ekonomi: kaynak toplama, oba, köylü üretimi, arayüzde kaynak sayaçları | ✅    |
-| 3   | Bina kurma ve bölgeler                                                 |       |
+| 3   | Bina kurma ve bölgeler                                                 | ✅    |
 | 4   | Çağ atlama                                                             |       |
 | 5   | Savaş ve yapay zekâ rakip, zafer koşulları, zorluk seviyeleri          |       |
 | 6   | CC0 modeller, ses efektleri, müzik                                     |       |

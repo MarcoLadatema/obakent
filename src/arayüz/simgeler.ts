@@ -1,3 +1,4 @@
+import type { BinaTürü } from "../binalar/bina";
 import type { KaynakCinsi } from "../ekonomi/kaynak";
 
 /**
@@ -36,3 +37,28 @@ export const KÖYLÜ_SİMGESİ = çerçeve(
    <ellipse cx="10" cy="7" rx="5.2" ry="1.3" fill="#e8c25c"/>
    <path d="M7.4 7c.3-2 1.2-3 2.6-3s2.3 1 2.6 3Z" fill="#e8c25c"/>`,
 );
+
+export const BÖLGE_SİMGESİ = çerçeve(
+  `<rect x="4" y="2.5" width="1.6" height="15" rx=".8" fill="#8a5a3b"/>
+   <path d="M5.6 3.5h10l-2.6 3.6 2.6 3.6h-10Z" fill="#3d7be0"/>`,
+);
+
+export const BİNA_SİMGELERİ: Record<BinaTürü, string> = {
+  oba: çerçeve(
+    `<path d="M2 15.5h16" stroke="#c9a46a" stroke-width="2" stroke-linecap="round"/>
+     <rect x="4.2" y="10" width="11.6" height="5" fill="#f3ead6"/>
+     <path d="M3 10.5 10 3.5l7 7Z" fill="#3d7be0"/>
+     <rect x="8.6" y="11.5" width="2.8" height="3.5" fill="#8a5a3b"/>`,
+  ),
+  çadır: çerçeve(
+    `<path d="M2.5 16 10 4l7.5 12Z" fill="#e6d3ae"/>
+     <path d="M10 4l3.4 12H6.6Z" fill="#3d7be0"/>
+     <path d="M10 10.5 11.6 16H8.4Z" fill="#6b4a32"/>`,
+  ),
+  ambar: çerçeve(
+    `<rect x="3.5" y="9" width="13" height="7.5" fill="#b07a4f"/>
+     <path d="M2 9.5 10 4l8 5.5Z" fill="#8a5a3b"/>
+     <path d="M3.5 12h13M3.5 14.3h13" stroke="#8a5a3b" stroke-width=".7"/>
+     <rect x="8.4" y="11" width="3.2" height="5.5" fill="#6b4a32"/>`,
+  ),
+};

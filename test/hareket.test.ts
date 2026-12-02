@@ -1,3 +1,4 @@
+import { toplamaGörevi } from "../src/ekonomi/toplama";
 import { describe, expect, it } from "vitest";
 import { BİRİM_YARIÇAPI, type Birim } from "../src/birimler/birim";
 import { Harita } from "../src/dünya/harita";
@@ -18,7 +19,7 @@ function ilerlet(oyun: Oyun, süre: number, gözlemci?: () => void, adım = 0.05
 }
 
 const kaynağaUzaklık = (b: Birim) =>
-  Math.hypot(b.x - (b.görev!.kaynak.x + 0.5), b.z - (b.görev!.kaynak.z + 0.5));
+  Math.hypot(b.x - (toplamaGörevi(b)!.kaynak.x + 0.5), b.z - (toplamaGörevi(b)!.kaynak.z + 0.5));
 
 describe("Toplama konumu", () => {
   it("köylü kaynağın dibindeki duruş yerine varmadan toplamaya başlamaz", () => {
@@ -43,7 +44,7 @@ describe("Toplama konumu", () => {
     const köylüler = oyun.birimYöneticisi.kümeHalindeEkle("köylü", 0, { x: 10, z: 12 }, 2);
     oyun.toplamayaGönder(köylüler, { x: 15, z: 12 });
     // İkisi aynı kaynağa gider (kalabalık değil, dağıtılmaz).
-    expect(köylüler.every((k) => k.görev!.kaynak.x === 15)).toBe(true);
+    expect(köylüler.every((k) => toplamaGörevi(k)!.kaynak.x === 15)).toBe(true);
 
     ilerlet(oyun, 6);
     const [a, b] = köylüler as [Birim, Birim];

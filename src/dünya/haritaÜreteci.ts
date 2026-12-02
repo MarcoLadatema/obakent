@@ -1,5 +1,6 @@
 import { Gürültü } from "../çekirdek/gürültü";
 import { Rastgele } from "../çekirdek/rastgele";
+import { bölgeleriÜret } from "./bölgeÜreteci";
 import { Harita, type KaroKonumu, type KaynakTürü } from "./harita";
 
 export interface HaritaAyarları {
@@ -105,6 +106,8 @@ function tekHaritaÜret(tohum: number, { genişlik, derinlik }: HaritaAyarları)
     kaynakKoy(harita, b.x - dx, b.z - dz, tür);
   }
 
+  // 4) Bölgeler.
+  bölgeleriÜret(harita);
   return harita;
 }
 

@@ -1,20 +1,23 @@
 import "./stil.css";
 import { Çevirmen, dilBelirle } from "./arayüz/çeviri";
-import { Hud, mobilUyarısınıKur, type HudEylemleri } from "./arayüz/hud";
-import type { Bina } from "./binalar/bina";
+import { Hud, KURMA_TUŞLARI, mobilUyarısınıKur, type HudEylemleri } from "./arayüz/hud";
+import { KURULABİLİR_BİNALAR, type Bina } from "./binalar/bina";
 import type { Takım } from "./birimler/birim";
 import { yeniTohum } from "./çekirdek/rastgele";
 import { haritaÜret } from "./dünya/haritaÜreteci";
 import { KameraDenetleyici } from "./girdi/kameraDenetleyici";
 import { SeçimDenetleyici } from "./girdi/seçimDenetleyici";
+import { YerleştirmeDenetleyici } from "./girdi/yerleştirmeDenetleyici";
 import { Oyun } from "./oyun/oyun";
 import { rakibinBoştakileriniİşeKoş } from "./oyun/rakipYerTutucusu";
 import { BinaGörünümü } from "./sahne/binaGörünümü";
 import { BirimGörünümü } from "./sahne/birimGörünümü";
+import { BölgeGörünümü } from "./sahne/bölgeGörünümü";
 import { HaritaGörünümü } from "./sahne/haritaGörünümü";
 import { HedefİşaretiGösterici } from "./sahne/hedefİşareti";
 import { KaynakHalkası } from "./sahne/kaynakHalkası";
 import { sahneKur } from "./sahne/sahneKurulumu";
+import { YerleştirmeHayaleti } from "./sahne/yerleştirmeHayaleti";
 
 /** Başlangıçta her tarafın sahip olduğu köylü sayısı. */
 const BAŞLANGIÇ_KÖYLÜ_SAYISI = 6;
@@ -55,9 +58,13 @@ function başlat(): void {
   const birimGörünümü = new BirimGörünümü(harita);
   const işaret = new HedefİşaretiGösterici();
   const kaynakHalkası = new KaynakHalkası(harita);
+  const bölgeGörünümü = new BölgeGörünümü(harita);
+  const hayalet = new YerleştirmeHayaleti(harita);
   sahne.add(
     haritaGörünümü.grup,
+    bölgeGörünümü.şeritler,
     binaGörünümü.grup,
+    hayalet.grup,
     birimGörünümü.grup,
     işaret.grup,
     kaynakHalkası.halka,
@@ -66,6 +73,9 @@ function başlat(): void {
   const kameraDenetleyici = new KameraDenetleyici(kamera, çizici.domElement, harita);
   kameraDenetleyici.odakla(oyuncuBaşlangıcı);
   const seçim = new SeçimDenetleyici(çizici.domElement, kamera, oyun, işaret, seçimKutusu);
+  const yerleştirme = new YerleştirmeDenetleyici(çizici.domElement, oyun, seçim, hayalet, (sonuç) =>
+    hud.uyar(`uyarı.${sonuç}`),
+  );
 
   let boştakiSırası = 0;
   const eylemler: HudEylemleri = {
@@ -86,6 +96,11 @@ function başlat(): void {
       else if (sonuç === "sıraDolu") hud.uyar("uyarı.sıraDolu");
     },
     üretimiİptalEt: (bina, sıra) => oyun.üretimiİptalEt(bina, sıra),
+    yerleştirmeyeBaşla: (tür) => yerleştirme.başla(tür),
+    temeliİptalEt: (bina) => {
+      oyun.temeliİptalEt(bina);
+      seçim.temizle();
+    },
   };
   const hud = new Hud(çevirmen, oyun, eylemler);
   mobilUyarısınıKur();
@@ -97,8 +112,15 @@ function başlat(): void {
     if (o.ctrlKey || o.metaKey || o.altKey) return;
     switch (o.code) {
       case "Escape":
-        seçim.temizle();
+        // Önce yerleştirme kipi kapanır, ikinci basışta seçim temizlenir.
+        if (yerleştirme.yerleştirilen) yerleştirme.vazgeç();
+        else seçim.temizle();
         break;
+      case "Delete": {
+        const bina = seçim.seçim.bina;
+        if (bina && !bina.tamamlandı) eylemler.temeliİptalEt(bina);
+        break;
+      }
       case "Period":
       case "NumpadDecimal":
         eylemler.boştakiniSeç();
@@ -112,13 +134,21 @@ function başlat(): void {
         if (bina && !o.repeat) eylemler.köylüÜret(bina);
         break;
       }
+      default: {
+        // Z, X, C: köylü seçiliyken bina yerleştirmeye başlar.
+        const tür = KURULABİLİR_BİNALAR.find((t) => KURMA_TUŞLARI[t].kod === o.code);
+        const köylüVar = [...seçim.seçim.birimler].some((b) => b.tür === "köylü");
+        if (tür && köylüVar && !o.repeat) eylemler.yerleştirmeyeBaşla(tür);
+      }
     }
   });
 
   // Yalnızca geliştirme sunucusunda: tarayıcı testleri oyunu doğrudan sürebilsin.
   // Üretim derlemesinde bu blok tamamen silinir.
   if (import.meta.env.DEV) {
-    Object.assign(window, { obakent: { oyun, kamera, seçim, harita, kameraDenetleyici } });
+    Object.assign(window, {
+      obakent: { oyun, kamera, seçim, harita, kameraDenetleyici, yerleştirme },
+    });
   }
 
   let öncekiZaman = performance.now();
@@ -136,10 +166,12 @@ function başlat(): void {
     }
     kameraDenetleyici.güncelle(dt);
     işaret.güncelle(dt);
+    yerleştirme.güncelle();
+    bölgeGörünümü.güncelle(oyun.bölgeSahipleri());
     binaGörünümü.güncelle(oyun.binalar, seçim.seçim.bina, zaman);
     kaynakHalkası.güncelle(seçim.seçim.kaynak);
     birimGörünümü.güncelle(oyun.birimler, seçim.seçim.birimler, dt, zaman);
-    hud.güncelle(seçim.seçim);
+    hud.güncelle(seçim.seçim, yerleştirme.yerleştirilen);
     çizici.render(sahne, kamera);
   });
 }

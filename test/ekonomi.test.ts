@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Harita } from "../src/dünya/harita";
 import { Hazine } from "../src/ekonomi/kaynak";
-import { TAŞIMA_KAPASİTESİ } from "../src/ekonomi/toplama";
+import { TAŞIMA_KAPASİTESİ, toplamaGörevi } from "../src/ekonomi/toplama";
 import { BAŞLANGIÇ_KAYNAKLARI, Oyun } from "../src/oyun/oyun";
 
 /** Oyunu `süre` saniye boyunca küçük adımlarla ilerletir. */
@@ -87,7 +87,7 @@ describe("Oba", () => {
     oyun.toplanmaNoktasıKoy(oba, { x: 15, z: 10 });
     oyun.üretimeEkle(oba);
     ilerlet(oyun, 10.2);
-    expect(oyun.birimler[0]!.görev?.cins).toBe("yiyecek");
+    expect(toplamaGörevi(oyun.birimler[0]!)?.cins).toBe("yiyecek");
   });
 });
 
@@ -117,7 +117,7 @@ describe("Toplama", () => {
     ilerlet(oyun, 12);
     expect(oyun.harita.kaynak(16, 10)).toBeNull();
     expect(oyun.harita.geçilebilirMi(16, 10)).toBe(true);
-    expect(köylü.görev?.kaynak).toEqual({ x: 17, z: 13 });
+    expect(toplamaGörevi(köylü)?.kaynak).toEqual({ x: 17, z: 13 });
   });
 
   it("yakında kaynak kalmayınca yükünü bırakıp boşa çıkar", () => {
@@ -139,7 +139,9 @@ describe("Toplama", () => {
     for (let x = 14; x <= 17; x++) oyun.harita.kaynakYerleştir(x, 3, "ağaç");
     const köylüler = oyun.birimYöneticisi.kümeHalindeEkle("köylü", 0, { x: 15, z: 6 }, 6);
     expect(oyun.toplamayaGönder(köylüler, { x: 15, z: 3 })).toBe(6);
-    const hedefler = new Set(köylüler.map((k) => `${k.görev!.kaynak.x},${k.görev!.kaynak.z}`));
+    const hedefler = new Set(
+      köylüler.map((k) => `${toplamaGörevi(k)!.kaynak.x},${toplamaGörevi(k)!.kaynak.z}`),
+    );
     expect(hedefler.size).toBe(3);
   });
 
@@ -184,7 +186,7 @@ describe("Rakip yer tutucusu", () => {
     const oyuncu = oyun.birimYöneticisi.ekle("köylü", 0, { x: 9.5, z: 8.5 });
 
     expect(rakibinBoştakileriniİşeKoş(oyun)).toBe(1);
-    expect(rakip.görev?.kaynak).toEqual({ x: 22, z: 22 });
+    expect(toplamaGörevi(rakip)?.kaynak).toEqual({ x: 22, z: 22 });
     expect(oyuncu.görev).toBeNull();
   });
 });

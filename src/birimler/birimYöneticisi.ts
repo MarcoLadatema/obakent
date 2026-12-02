@@ -155,6 +155,7 @@ const KAÇINMA_GÜCÜ = 0.9;
 
 /** Bir birimin itişmede ne kadar yol verdiği: 0 hiç kıpırdamaz, 1 tamamen kayar. */
 function esneklik(birim: Birim): number {
-  if (birim.görev?.aşama === "topluyor") return 0;
+  const aşama = birim.görev?.aşama;
+  if (aşama === "topluyor" || aşama === "kuruyor") return 0;
   return birim.hareketEdiyorMu ? 1 : 0.35;
 }

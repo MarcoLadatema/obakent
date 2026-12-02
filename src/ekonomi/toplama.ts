@@ -21,15 +21,15 @@ export const TOPLAMA_HIZI: Record<KaynakCinsi, number> = {
 const YER_KAYMASI = 0.24;
 const YER_KAYMASI_KÖŞEGEN = 0.36;
 /** Köylü duruş yerine bu kadar yaklaşınca varmış sayılır. */
-const VARIŞ_PAYI = 0.12;
-/** Çalışan köylü yerinden bu kadar uzaklaşırsa toplamayı bırakıp geri yürür. */
-const YERDEN_KOPMA = 0.3;
+export const VARIŞ_PAYI = 0.12;
+/** Çalışan köylü yerinden bu kadar uzaklaşırsa işi bırakıp geri yürür. */
+export const YERDEN_KOPMA = 0.3;
 /** Köylü, binanın kenarına bu kadar yaklaşınca yükünü bırakır. */
 const BIRAKMA_ERİŞİMİ = 0.85;
 /** Kaynak tükenince yenisi bu yarıçap içinde aranır. */
 const YENİ_KAYNAK_YARIÇAPI = 9;
 /** Yol bulunamazsa yeniden denemeden önce beklenecek süre (saniye). */
-const YENİDEN_DENEME_SÜRESİ = 1;
+export const YENİDEN_DENEME_SÜRESİ = 1;
 /** Ulaşılamayan bir kaynak için kaç kez denendikten sonra başka kaynağa geçileceği. */
 const EN_FAZLA_DENEME = 3;
 
@@ -44,6 +44,7 @@ export interface DuruşYeri {
 }
 
 export interface ToplamaGörevi {
+  tür: "toplama";
   kaynak: KaroKonumu;
   cins: KaynakCinsi;
   aşama: ToplamaAşaması;
@@ -56,6 +57,11 @@ export interface ToplamaGörevi {
   denemeler: number;
   /** Yakında aynı türden kaynak kalmadı; yük bırakılınca köylü boşa çıkar. */
   kaynakKalmadı: boolean;
+}
+
+/** Birimin işi toplamaysa o görev, değilse `null`. */
+export function toplamaGörevi(birim: Birim): ToplamaGörevi | null {
+  return birim.görev?.tür === "toplama" ? birim.görev : null;
 }
 
 /** Toplama mantığının oyundan ihtiyaç duyduğu her şey. */
@@ -79,6 +85,7 @@ export function toplamayaBaşlat(birim: Birim, harita: Harita, karo: KaroKonumu)
   if (birim.taşınan && birim.taşınan.cins !== cins) birim.taşınan = null;
   birim.dur();
   birim.görev = {
+    tür: "toplama",
     kaynak: { ...karo },
     cins,
     aşama: "kaynağaGidiyor",
@@ -99,16 +106,20 @@ export function toplamayaBaşlat(birim: Birim, harita: Harita, karo: KaroKonumu)
 export function bırakmayaYolla(birim: Birim): boolean {
   if (!birim.taşınan || birim.taşınan.miktar === 0) return false;
   birim.dur();
-  birim.görev ??= {
-    kaynak: birim.karo,
-    cins: birim.taşınan.cins,
-    aşama: "bırakmayaGidiyor",
-    yer: null,
-    birikim: 0,
-    bekleme: 0,
-    denemeler: 0,
-    kaynakKalmadı: true,
-  };
+  // Kurma gibi başka bir işi olan köylü yükü bırakınca boşa çıkar.
+  if (birim.görev?.tür !== "toplama") {
+    birim.görev = {
+      tür: "toplama",
+      kaynak: birim.karo,
+      cins: birim.taşınan.cins,
+      aşama: "bırakmayaGidiyor",
+      yer: null,
+      birikim: 0,
+      bekleme: 0,
+      denemeler: 0,
+      kaynakKalmadı: true,
+    };
+  }
   birim.görev.aşama = "bırakmayaGidiyor";
   return true;
 }
@@ -116,7 +127,7 @@ export function bırakmayaYolla(birim: Birim): boolean {
 /** Bir köylünün toplama işini bir kare ilerletir. */
 export function toplamaGüncelle(ortam: ToplamaOrtamı, birim: Birim, dt: number): void {
   const görev = birim.görev;
-  if (!görev) return;
+  if (görev?.tür !== "toplama") return;
   if (görev.bekleme > 0) görev.bekleme -= dt;
   const { harita } = ortam;
 
@@ -312,8 +323,8 @@ function yerAdayları(ortam: ToplamaOrtamı, birim: Birim, görev: ToplamaGörev
   return adaylar;
 }
 
-/** Başka köylülerin duruş yeri olarak tuttuğu karolar ("x,z"). */
-function tutulanYerler(ortam: ToplamaOrtamı, birim: Birim): Set<string> {
+/** Başka köylülerin (toplayan ya da kuran) duruş yeri olarak tuttuğu karolar ("x,z"). */
+export function tutulanYerler(ortam: ToplamaOrtamı, birim: Birim): Set<string> {
   const tutulan = new Set<string>();
   for (const b of ortam.birimler) {
     if (b === birim || !b.görev?.yer) continue;
@@ -322,7 +333,8 @@ function tutulanYerler(ortam: ToplamaOrtamı, birim: Birim): Set<string> {
   return tutulan;
 }
 
-function yolUzunluğu(birim: Birim, yol: KaroKonumu[]): number {
+/** Birimin bulunduğu yerden karo yolunun sonuna kadar yürüyeceği uzunluk. */
+export function yolUzunluğu(birim: Birim, yol: KaroKonumu[]): number {
   let uzunluk = 0;
   let önceki = { x: birim.x, z: birim.z };
   for (const k of yol) {
@@ -421,10 +433,12 @@ function binayaYolAta(harita: Harita, birim: Birim, bina: Bina): boolean {
   return false;
 }
 
+/** Köylünün yükünü bırakabileceği en yakın bitmiş oba ya da ambar. */
 function enYakınBina(ortam: ToplamaOrtamı, birim: Birim): Bina | null {
   let enYakın: Bina | null = null;
   let enYakınUzaklık = Infinity;
   for (const bina of ortam.takımınBinaları(birim.takım)) {
+    if (!bina.bırakmaYeriMi) continue;
     const mesafe = bina.uzaklık(birim);
     if (mesafe < enYakınUzaklık) {
       enYakın = bina;

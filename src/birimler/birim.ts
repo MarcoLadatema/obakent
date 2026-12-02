@@ -1,5 +1,6 @@
 import type { Harita, KaroKonumu } from "../dünya/harita";
 import type { KaynakCinsi } from "../ekonomi/kaynak";
+import type { KurmaGörevi } from "../binalar/kurma";
 import type { ToplamaGörevi } from "../ekonomi/toplama";
 
 export type BirimTürü = "köylü";
@@ -11,6 +12,9 @@ export interface DünyaNoktası {
   x: number;
   z: number;
 }
+
+/** Bir köylünün süren işi. */
+export type Görev = ToplamaGörevi | KurmaGörevi;
 
 /** Bir köylünün sırtındaki kaynak. */
 export interface Yük {
@@ -35,8 +39,8 @@ export class Birim {
   readonly hız = 2.4;
   /** Sıradaki ara noktalar; boşsa birim duruyordur. */
   private yol: DünyaNoktası[] = [];
-  /** Köylünün süren toplama işi; boşsa köylü boştadır ya da yalnızca yürüyordur. */
-  görev: ToplamaGörevi | null = null;
+  /** Köylünün süren işi (toplama ya da kurma); boşsa köylü boştadır ya da yalnızca yürüyordur. */
+  görev: Görev | null = null;
   taşınan: Yük | null = null;
 
   constructor(
@@ -128,6 +132,16 @@ export class Birim {
       if (!yakın && !doğruAçıkMı(harita, this, sonraki)) return;
       this.yol.shift();
     }
+  }
+
+  /** Kalan yol, bulunduğu yerden itibaren yeni kapanan bir karodan geçiyor mu? */
+  yoluKesildiMi(harita: Harita): boolean {
+    let önceki: DünyaNoktası = { x: this.x, z: this.z };
+    for (const nokta of this.yol) {
+      if (!doğruAçıkMı(harita, önceki, nokta)) return true;
+      önceki = nokta;
+    }
+    return false;
   }
 
   /** Yolun son noktası (varış); duruyorsa `null`. */

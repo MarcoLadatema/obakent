@@ -31,8 +31,8 @@ export interface Seçim {
  * Fareyle seçim ve komut:
  * - sol tık birim, bina ya da (incelemek için) kaynak seçer; sürükleme kutu içindeki birimleri seçer,
  *   çift tık ekrandaki bütün köylüleri seçer, Shift seçime ekler;
- * - sağ tık bağlama göre yürütür, kaynak toplatır, yük bıraktırır
- *   ya da (bina seçiliyse) toplanma noktası koyar.
+ * - sağ tık bağlama göre yürütür, kaynak toplatır, temel kurdurur, yük bıraktırır
+ *   ya da (oba seçiliyse) toplanma noktası koyar.
  * Yalnızca oyuncunun (takım 0) birim ve binaları seçilebilir.
  */
 export class SeçimDenetleyici {
@@ -174,8 +174,12 @@ export class SeçimDenetleyici {
     const y = harita.zeminYüksekliği(nokta.x, nokta.z);
 
     if (this.seçiliBina) {
-      this.oyun.toplanmaNoktasıKoy(this.seçiliBina, karo);
-      this.işaret.göster(karo.x + 0.5, y, karo.z + 0.5, İŞ_RENGİ);
+      // Toplanma noktası yalnızca köylü üreten bitmiş binada anlamlıdır.
+      const b = this.seçiliBina;
+      if (b.tamamlandı && b.bilgi.üretim) {
+        this.oyun.toplanmaNoktasıKoy(b, karo);
+        this.işaret.göster(karo.x + 0.5, y, karo.z + 0.5, İŞ_RENGİ);
+      }
       return;
     }
     if (this.seçiliBirimler.size === 0) return;
@@ -189,15 +193,22 @@ export class SeçimDenetleyici {
     }
     const bina = this.oyun.binaBul(harita.binaKimliği(karo.x, karo.z));
     if (bina && bina.takım === 0) {
-      if (this.oyun.bırakmayaGönder(birimler) > 0)
-        this.işaret.göster(nokta.x, y, nokta.z, İŞ_RENGİ);
-      return;
+      if (!bina.tamamlandı) {
+        if (this.oyun.kurmayaGönder(birimler, bina) > 0)
+          this.işaret.göster(nokta.x, y, nokta.z, İŞ_RENGİ);
+        return;
+      }
+      if (bina.bırakmaYeriMi) {
+        if (this.oyun.bırakmayaGönder(birimler) > 0)
+          this.işaret.göster(nokta.x, y, nokta.z, İŞ_RENGİ);
+        return;
+      }
     }
     if (this.oyun.yürüt(birimler, karo) > 0) this.işaret.göster(nokta.x, y, nokta.z, YÜRÜ_RENGİ);
   }
 
   /** Ekran noktasının altındaki zemin noktası (y = 0 düzlemiyle kesişim). */
-  private zemindekiNokta(ekranX: number, ekranY: number): Vector3 | null {
+  zemindekiNokta(ekranX: number, ekranY: number): Vector3 | null {
     const kutu = this.tuval.getBoundingClientRect();
     const ndc = new Vector2(
       ((ekranX - kutu.left) / kutu.width) * 2 - 1,
