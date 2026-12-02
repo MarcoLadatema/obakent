@@ -87,13 +87,12 @@ function tekHaritaÜret(tohum: number, { genişlik, derinlik }: HaritaAyarları)
       const başlangıcaUzaklık = Math.min(uzaklık({ x, z }, a), uzaklık({ x, z }, b));
       if (başlangıcaUzaklık < 7) continue;
 
-      const i = harita.indeks(x, z);
       if (ormanGürültüsü.katmanlı(x / 8, z / 8) > 0.6) {
-        harita.kaynaklar[i] = "ağaç";
+        harita.kaynakYerleştir(x, z, "ağaç");
       } else if (taşGürültüsü.katmanlı(x / 5, z / 5) > 0.74) {
-        harita.kaynaklar[i] = "taş";
+        harita.kaynakYerleştir(x, z, "taş");
       } else if (rastgele.sonraki() < 0.006) {
-        harita.kaynaklar[i] = "çalı";
+        harita.kaynakYerleştir(x, z, "çalı");
       }
     }
   }
@@ -145,9 +144,8 @@ function başlangıçKaynakları(rastgele: Rastgele): KaynakYerleşimi[] {
 function kaynakKoy(harita: Harita, x: number, z: number, tür: KaynakTürü): void {
   if (!harita.içindeMi(x, z)) return;
   if (harita.arazi(x, z) === "su") return;
-  const i = harita.indeks(x, z);
-  harita.araziler[i] = "çimen";
-  harita.kaynaklar[i] = tür;
+  harita.araziler[harita.indeks(x, z)] = "çimen";
+  harita.kaynakYerleştir(x, z, tür);
 }
 
 function uzaklık(p: KaroKonumu, q: KaroKonumu): number {

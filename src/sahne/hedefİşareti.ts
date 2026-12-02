@@ -14,9 +14,10 @@ export class HedefİşaretiGösterici {
   readonly grup = new Group();
   private readonly etkinler: Etkin[] = [];
 
-  göster(x: number, y: number, z: number): void {
+  /** Beyaz: yürü; sarı: topla ya da yük bırak. */
+  göster(x: number, y: number, z: number, renk = "#ffffff"): void {
     const malzeme = new MeshBasicMaterial({
-      color: "#ffffff",
+      color: renk,
       transparent: true,
       depthWrite: false,
     });

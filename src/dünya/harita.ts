@@ -4,10 +4,20 @@ export type Arazi = "çimen" | "kum" | "su";
 /** Bir karonun üzerinde duran kaynak. Kaynak bulunan karodan geçilemez. */
 export type KaynakTürü = "ağaç" | "taş" | "çalı";
 
+/** Bir kaynak karosunun başlangıçtaki miktarı. */
+export const KAYNAK_MİKTARI: Record<KaynakTürü, number> = {
+  ağaç: 80,
+  taş: 150,
+  çalı: 100,
+};
+
 export interface KaroKonumu {
   x: number;
   z: number;
 }
+
+/** Bir karodaki kaynak miktarı değişince çağrılır; `kalan` 0 ise kaynak tükenmiştir. */
+export type KaynakDinleyicisi = (x: number, z: number, kalan: number, tür: KaynakTürü) => void;
 
 /**
  * Oyun haritası: karolardan oluşan bir ızgara.
@@ -19,9 +29,13 @@ export interface KaroKonumu {
 export class Harita {
   readonly araziler: Arazi[];
   readonly kaynaklar: (KaynakTürü | null)[];
+  readonly kaynakMiktarları: Uint16Array;
+  /** Karoyu kaplayan binanın kimliği; 0 ise karoda bina yoktur. */
+  readonly binaKimlikleri: Int32Array;
   /** Karonun üst yüzeyinin yüksekliği; yalnızca görsel çeşitlilik içindir. */
   readonly yükseklikler: Float32Array;
   readonly başlangıçNoktaları: KaroKonumu[] = [];
+  private readonly kaynakDinleyicileri: KaynakDinleyicisi[] = [];
 
   constructor(
     readonly genişlik: number,
@@ -31,6 +45,8 @@ export class Harita {
     const adet = genişlik * derinlik;
     this.araziler = new Array<Arazi>(adet).fill("çimen");
     this.kaynaklar = new Array<KaynakTürü | null>(adet).fill(null);
+    this.kaynakMiktarları = new Uint16Array(adet);
+    this.binaKimlikleri = new Int32Array(adet);
     this.yükseklikler = new Float32Array(adet);
   }
 
@@ -47,7 +63,55 @@ export class Harita {
   }
 
   kaynak(x: number, z: number): KaynakTürü | null {
+    if (!this.içindeMi(x, z)) return null;
     return this.kaynaklar[this.indeks(x, z)] ?? null;
+  }
+
+  kaynakMiktarı(x: number, z: number): number {
+    if (!this.içindeMi(x, z)) return 0;
+    return this.kaynakMiktarları[this.indeks(x, z)] ?? 0;
+  }
+
+  /** Karoya tam miktarıyla bir kaynak koyar. */
+  kaynakYerleştir(x: number, z: number, tür: KaynakTürü): void {
+    const i = this.indeks(x, z);
+    this.kaynaklar[i] = tür;
+    this.kaynakMiktarları[i] = KAYNAK_MİKTARI[tür];
+  }
+
+  /**
+   * Karodaki kaynaktan en fazla `istenen` kadar alır ve alınan miktarı döndürür.
+   * Kaynak biterse karo boşalır ve yürünebilir hâle gelir.
+   */
+  kaynaktanAl(x: number, z: number, istenen: number): number {
+    const tür = this.kaynak(x, z);
+    if (tür === null) return 0;
+    const i = this.indeks(x, z);
+    const mevcut = this.kaynakMiktarları[i] ?? 0;
+    const alınan = Math.min(mevcut, istenen);
+    const kalan = mevcut - alınan;
+    this.kaynakMiktarları[i] = kalan;
+    if (kalan === 0) this.kaynaklar[i] = null;
+    for (const dinleyici of this.kaynakDinleyicileri) dinleyici(x, z, kalan, tür);
+    return alınan;
+  }
+
+  kaynakDeğişince(dinleyici: KaynakDinleyicisi): void {
+    this.kaynakDinleyicileri.push(dinleyici);
+  }
+
+  binaKimliği(x: number, z: number): number {
+    if (!this.içindeMi(x, z)) return 0;
+    return this.binaKimlikleri[this.indeks(x, z)] ?? 0;
+  }
+
+  /** Sol alt köşesi (x, z) olan kare alanı bir binaya ayırır. */
+  binaYerleştir(kimlik: number, x: number, z: number, boyut: number): void {
+    for (let dz = 0; dz < boyut; dz++) {
+      for (let dx = 0; dx < boyut; dx++) {
+        this.binaKimlikleri[this.indeks(x + dx, z + dz)] = kimlik;
+      }
+    }
   }
 
   yükseklik(x: number, z: number): number {
@@ -57,7 +121,8 @@ export class Harita {
   /** Bir birim bu karoya basabilir mi? */
   geçilebilirMi(x: number, z: number): boolean {
     if (!this.içindeMi(x, z)) return false;
-    return this.arazi(x, z) !== "su" && this.kaynak(x, z) === null;
+    const i = this.indeks(x, z);
+    return this.araziler[i] !== "su" && this.kaynaklar[i] === null && this.binaKimlikleri[i] === 0;
   }
 
   /** Dünya koordinatındaki bir noktanın bulunduğu karo. */

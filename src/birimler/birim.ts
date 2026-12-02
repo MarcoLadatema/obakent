@@ -1,4 +1,6 @@
 import type { Harita, KaroKonumu } from "../dünya/harita";
+import type { KaynakCinsi } from "../ekonomi/kaynak";
+import type { ToplamaGörevi } from "../ekonomi/toplama";
 
 export type BirimTürü = "köylü";
 
@@ -8,6 +10,12 @@ export type Takım = 0 | 1;
 export interface DünyaNoktası {
   x: number;
   z: number;
+}
+
+/** Bir köylünün sırtındaki kaynak. */
+export interface Yük {
+  cins: KaynakCinsi;
+  miktar: number;
 }
 
 /** Birimin dünyadaki gövde yarıçapı; çarpışma ve itişme için kullanılır. */
@@ -27,6 +35,9 @@ export class Birim {
   readonly hız = 2.4;
   /** Sıradaki ara noktalar; boşsa birim duruyordur. */
   private yol: DünyaNoktası[] = [];
+  /** Köylünün süren toplama işi; boşsa köylü boştadır ya da yalnızca yürüyordur. */
+  görev: ToplamaGörevi | null = null;
+  taşınan: Yük | null = null;
 
   constructor(
     readonly kimlik: number,
