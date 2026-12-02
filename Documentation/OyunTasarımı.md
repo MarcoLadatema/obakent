@@ -44,6 +44,7 @@ Kesin birim ve bina listesi ilgili faz başladığında bu belgeye işlenir.
 
 - Kaynakları **köylüler** toplar. Bir köylü en fazla **10** birim taşır, sonra en yakın obaya götürüp bırakır ve aynı kaynağa döner.
 - Kaynak tükenince karo açılır (yürünebilir olur). Köylü yakındaki aynı türden kaynağa kendiliğinden geçer; yakında yoksa boşta kalır.
+- Bir kaynağa sol tıklayınca türü, kalan miktarı ve onu toplayan köylü sayısı görünür.
 - Boştaki köylü sayısı arayüzde görünür; tek tıkla ya da `.` tuşuyla sıradaki boştaki köylü seçilir.
 - Yiyecek, ileride av hayvanları ve tarlalarla da gelecek (Tunç Çağı).
 
@@ -68,6 +69,8 @@ Harita birkaç bölgeye ayrılır (küçük haritada 7–9). Bir bölgeye **oba*
 - Bölgelerin çoğunu belirli bir süre elde tutmak
 
 ## Yapay zekâ
+
+5. faza kadar rakip yalnızca geçici bir kuralla oynar: boşta kalan köylüleri birkaç saniyede bir, hazinede en az olan kaynağın en yakın karosuna gönderilir (`src/oyun/rakipYerTutucusu.ts`). Gerçek yapay zekâ gelince bu kural silinir.
 
 Zorluk seviyesi yapay zekânın hızını, ekonomi verimliliğini ve saldırganlığını değiştirir; hile (bedava kaynak) yalnızca Zor seviyede ve küçük ölçüde kullanılır.
 

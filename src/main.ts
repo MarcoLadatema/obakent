@@ -2,24 +2,26 @@ import "./stil.css";
 import { Çevirmen, dilBelirle } from "./arayüz/çeviri";
 import { Hud, mobilUyarısınıKur, type HudEylemleri } from "./arayüz/hud";
 import type { Bina } from "./binalar/bina";
-import type { Birim, Takım } from "./birimler/birim";
-import type { KaroKonumu } from "./dünya/harita";
+import type { Takım } from "./birimler/birim";
 import { yeniTohum } from "./çekirdek/rastgele";
 import { haritaÜret } from "./dünya/haritaÜreteci";
-import { yakındakiKaynak } from "./ekonomi/toplama";
 import { KameraDenetleyici } from "./girdi/kameraDenetleyici";
 import { SeçimDenetleyici } from "./girdi/seçimDenetleyici";
 import { Oyun } from "./oyun/oyun";
+import { rakibinBoştakileriniİşeKoş } from "./oyun/rakipYerTutucusu";
 import { BinaGörünümü } from "./sahne/binaGörünümü";
 import { BirimGörünümü } from "./sahne/birimGörünümü";
 import { HaritaGörünümü } from "./sahne/haritaGörünümü";
 import { HedefİşaretiGösterici } from "./sahne/hedefİşareti";
+import { KaynakHalkası } from "./sahne/kaynakHalkası";
 import { sahneKur } from "./sahne/sahneKurulumu";
 
 /** Başlangıçta her tarafın sahip olduğu köylü sayısı. */
 const BAŞLANGIÇ_KÖYLÜ_SAYISI = 6;
 /** Bir karede işlenecek en uzun süre; sekme arkadan dönünce birimler ışınlanmasın. */
 const EN_UZUN_KARE = 0.05;
+/** Rakibin boştaki köylülerine kaç saniyede bir iş bakılacağı (geçici, 5. faza kadar). */
+const RAKİP_KONTROL_ARALIĞI = 2;
 
 function başlat(): void {
   const çevirmen = new Çevirmen(dilBelirle());
@@ -44,20 +46,22 @@ function başlat(): void {
     1: oyun.binaKur("oba", 1, rakipBaşlangıcı),
   };
   oyun.birimYöneticisi.kümeHalindeEkle("köylü", 0, oyuncuBaşlangıcı, BAŞLANGIÇ_KÖYLÜ_SAYISI);
-  const rakipKöylüleri = oyun.birimYöneticisi.kümeHalindeEkle(
-    "köylü",
-    1,
-    rakipBaşlangıcı,
-    BAŞLANGIÇ_KÖYLÜ_SAYISI,
-  );
-  rakibiİşeKoş(oyun, rakipKöylüleri, rakipBaşlangıcı);
+  oyun.birimYöneticisi.kümeHalindeEkle("köylü", 1, rakipBaşlangıcı, BAŞLANGIÇ_KÖYLÜ_SAYISI);
+  rakibinBoştakileriniİşeKoş(oyun);
 
   const { çizici, sahne, kamera } = sahneKur(kap, harita);
   const haritaGörünümü = new HaritaGörünümü(harita);
   const binaGörünümü = new BinaGörünümü(harita);
   const birimGörünümü = new BirimGörünümü(harita);
   const işaret = new HedefİşaretiGösterici();
-  sahne.add(haritaGörünümü.grup, binaGörünümü.grup, birimGörünümü.grup, işaret.grup);
+  const kaynakHalkası = new KaynakHalkası(harita);
+  sahne.add(
+    haritaGörünümü.grup,
+    binaGörünümü.grup,
+    birimGörünümü.grup,
+    işaret.grup,
+    kaynakHalkası.halka,
+  );
 
   const kameraDenetleyici = new KameraDenetleyici(kamera, çizici.domElement, harita);
   kameraDenetleyici.odakla(oyuncuBaşlangıcı);
@@ -86,6 +90,9 @@ function başlat(): void {
   const hud = new Hud(çevirmen, oyun, eylemler);
   mobilUyarısınıKur();
 
+  // Sağ tık oyunun komutudur; tarayıcının menüsü panellerin üstünde de açılmaz.
+  document.addEventListener("contextmenu", (o) => o.preventDefault());
+
   window.addEventListener("keydown", (o) => {
     if (o.ctrlKey || o.metaKey || o.altKey) return;
     switch (o.code) {
@@ -111,35 +118,30 @@ function başlat(): void {
   // Yalnızca geliştirme sunucusunda: tarayıcı testleri oyunu doğrudan sürebilsin.
   // Üretim derlemesinde bu blok tamamen silinir.
   if (import.meta.env.DEV) {
-    Object.assign(window, { obakent: { oyun, kamera, seçim, harita } });
+    Object.assign(window, { obakent: { oyun, kamera, seçim, harita, kameraDenetleyici } });
   }
 
   let öncekiZaman = performance.now();
+  let rakipSayacı = 0;
   çizici.setAnimationLoop((şimdi: number) => {
     const dt = Math.min(EN_UZUN_KARE, (şimdi - öncekiZaman) / 1000);
     öncekiZaman = şimdi;
     const zaman = şimdi / 1000;
 
     oyun.güncelle(dt);
+    rakipSayacı += dt;
+    if (rakipSayacı >= RAKİP_KONTROL_ARALIĞI) {
+      rakipSayacı = 0;
+      rakibinBoştakileriniİşeKoş(oyun);
+    }
     kameraDenetleyici.güncelle(dt);
     işaret.güncelle(dt);
     binaGörünümü.güncelle(oyun.binalar, seçim.seçim.bina, zaman);
+    kaynakHalkası.güncelle(seçim.seçim.kaynak);
     birimGörünümü.güncelle(oyun.birimler, seçim.seçim.birimler, dt, zaman);
     hud.güncelle(seçim.seçim);
     çizici.render(sahne, kamera);
   });
-}
-
-/**
- * Rakip henüz düşünmüyor (yapay zekâ 5. fazda gelir); ama obası boş durmasın
- * diye köylüleri yarı yarıya yiyecek ve oduna gönderilir.
- */
-function rakibiİşeKoş(oyun: Oyun, köylüler: readonly Birim[], merkez: KaroKonumu): void {
-  const yiyecek = yakındakiKaynak(oyun.harita, merkez, "yiyecek", undefined, 12);
-  const odun = yakındakiKaynak(oyun.harita, merkez, "odun", undefined, 12);
-  const yarı = Math.ceil(köylüler.length / 2);
-  if (yiyecek) oyun.toplamayaGönder(köylüler.slice(0, yarı), yiyecek);
-  if (odun) oyun.toplamayaGönder(köylüler.slice(yarı), odun);
 }
 
 /** Adresteki `?tohum=` parametresi; aynı haritayı paylaşmak ve hata ayıklamak için. */

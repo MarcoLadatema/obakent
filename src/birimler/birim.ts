@@ -57,10 +57,33 @@ export class Birim {
     return { x: Math.floor(this.x), z: Math.floor(this.z) };
   }
 
-  /** Bulunmuş bir karo yolunu düzleştirip birime verir. */
-  yolAta(harita: Harita, karoYolu: KaroKonumu[]): void {
+  /**
+   * Bulunmuş bir karo yolunu düzleştirip birime verir. `varış` verilirse son
+   * karonun merkezi yerine o noktada durulur (ör. kaynağın hemen dibinde).
+   */
+  yolAta(harita: Harita, karoYolu: KaroKonumu[], varış?: DünyaNoktası): void {
     const noktalar = karoYolu.map((k) => ({ x: k.x + 0.5, z: k.z + 0.5 }));
+    if (varış) {
+      if (noktalar.length > 0) noktalar[noktalar.length - 1] = { ...varış };
+      else noktalar.push({ ...varış });
+    }
     this.yol = yoluDüzleştir(harita, { x: this.x, z: this.z }, noktalar);
+  }
+
+  /** Yürüyorsa sıradaki ara noktaya doğru birim vektör; duruyorsa `null`. */
+  get gidişYönü(): DünyaNoktası | null {
+    const hedef = this.yol[0];
+    if (!hedef) return null;
+    const dx = hedef.x - this.x;
+    const dz = hedef.z - this.z;
+    const uzunluk = Math.hypot(dx, dz);
+    return uzunluk > 1e-4 ? { x: dx / uzunluk, z: dz / uzunluk } : null;
+  }
+
+  /** Sıradaki ara noktaya kalan düz mesafe; duruyorsa 0. */
+  get sıradakiNoktayaUzaklık(): number {
+    const hedef = this.yol[0];
+    return hedef ? Math.hypot(hedef.x - this.x, hedef.z - this.z) : 0;
   }
 
   dur(): void {
