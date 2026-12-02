@@ -63,7 +63,7 @@ export class BirimYöneticisi {
 
   güncelle(dt: number): void {
     this.kaçınmayıUygula(dt);
-    for (const birim of this.birimler) birim.güncelle(dt);
+    for (const birim of this.birimler) birim.güncelle(dt, this.harita);
     this.itişmeleriÇöz();
   }
 

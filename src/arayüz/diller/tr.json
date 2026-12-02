@@ -24,6 +24,7 @@
   "kaynakTürü.çalı": "Meyve çalısı",
   "kaynakPaneli.kalan": "Kalan {kalan}/{toplam}",
   "kaynakPaneli.toplayan": "{adet} köylün topluyor",
+  "kaynakPaneli.rakipToplayan": "{adet} rakip köylü topluyor",
   "kaynakPaneli.kimseYok": "Burada toplayan yok",
   "kaynakPaneli.ipucu": "Toplamak için köylü seç ve buraya sağ tıkla",
   "üret.köylü": "Köylü üret",

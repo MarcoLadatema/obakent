@@ -90,7 +90,15 @@ export class Birim {
     this.yol = [];
   }
 
-  güncelle(dt: number): void {
+  /**
+   * Birimi yolu boyunca ilerletir. `harita` verilirse ara noktalar esnek
+   * geçilir: birim bir ara noktanın yakınına geldiğinde ya da sonraki
+   * noktayı engelsiz görebildiğinde o ara noktayı atlar. Böylece aynı köşe
+   * noktasından geçen bir grubun itilen üyeleri, noktaya tam basmak için
+   * onun etrafında dönmez. Son nokta (varış) her zaman tam olarak yürünür.
+   */
+  güncelle(dt: number, harita?: Harita): void {
+    if (harita) this.araNoktalarıAtla(harita);
     let kalanMesafe = this.hız * dt;
     while (kalanMesafe > 0 && this.yol.length > 0) {
       const hedef = this.yol[0]!;
@@ -111,7 +119,25 @@ export class Birim {
       }
     }
   }
+
+  private araNoktalarıAtla(harita: Harita): void {
+    while (this.yol.length >= 2) {
+      const ara = this.yol[0]!;
+      const sonraki = this.yol[1]!;
+      const yakın = Math.hypot(ara.x - this.x, ara.z - this.z) < ARA_NOKTA_PAYI;
+      if (!yakın && !doğruAçıkMı(harita, this, sonraki)) return;
+      this.yol.shift();
+    }
+  }
+
+  /** Yolun son noktası (varış); duruyorsa `null`. */
+  get varışNoktası(): DünyaNoktası | null {
+    return this.yol[this.yol.length - 1] ?? null;
+  }
 }
+
+/** Birim bir ara noktaya bu kadar yaklaşınca onu geçmiş sayılır. */
+const ARA_NOKTA_PAYI = 0.45;
 
 /**
  * Karo yolundaki gereksiz ara noktaları atar (ip çekme / string pulling).
