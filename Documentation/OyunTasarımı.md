@@ -13,7 +13,7 @@ Bu belge oyunun ne olduğunu ve ne olmadığını tanımlar. Bir özellik buraya
 | Maç süresi | 15–25 dakika, tek maç                                                          |
 | Rakip      | Tek yapay zekâ; Kolay / Normal / Zor                                           |
 | Harita     | 128 × 128 karo, her maçta rastgele üretilir; aynı tohum aynı haritayı verir    |
-| Platform   | Önce masaüstü (fare + klavye). Dokunmatik kontrol sonraki bir sürümde gelir    |
+| Platform   | Masaüstünde fare ve klavye, telefonda dokunmatik kontroller                    |
 | Dil        | Türkçe ve İngilizce; dil adresteki `?dil=tr` / `?dil=en` parametresinden gelir |
 | Dağıtım    | Yalnızca tarayıcı; indirilebilir sürüm yok                                     |
 
@@ -147,20 +147,28 @@ Zorluk seviyesi yapay zekânın hızını, ekonomi verimliliğini ve saldırganl
 
 Oyun mantığı (harita, yol bulma, birim durumu) Three.js'e bağlı değildir; görünüm katmanı mantığı okur ve çizer. Bu sayede mantık testle sınanabilir.
 
+## Dokunmatik kontroller
+
+- Tek parmakla sürükleme kamerayı taşır. İki parmağı açıp kapatmak yakınlaştırır veya uzaklaştırır. İki parmağı çevirmek kamerayı döndürür ve yakınlaştırmayla aynı anda çalışır. Küçük harita da kamerayı taşır.
+- Haritada kısa süre basılı tutup kutu görünce sürüklemek, kutunun içindeki oyuncu birimlerini seçer.
+- Birime, binaya veya kaynağa dokunmak seçim yapar. Emir ver düğmesinden sonra haritaya dokunmak seçili birimi yürütür, kaynak toplatır veya kurmaya gönderir. Oba seçiliyken aynı işlem toplanma noktasını belirler.
+- Bina menüsünden tür seçildikten sonra haritaya dokunmak konumu önizler. Kur düğmesi temeli koyar, Vazgeç düğmesi yerleştirmeyi kapatır.
+- Oyun yatay ve dikey ekranda çalışır. Obaya dön, boştaki köylüyü seç ve seçimi temizle işlemlerine ekrandan ulaşılır.
+
 ## Site ile ilişki
 
 Oyun kendi deposunda yaşar. Kişisel site (`MarcoLadatema.github.io`) yalnızca Projeler bölümündeki kayıtla ve oyunu bir çerçevede gösteren sayfayla oyuna bağlanır. Site oyunun koduna bağımlı değildir; oyun da siteye.
 
 ## Fazlar
 
-| Faz | Kapsam                                                                  | Durum |
-| --- | ----------------------------------------------------------------------- | ----- |
-| 1   | İskelet, yayın hattı, rastgele harita, kamera, birim seçme ve yürütme   | ✅    |
-| 2   | Ekonomi: kaynak toplama, oba, köylü üretimi, arayüzde kaynak sayaçları  | ✅    |
-| 3   | Bina kurma, bölgeler, 128 × 128 harita, küçük harita, altın             | ✅    |
-| 4   | Çağ atlama                                                              |       |
-| 5   | Savaş ve yapay zekâ rakip, zafer koşulu, zorluk seviyeleri              |       |
-| 6   | Harita zenginliği: av hayvanları, nehirler ve köprüler, tarafsız köyler |       |
-| 7   | CC0 modeller, ses efektleri, müzik                                      |       |
-| 8   | Ana menü, sitedeki "Oyna" düğmesi ve çerçeve sayfası                    |       |
-| 9   | Dokunmatik kontroller                                                   |       |
+| Faz       | Kapsam                                                                  | Durum              |
+| --------- | ----------------------------------------------------------------------- | ------------------ |
+| 1         | İskelet, yayın hattı, rastgele harita, kamera, birim seçme ve yürütme   | ✅                 |
+| 2         | Ekonomi: kaynak toplama, oba, köylü üretimi, arayüzde kaynak sayaçları  | ✅                 |
+| 3         | Bina kurma, bölgeler, 128 × 128 harita, küçük harita, altın             | ✅                 |
+| 3 sonrası | Dokunmatik kontroller ve mobil arayüz                                   | ✅                 |
+| 4         | Çağ atlama                                                              |                    |
+| 5         | Savaş ve yapay zekâ rakip, zafer koşulu, zorluk seviyeleri              |                    |
+| 6         | Harita zenginliği: av hayvanları, nehirler ve köprüler, tarafsız köyler |                    |
+| 7         | CC0 modeller, ses efektleri, müzik                                      |                    |
+| 8         | Ana menü, sitedeki "Oyna" düğmesi ve çerçeve sayfası                    |                    |

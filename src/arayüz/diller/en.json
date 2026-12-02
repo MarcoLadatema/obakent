@@ -93,8 +93,12 @@
   "harita.etiket": "Map #{tohum}",
   "harita.yeni": "New map",
   "küçükHarita.ipucu": "Minimap. Left click: move camera. Right click: send selected units.",
-  "mobil.başlık": "Obakent is desktop only for now",
-  "mobil.açıklama": "Touch controls aren't ready yet. The game is played with mouse and keyboard.",
-  "mobil.yineDe": "Look anyway",
+  "mobil.obayaDön": "Go to camp",
+  "mobil.seçimiTemizle": "Clear selection",
+  "mobil.emir": "Give order",
+  "mobil.vazgeç": "Cancel",
+  "mobil.kur": "Build",
+  "mobil.yerleştirme": "Tap a location to preview it, then tap Build.",
+  "mobil.rehber": "Drag with one finger or tap the minimap to move the camera. Pinch with two fingers to zoom and twist them to rotate. To select multiple units, hold until a box appears, then drag and release. Tap Give order, then tap a target.",
   "hata.webgl": "Your browser doesn't support 3D rendering (WebGL), so the game couldn't start."
 }

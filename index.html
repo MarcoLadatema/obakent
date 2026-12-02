@@ -2,7 +2,7 @@
 <html lang="tr">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta
       name="description"
       content="Obakent: tarayıcıda oynanan küçük, low poly bir strateji oyunu."
@@ -42,10 +42,29 @@
     <p id="uyarı" class="uyarı" role="status" aria-live="polite" hidden></p>
     <section id="seçim-paneli" class="seçim-paneli" aria-live="polite"></section>
 
+    <div class="mobil-kontroller">
+      <div id="mobil-oynama" class="mobil-eylemler">
+        <button id="mobil-oba" type="button" data-metin="mobil.obayaDön"></button>
+        <button id="mobil-temizle" type="button" data-metin="mobil.seçimiTemizle" disabled></button>
+        <button
+          id="mobil-emir"
+          type="button"
+          data-metin="mobil.emir"
+          aria-pressed="false"
+          disabled
+        ></button>
+      </div>
+      <div id="mobil-yerleştirme" class="mobil-eylemler" hidden>
+        <button id="mobil-yerleştirme-iptal" type="button" data-metin="mobil.vazgeç"></button>
+        <button id="mobil-kur" type="button" data-metin="mobil.kur" disabled></button>
+      </div>
+    </div>
+
     <aside class="sağ-alt">
       <section id="yardım" class="yardım">
         <h2 data-metin="yardım.başlık"></h2>
         <dl id="kısayollar" class="kısayollar"></dl>
+        <p class="mobil-rehber" data-metin="mobil.rehber"></p>
         <div class="harita-satırı">
           <span id="harita-etiketi"></span>
           <button id="yeni-harita" type="button" data-metin="harita.yeni"></button>
@@ -58,14 +77,6 @@
         aria-controls="yardım"
       ></button>
     </aside>
-
-    <div id="mobil-uyarı" class="mobil-uyarı" hidden>
-      <div class="mobil-kart">
-        <h2 data-metin="mobil.başlık"></h2>
-        <p data-metin="mobil.açıklama"></p>
-        <button id="mobil-yine-de" type="button" data-metin="mobil.yineDe"></button>
-      </div>
-    </div>
 
     <script type="module" src="/src/main.ts"></script>
   </body>

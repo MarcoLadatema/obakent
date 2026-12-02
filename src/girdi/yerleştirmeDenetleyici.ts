@@ -11,6 +11,7 @@ import type { SeçimDenetleyici } from "./seçimDenetleyici";
 export class YerleştirmeDenetleyici {
   private tür: BinaTürü | null = null;
   private fare: { x: number; y: number } | null = null;
+  private dokunulanAlan: { x: number; z: number } | null = null;
 
   constructor(
     tuval: HTMLCanvasElement,
@@ -21,8 +22,14 @@ export class YerleştirmeDenetleyici {
   ) {
     // Yakalama evresinde dinlenir ki seçim denetleyicisinden önce çalışsın.
     tuval.addEventListener("pointerdown", (o) => this.basıldı(o), { capture: true });
-    tuval.addEventListener("pointermove", (o) => (this.fare = { x: o.clientX, y: o.clientY }));
-    tuval.addEventListener("pointerleave", () => (this.fare = null));
+    tuval.addEventListener("pointermove", (o) => {
+      if (o.pointerType === "touch") return;
+      this.dokunulanAlan = null;
+      this.fare = { x: o.clientX, y: o.clientY };
+    });
+    tuval.addEventListener("pointerleave", (o) => {
+      if (o.pointerType !== "touch") this.fare = null;
+    });
   }
 
   /** Yerleştirilen bina; kip kapalıysa `null`. */
@@ -32,11 +39,31 @@ export class YerleştirmeDenetleyici {
 
   başla(tür: BinaTürü): void {
     this.tür = tür;
+    this.dokunulanAlan = null;
   }
 
   vazgeç(): void {
     this.tür = null;
+    this.dokunulanAlan = null;
     this.hayalet.gizle();
+  }
+
+  get dokunulanYerVarMı(): boolean {
+    return this.dokunulanAlan !== null;
+  }
+
+  dokunulanYeriÖnizle(x: number, y: number): void {
+    if (!this.tür) return;
+    this.fare = null;
+    const alan = this.alan(x, y);
+    this.dokunulanAlan = alan;
+    if (!alan) return;
+    const sonuç = this.oyun.yerleşimDenetle(this.tür, 0, alan.x, alan.z);
+    if (sonuç !== "uygun") this.bildir(sonuç);
+  }
+
+  dokunulanYereKur(): void {
+    if (this.dokunulanAlan) this.kur(this.dokunulanAlan, false);
   }
 
   /** Her karede hayaleti imlecin altına taşır ve rengini yerin uygunluğuna göre ayarlar. */
@@ -47,7 +74,7 @@ export class YerleştirmeDenetleyici {
       this.vazgeç();
       return;
     }
-    const alan = this.alan();
+    const alan = this.dokunulanAlan ?? (this.fare && this.alan(this.fare.x, this.fare.y));
     if (!alan) {
       this.hayalet.gizle();
       return;
@@ -57,7 +84,7 @@ export class YerleştirmeDenetleyici {
   }
 
   private basıldı(o: PointerEvent): void {
-    if (!this.tür) return;
+    if (!this.tür || o.pointerType === "touch") return;
     o.stopImmediatePropagation();
     o.preventDefault();
     if (o.button === 2) {
@@ -66,20 +93,24 @@ export class YerleştirmeDenetleyici {
     }
     if (o.button !== 0) return;
     this.fare = { x: o.clientX, y: o.clientY };
-    const alan = this.alan();
-    if (!alan) return;
+    const alan = this.alan(o.clientX, o.clientY);
+    if (alan) this.kur(alan, o.shiftKey);
+  }
+
+  private kur(alan: { x: number; z: number }, sürdür: boolean): void {
+    if (!this.tür || !this.köylüVarMı()) return;
     const sonuç = this.oyun.temelKoy(this.tür, 0, alan.x, alan.z, this.köylüler());
     if (sonuç !== "uygun") {
       this.bildir(sonuç);
       return;
     }
-    if (!o.shiftKey) this.vazgeç();
+    if (!sürdür) this.vazgeç();
   }
 
   /** İmlecin altına ortalanmış binanın sol alt karosu. */
-  private alan(): { x: number; z: number } | null {
-    if (!this.tür || !this.fare) return null;
-    const nokta = this.seçim.zemindekiNokta(this.fare.x, this.fare.y);
+  private alan(x: number, y: number): { x: number; z: number } | null {
+    if (!this.tür) return null;
+    const nokta = this.seçim.zemindekiNokta(x, y);
     if (!nokta) return null;
     const boyut = BİNA_BİLGİSİ[this.tür].boyut;
     const { genişlik, derinlik } = this.oyun.harita;
