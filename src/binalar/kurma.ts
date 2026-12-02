@@ -2,6 +2,7 @@ import type { Birim, DünyaNoktası } from "../birimler/birim";
 import type { KaroKonumu } from "../dünya/harita";
 import { KAYNAK_CİNSLERİ } from "../ekonomi/kaynak";
 import {
+  tarlayaBaşlat,
   toplamayaBaşlat,
   tutulanYerler,
   VARIŞ_PAYI,
@@ -12,7 +13,7 @@ import {
   type ToplamaOrtamı,
 } from "../ekonomi/toplama";
 import { yolBul, yolBulEnYakına, yolBütçesiVarMı } from "../yolBulma/aYıldız";
-import type { Bina } from "./bina";
+import { binaDuruşNoktası, köşeKarosuMu, type Bina } from "./bina";
 
 /** Her ek köylünün kurma hızına katkısı, tek köylünün hızına oranla. */
 export const EK_KÖYLÜ_KATKISI = 0.6;
@@ -40,9 +41,7 @@ export interface KurmaGörevi {
 }
 
 /** Kurma mantığının oyundan ihtiyaç duyduğu her şey. */
-export interface KurmaOrtamı extends ToplamaOrtamı {
-  readonly binalar: readonly Bina[];
-}
+export type KurmaOrtamı = ToplamaOrtamı;
 
 /** Köylüyü bir temeli kurmaya yollar. Bina bitmişse ya da birim köylü değilse `false` döner. */
 export function kurmayaBaşlat(birim: Birim, bina: Bina): boolean {
@@ -119,6 +118,9 @@ export function kurmaBitti(ortam: KurmaOrtamı, birim: Birim, biten: Bina): void
   birim.dur();
   birim.görev = null;
 
+  // Biten tarlada ilk gelen köylü çalışmaya başlar.
+  if (biten.tür === "tarla" && tarlayaBaşlat(ortam, birim, biten)) return;
+
   let sonraki: Bina | null = null;
   let enYakın = YENİ_TEMEL_YARIÇAPI;
   for (const bina of ortam.binalar) {
@@ -172,32 +174,14 @@ function yereYürü(ortam: KurmaOrtamı, birim: Birim, görev: KurmaGörevi): bo
   const adaylar = bina
     .çevreKaroları(harita, birim)
     .filter((k) => !tutulan.has(`${k.x},${k.z}`))
-    .map((karo) => ({ karo, ceza: köşeMi(bina, karo) ? KÖŞE_CEZASI : 0 }));
+    .map((karo) => ({ karo, ceza: köşeKarosuMu(bina, karo) ? KÖŞE_CEZASI : 0 }));
   const bulunan = yolBulEnYakına(harita, birim.karo, adaylar);
   if (!bulunan) return false;
 
   const karo = adaylar[bulunan.hedef]!.karo;
-  görev.yer = { karo, nokta: duruşNoktası(bina, karo) };
+  görev.yer = { karo, nokta: binaDuruşNoktası(bina, karo, YER_KAYMASI) };
   birim.yolAta(harita, bulunan.yol, görev.yer.nokta);
   return true;
-}
-
-function köşeMi(bina: Bina, karo: KaroKonumu): boolean {
-  const dışX = karo.x < bina.x || karo.x >= bina.x + bina.boyut;
-  const dışZ = karo.z < bina.z || karo.z >= bina.z + bina.boyut;
-  return dışX && dışZ;
-}
-
-/** Çevre karonun merkezinden binanın en yakın kenarına doğru kaydırılmış nokta. */
-function duruşNoktası(bina: Bina, karo: KaroKonumu): DünyaNoktası {
-  const ox = karo.x + 0.5;
-  const oz = karo.z + 0.5;
-  const yx = Math.min(Math.max(ox, bina.x), bina.x + bina.boyut);
-  const yz = Math.min(Math.max(oz, bina.z), bina.z + bina.boyut);
-  const dx = yx - ox;
-  const dz = yz - oz;
-  const uzunluk = Math.hypot(dx, dz) || 1;
-  return { x: ox + (dx / uzunluk) * YER_KAYMASI, z: oz + (dz / uzunluk) * YER_KAYMASI };
 }
 
 function uzaklık(birim: Birim, nokta: DünyaNoktası): number {

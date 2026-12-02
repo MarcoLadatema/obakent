@@ -233,6 +233,11 @@ export class SeçimDenetleyici {
           this.işaret.göster(nokta.x, y, nokta.z, İŞ_RENGİ);
         return;
       }
+      if (bina.tür === "tarla") {
+        if (this.oyun.tarlayaGönder(birimler, bina) > 0)
+          this.işaret.göster(nokta.x, y, nokta.z, İŞ_RENGİ);
+        return;
+      }
       if (bina.bırakmaYeriMi) {
         if (this.oyun.bırakmayaGönder(birimler) > 0)
           this.işaret.göster(nokta.x, y, nokta.z, İŞ_RENGİ);

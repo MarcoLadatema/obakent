@@ -120,6 +120,14 @@ function başlat(): void {
       else if (sonuç === "sıraDolu") hud.uyar("uyarı.sıraDolu");
     },
     üretimiİptalEt: (bina, sıra) => oyun.üretimiİptalEt(bina, sıra),
+    çağAtla: (oba) => {
+      const sonuç = oyun.çağAtla(oba);
+      if (sonuç !== "tamam") hud.uyar(`uyarı.${sonuç}`);
+    },
+    geliştir: (bina, ad) => {
+      const sonuç = oyun.geliştir(bina, ad);
+      if (sonuç !== "tamam") hud.uyar(`uyarı.${sonuç}`);
+    },
     yerleştirmeyeBaşla: (tür) => {
       emirBekleniyor = false;
       yerleştirme.başla(tür);
@@ -220,9 +228,16 @@ function başlat(): void {
         if (bina && !o.repeat) eylemler.köylüÜret(bina);
         break;
       }
+      case "KeyT": {
+        const bina = seçim.seçim.bina;
+        if (bina?.tür === "oba" && bina.takım === 0 && !o.repeat) eylemler.çağAtla(bina);
+        break;
+      }
       default: {
-        // Z, X, C: köylü seçiliyken bina yerleştirmeye başlar.
-        const tür = KURULABİLİR_BİNALAR.find((t) => KURMA_TUŞLARI[t].kod === o.code);
+        // Z, X, C, V, B, N: köylü seçiliyken açılmış bir binayı yerleştirmeye başlar.
+        const tür = KURULABİLİR_BİNALAR.find(
+          (t) => KURMA_TUŞLARI[t].kod === o.code && oyun.binaAçıkMı(t, 0),
+        );
         const köylüVar = [...seçim.seçim.birimler].some((b) => b.tür === "köylü");
         if (tür && köylüVar && !o.repeat) eylemler.yerleştirmeyeBaşla(tür);
       }

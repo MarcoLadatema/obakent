@@ -33,6 +33,10 @@ const ahşap = malzeme("#8a5a3b");
 const koyuAhşap = malzeme("#5e3b26");
 const tahta = malzeme("#b07a4f");
 const toprak = malzeme("#c9a46a");
+const sürülmüşToprak = malzeme("#8f6a42");
+const ekin = malzeme("#d9b44a");
+const taşDuvar = malzeme("#a3a3ad");
+const koyuDemir = malzeme("#4a4a52");
 const alev = new MeshStandardMaterial({
   color: "#ffb347",
   emissive: "#ff7a1a",
@@ -94,6 +98,27 @@ const geometriler = {
   ambarKapısı: new BoxGeometry(0.34, 0.42, 0.05).translate(0, 0.26, 0.56),
   kütük: new CylinderGeometry(0.09, 0.09, 0.62, 7).rotateZ(Math.PI / 2),
   çuval: new DodecahedronGeometry(0.15, 0).scale(1, 0.8, 1),
+  // Tarla
+  tarlaZemini: new BoxGeometry(2.86, 0.06, 2.86).translate(0, 0.03, 0),
+  ekinSırası: new BoxGeometry(2.5, 0.26, 0.24).translate(0, 0.13, 0),
+  // Değirmen
+  değirmenZemini: new BoxGeometry(1.8, 0.05, 1.8).translate(0, 0.025, 0),
+  değirmenGövdesi: new CylinderGeometry(0.48, 0.6, 1.0, 10).translate(0, 0.55, 0),
+  değirmenÇatısı: new ConeGeometry(0.62, 0.5, 10).translate(0, 1.3, 0),
+  değirmenKapısı: new BoxGeometry(0.26, 0.38, 0.05).translate(0, 0.24, 0.58),
+  kanat: new BoxGeometry(0.14, 0.72, 0.03).translate(0, 0.42, 0),
+  göbek: new CylinderGeometry(0.07, 0.07, 0.12, 8).rotateX(Math.PI / 2),
+  // Demirci
+  demirciZemini: new BoxGeometry(1.8, 0.05, 1.8).translate(0, 0.025, 0),
+  demirciDuvarı: new BoxGeometry(1.3, 0.62, 1.0).translate(0, 0.36, -0.15),
+  demirciÇatısı: new CylinderGeometry(0.76, 0.76, 1.44, 3, 1, false, Math.PI / 2)
+    .rotateZ(Math.PI / 2)
+    .scale(1, 0.55, 0.9)
+    .translate(0, 0.86, -0.15),
+  baca: new BoxGeometry(0.26, 0.7, 0.26).translate(0, 0.35, 0),
+  ocak: new BoxGeometry(0.34, 0.2, 0.06).translate(0, 0.2, 0.36),
+  örsGövdesi: new BoxGeometry(0.12, 0.16, 0.12).translate(0, 0.08, 0),
+  örsTepesi: new BoxGeometry(0.34, 0.08, 0.14).translate(0, 0.2, 0),
   // Temel
   kazık: new BoxGeometry(0.07, 0.26, 0.07).translate(0, 0.13, 0),
 };
@@ -131,8 +156,12 @@ function parça(geometri: BufferGeometry, malz: Material, gölge = true): Mesh {
 /** Bir binanın kendisi: konumsuz, durumsuz. Hayalet de aynı modeli kullanır. */
 export interface BinaGövdesi {
   kök: Group;
-  /** Obanın ateşi; titreme animasyonu için. */
+  /** Obanın ya da demircinin ateşi; titreme animasyonu için. */
   alev: Mesh | null;
+  /** Tarlanın ekinleri; yiyecek azaldıkça kısalır. */
+  ekin: Group | null;
+  /** Değirmenin dönen kanatları. */
+  pervane: Group | null;
 }
 
 /** Binanın modelini kurar; merkezi orijinde, kapısı +z yönüne bakar. */
@@ -166,7 +195,7 @@ export function binaGövdesiKur(tür: BinaTürü, takım: Takım): BinaGövdesi 
         parça(geometriler.büyükBayrak, takımBayrakları[takım]),
       );
       kök.add(bayrak);
-      return { kök, alev: alevParçası };
+      return { kök, alev: alevParçası, ekin: null, pervane: null };
     }
 
     case "çadır": {
@@ -181,7 +210,7 @@ export function binaGövdesiKur(tür: BinaTürü, takım: Takım): BinaGövdesi 
         parça(geometriler.çadırDireği, ahşap),
         kapı,
       );
-      return { kök, alev: null };
+      return { kök, alev: null, ekin: null, pervane: null };
     }
 
     case "ambar": {
@@ -212,7 +241,72 @@ export function binaGövdesiKur(tür: BinaTürü, takım: Takım): BinaGövdesi 
         parça(geometriler.küçükBayrak, takımBayrakları[takım]),
       );
       kök.add(bayrak);
-      return { kök, alev: null };
+      return { kök, alev: null, ekin: null, pervane: null };
+    }
+
+    case "tarla": {
+      kök.add(parça(geometriler.tarlaZemini, sürülmüşToprak, false));
+      const ekinler = new Group();
+      for (let i = 0; i < 5; i++) {
+        const sıra = parça(geometriler.ekinSırası, ekin);
+        sıra.position.z = -1.0 + i * 0.5;
+        ekinler.add(sıra);
+      }
+      kök.add(ekinler);
+      const bayrak = new Group();
+      bayrak.position.set(1.3, 0.05, -1.3);
+      bayrak.add(
+        parça(geometriler.küçükDirek, ahşap),
+        parça(geometriler.küçükBayrak, takımBayrakları[takım]),
+      );
+      kök.add(bayrak);
+      return { kök, alev: null, ekin: ekinler, pervane: null };
+    }
+
+    case "değirmen": {
+      kök.add(
+        parça(geometriler.değirmenZemini, toprak, false),
+        parça(geometriler.değirmenGövdesi, keçe),
+        parça(geometriler.değirmenÇatısı, takımMalzemeleri[takım]),
+        parça(geometriler.değirmenKapısı, koyuAhşap),
+      );
+      const pervane = new Group();
+      pervane.position.set(0, 1.05, 0.62);
+      pervane.add(parça(geometriler.göbek, koyuAhşap));
+      for (let i = 0; i < 4; i++) {
+        const kanat = parça(geometriler.kanat, tahta);
+        kanat.rotation.z = (i * Math.PI) / 2;
+        pervane.add(kanat);
+      }
+      kök.add(pervane);
+      const çuval = parça(geometriler.çuval, keçe);
+      çuval.position.set(-0.6, 0.14, 0.65);
+      kök.add(çuval);
+      return { kök, alev: null, ekin: null, pervane };
+    }
+
+    case "demirci": {
+      kök.add(
+        parça(geometriler.demirciZemini, toprak, false),
+        parça(geometriler.demirciDuvarı, taşDuvar),
+        parça(geometriler.demirciÇatısı, koyuAhşap),
+      );
+      const baca = parça(geometriler.baca, taşDuvar);
+      baca.position.set(0.45, 0.75, -0.45);
+      const ocak = parça(geometriler.ocak, alev, false);
+      ocak.position.set(-0.3, 0, 0);
+      const örs = new Group();
+      örs.position.set(0.35, 0.05, 0.6);
+      örs.add(parça(geometriler.örsGövdesi, koyuDemir), parça(geometriler.örsTepesi, koyuDemir));
+      kök.add(baca, ocak, örs);
+      const bayrak = new Group();
+      bayrak.position.set(-0.72, 0.05, 0.62);
+      bayrak.add(
+        parça(geometriler.küçükDirek, ahşap),
+        parça(geometriler.küçükBayrak, takımBayrakları[takım]),
+      );
+      kök.add(bayrak);
+      return { kök, alev: ocak, ekin: null, pervane: null };
     }
   }
 }
@@ -239,6 +333,8 @@ interface BinaModeli {
   kök: Group;
   gövde: Group;
   alev: Mesh | null;
+  ekin: Group | null;
+  pervane: Group | null;
   temel: Group;
   halka: Mesh;
   toplanmaBayrağı: Group;
@@ -317,6 +413,11 @@ export class BinaGörünümü {
       }
       // Kurulan bina yerden yükselir; boyu ilerlemeyle büyür. Hiç kurulmamış
       // temelde yalnızca toprak ve kazıklar görünür.
+      if (model.ekin && bina.tamamlandı) {
+        const oran = bina.kalanYiyecek / (bina.bilgi.tarlaYiyeceği ?? 1);
+        model.ekin.scale.y = 0.15 + 0.85 * oran;
+      }
+      if (model.pervane && bina.tamamlandı) model.pervane.rotation.z = -zaman * 1.4;
       model.gövde.visible = bina.ilerleme > 0;
       model.gövde.scale.y = bina.tamamlandı ? 1 : 0.15 + 0.85 * bina.ilerleme;
       model.temel.visible = !bina.tamamlandı;
@@ -431,7 +532,7 @@ export class BinaGörünümü {
 
   private modelKur(bina: Bina): BinaModeli {
     const kök = new Group();
-    const { kök: gövde, alev } = binaGövdesiKur(bina.tür, bina.takım);
+    const { kök: gövde, alev, ekin, pervane } = binaGövdesiKur(bina.tür, bina.takım);
     const temel = temelKur(bina.boyut);
     const halka = new Mesh(halkaGeometrisi(bina.boyut), seçimMalzemesi);
     halka.position.y = 0.08;
@@ -452,6 +553,8 @@ export class BinaGörünümü {
       kök,
       gövde,
       alev,
+      ekin,
+      pervane,
       temel,
       halka,
       toplanmaBayrağı,

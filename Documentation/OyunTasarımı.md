@@ -23,14 +23,47 @@ Oyun türü ve oynanış fikri bilinen RTS oyunlarından esinlenir. **Adlar, ara
 
 ## Çağlar
 
-Dört çağ vardır. Her çağ yeni binalar ve birimler açar; çağ atlamak kaynak ve zaman ister.
+Dört çağ vardır: **Taş Devri**, **Tunç Çağı**, **Demir Çağı**, **Orta Çağ**. Her taraf Taş Devri'nde başlar. Çağ atlamak kaynak ve zaman ister; yeni çağ yeni binalar ve geliştirmeler açar.
 
-1. **Taş Devri**: oba, toplayıcılar, mızraklılar
-2. **Tunç Çağı**: tarla, kışla, okçular
-3. **Demir Çağı**: demirci, kılıçlılar, gözcü kulesi
-4. **Orta Çağ**: kale, şövalyeler, mancınık
+| Hedef çağ  | Bedel                   | Süre   | Şart                                  |
+| ---------- | ----------------------- | ------ | ------------------------------------- |
+| Tunç Çağı  | 400 yiyecek             | 50 sn  | Yok                                   |
+| Demir Çağı | 700 yiyecek, 150 altın  | 75 sn  | Tunç Çağı binalarından 2 bitmiş bina  |
+| Orta Çağ   | 1000 yiyecek, 500 altın | 100 sn | Demir Çağı binalarından 2 bitmiş bina |
 
-Kesin birim ve bina listesi ilgili faz başladığında bu belgeye işlenir.
+Hedef: oyuncu Tunç Çağı'na 4. dakika, Demir Çağı'na 9. dakika, Orta Çağ'a 15. dakika civarında varır.
+
+- Çağ atlama **obada** yapılır: oba seçiliyken panelde "Çağ atla" düğmesi görünür (kısayol `T`). Bedel basınca düşer.
+- Çağ atlama obanın üretim sırasına girer ve bir yer kaplar. Sürerken o oba köylü üretmez; sıradaki köylüler çağ atlama bitince üretilir. Ekonomiyle çağ atlama arasında seçim yaptıran kural budur.
+- Bir taraf aynı anda yalnızca bir obada çağ atlayabilir. Sıradan çıkarılırsa ya da oba yıkılırsa bedel tam olarak geri verilir.
+- Şarttaki binalar herhangi iki bina olabilir, aynı türden iki bina da sayılır. Tarla sayılmaz.
+- Çağ atlanınca üst şeritteki çağ adı değişir ve kısa bir duyuru görünür. Kilitli binalar kurma menüsünde görünmez.
+
+### Çağlara göre açılanlar
+
+| Çağ        | Binalar (4. faz)  | Geliştirmeler (4. faz) | Askerî içerik (5. faz)     |
+| ---------- | ----------------- | ---------------------- | -------------------------- |
+| Taş Devri  | Oba, çadır, ambar |                        | Mızraklılar                |
+| Tunç Çağı  | Tarla, değirmen   | Sepet, saban           | Kışla, okçular             |
+| Demir Çağı | Demirci           | Balta, kazma           | Kılıçlılar, gözcü kulesi   |
+| Orta Çağ   |                   | Heybe, pulluk          | Kale, şövalyeler, mancınık |
+
+Askerî binalar ve birimler 5. fazda bu tablodaki çağlarına bağlanır; 5. fazda gelen binalar da çağ şartında sayılır.
+
+### Geliştirmeler
+
+Geliştirme, bir binada araştırılan ve o tarafa kalıcı etki veren bir iştir. Binanın üretim sırasına girer, bir yer kaplar ve köylü üretimi gibi sırayla ilerler. Her geliştirme bir taraf için bir kez yapılır; sıradayken düğmesi gizlenir. Sıradan çıkarılırsa ya da bina yıkılırsa bedel tam olarak geri verilir.
+
+| Geliştirme | Yer      | Çağ   | Bedel                  | Süre  | Etki                                                     |
+| ---------- | -------- | ----- | ---------------------- | ----- | -------------------------------------------------------- |
+| Sepet      | Oba      | Tunç  | 100 yiyecek, 50 odun   | 25 sn | Köylü 10 yerine 13 kaynak taşır                          |
+| Saban      | Değirmen | Tunç  | 100 yiyecek, 75 odun   | 30 sn | Tarlada toplama hızı %20 artar                           |
+| Balta      | Demirci  | Demir | 150 yiyecek, 75 altın  | 40 sn | Odun toplama hızı %20 artar                              |
+| Kazma      | Demirci  | Demir | 150 yiyecek, 100 altın | 40 sn | Taş ve altın toplama hızı %20 artar                      |
+| Heybe      | Oba      | Orta  | 200 yiyecek, 150 altın | 50 sn | Köylü 16 kaynak taşır (önce sepet gerekir)               |
+| Pulluk     | Değirmen | Orta  | 200 odun, 150 altın    | 50 sn | Tarlada toplama hızı %20 daha artar (önce saban gerekir) |
+
+5. fazda demircide silah ve zırh geliştirmeleri eklenir.
 
 ## Ekonomi
 
@@ -43,14 +76,14 @@ Dört kaynak vardır: **yiyecek**, **odun**, **taş**, **altın**.
 | Taş     | Taş yatağı   | 150             | 0,40                    |
 | Altın   | Altın madeni | 200             | 0,35                    |
 
-- **Altın** nadirdir: her başlangıcın yakınında küçük bir maden vardır, gerisi haritaya seyrek dağılır. Bu fazda altınla alınan bir şey yoktur; çağ atlama (4. faz) ve ileri birimler (5. faz) altın ister.
+- **Altın** nadirdir: her başlangıcın yakınında küçük bir maden vardır, gerisi haritaya seyrek dağılır. Altın Demir ve Orta Çağ'a geçişte, Demir ve Orta Çağ geliştirmelerinde, 5. fazda da ileri birimlerde harcanır.
 
-- Kaynakları **köylüler** toplar. Bir köylü en fazla **10** birim taşır, sonra en yakın oba ya da ambara götürüp bırakır ve aynı kaynağa döner.
+- Kaynakları **köylüler** toplar. Bir köylü en fazla **10** birim taşır (sepet ve heybeyle 13 ve 16), sonra o kaynağı kabul eden en yakın binaya götürüp bırakır ve aynı kaynağa döner.
 - **Yük kaybolmaz.** Sırtında yük olan köylü başka cins bir kaynağa gönderilirse önce en yakın oba ya da ambara uğrayıp yükünü bırakır, sonra yeni kaynağa gider. Aynı cins kaynağa gönderilirse yükünü sırtında tutup toplamaya devam eder. İşi bitip boşa çıkan köylü de toplanma alanına gitmeden önce yükünü bırakır. Bırakılacak hiçbir bina yoksa başka cins kaynağa giden köylünün eski yükü kaybolur.
 - Kaynak tükenince karo açılır (yürünebilir olur). Köylü yakındaki aynı türden kaynağa kendiliğinden geçer; yakında yoksa boşta kalır.
 - Bir kaynağa sol tıklayınca türü, kalan miktarı ve onu toplayan köylü sayısı görünür.
 - Boştaki köylü sayısı arayüzde görünür; tek tıkla ya da `.` tuşuyla sıradaki boştaki köylü seçilir.
-- Yiyecek, ileride av hayvanları ve tarlalarla da gelecek (Tunç Çağı).
+- Yiyecek Tunç Çağı'ndan sonra tarlalardan da gelir; av hayvanları 6. fazda gelir.
 
 **Başlangıç:** 200 yiyecek, 200 odun, 100 taş, 0 altın, 6 köylü, 1 oba.
 
@@ -65,17 +98,20 @@ Oyuncunun merkez binasıdır; 3 × 3 karo kaplar.
 
 ## Binalar
 
-Taş Devri'nde üç bina kurulur. Sonraki çağların binaları 4. fazda eklenir.
+Taş Devri'nde üç bina kurulur; Tunç ve Demir Çağı ekonomi binalarını açar.
 
-| Bina  | Alan  | Bedel             | Kurma süresi | Görevi                                                       |
-| ----- | ----- | ----------------- | ------------ | ------------------------------------------------------------ |
-| Oba   | 3 × 3 | 200 odun, 100 taş | 60 sn        | Köylü üretir, kaynak bırakılır, 20 nüfus, bölgeyi sahiplenir |
-| Çadır | 2 × 2 | 40 odun           | 15 sn        | 5 nüfus                                                      |
-| Ambar | 2 × 2 | 80 odun           | 25 sn        | Kaynak bırakılır                                             |
+| Bina     | Alan  | Bedel             | Kurma süresi | Görevi                                                             |
+| -------- | ----- | ----------------- | ------------ | ------------------------------------------------------------------ |
+| Oba      | 3 × 3 | 200 odun, 100 taş | 60 sn        | Köylü üretir, kaynak bırakılır, 20 nüfus, bölgeyi sahiplenir       |
+| Çadır    | 2 × 2 | 40 odun           | 15 sn        | 5 nüfus                                                            |
+| Ambar    | 2 × 2 | 80 odun           | 25 sn        | Kaynak bırakılır                                                   |
+| Tarla    | 3 × 3 | 60 odun           | 15 sn        | Tunç Çağı. 300 yiyecek verir, üzerinde bir köylü çalışır           |
+| Değirmen | 2 × 2 | 100 odun          | 30 sn        | Tunç Çağı. Yalnızca yiyecek bırakılır; saban ve pulluk araştırılır |
+| Demirci  | 2 × 2 | 150 odun, 50 taş  | 40 sn        | Demir Çağı. Balta ve kazma araştırılır                             |
 
 **Kurma akışı:**
 
-- Köylü seçiliyken panelde bina düğmeleri görünür. Kısayollar klavyedeki yerlerine göre seçilir: `Z` çadır, `X` ambar, `C` oba.
+- Köylü seçiliyken panelde bina düğmeleri görünür. Kısayollar klavyedeki yerlerine göre seçilir: `Z` çadır, `X` ambar, `C` oba, `V` tarla, `B` değirmen, `N` demirci. Yalnızca açılmış binalar görünür.
 - Bina seçilince imlecin altında yarı saydam bir hayalet belirir: kurulabilecek yerde yeşil, kurulamayacak yerde kırmızıdır.
 - Sol tık temeli koyar. `Shift` basılıysa aynı binadan bir tane daha koymak için hayalet kalır. Sağ tık ya da `Esc` vazgeçer.
 - Bedel temel konunca düşer. Temel karoları hemen kapatır; içinde kalan birimler en yakın boş karoya çıkar, yolu temelden geçen birimler yeni yol bulur.
@@ -89,6 +125,14 @@ Taş Devri'nde üç bina kurulur. Sonraki çağların binaları 4. fazda eklenir
 
 **Yerleşim kuralları:** binanın bütün karoları haritanın içinde, su olmayan, kaynak ve bina bulunmayan karolar olmalıdır. Temeller de bina sayılır: art arda hızlı konan temeller birbirinin içine giremez. Binalar birbirine bitişik kurulabilir. Hayalet harita kenarında içeride tutulur, dışarı taşmaz.
 
+### Tarla
+
+- Tarla bir yiyecek kaynağıdır: 300 yiyecek verir, tükenince çöker ve kaybolur. Yeniden yiyecek için yenisi kurulur.
+- Üzerinde aynı anda **bir** köylü çalışır; köylü tarlanın kenarında durur. Toplama hızı 0,45/sn (saban ve pullukla 0,54 ve 0,63).
+- Tarlayı kuran köylü tarla bitince kendiliğinden çalışmaya başlar. Köylü seçiliyken boş tarlaya sağ tıklamak onu tarlaya yollar. Dolu tarlaya gönderilen köylü 8 karo içindeki boş bir tarlaya geçer; yoksa boşta kalır.
+- Köylü yükünü yiyecek kabul eden en yakın binaya (oba, ambar, değirmen) bırakır ve tarlaya döner. Tarla tükenince köylü 8 karo içindeki boş bir tarlaya geçer; yoksa boşa çıkar.
+- Tarla seçilince kalan yiyecek ve çalışan köylü görünür.
+
 ## Bölgeler
 
 Harita 16–20 bölgeye ayrılır. Su karoları hiçbir bölgeye ait değildir.
@@ -96,7 +140,7 @@ Harita 16–20 bölgeye ayrılır. Su karoları hiçbir bölgeye ait değildir.
 - **Üretim:** iki başlangıç noktası birer bölgenin merkezidir. Kalan merkezler ayna simetrisiyle çift olarak seçilir (bir merkez ve haritanın ortasına göre karşılığı); haritanın ortası kuruysa oraya da bir merkez konabilir. Her kara karosu en yakın merkezin bölgesine girer. Çok küçük kalan bölge silinir ve karoları komşulara dağıtılır. Aynı tohum aynı bölgeleri verir.
 - **Sahiplik:** bir bölgede **bitmiş** obası olan taraf o bölgenin sahibidir. Temel bölgeyi sahiplenmez. Oba yıkılırsa bölge sahipsiz kalır.
 - **Oba temeli** yalnızca sahipsiz bir bölgeye konur ve bütün karoları aynı bölgede olmalıdır. Aynı bölgeye iki taraf da oba temeli koyabilir (bir taraf en fazla bir tane). Bölgede ilk biten oba, oradaki bütün öbür oba temellerini iptal ettirir; iptal edilen temelin yapılmamış kısmının bedeli sahibine geri verilir. Böylece her bölgede en fazla bir bitmiş oba olur.
-- **Çadır ve ambar** yalnızca sahibi olunan bölgeye kurulur; bütün karoları o bölgededir.
+- **Oba dışındaki binalar** yalnızca sahibi olunan bölgeye kurulur; bütün karoları o bölgededir.
 - Bölge sınırları zeminde ince şeritlerle çizilir. Şerit sınırın iki yanında ayrı boyanır: sahipli bölgenin yanı sahibin renginde, sahipsiz bölgenin yanı açık renktedir.
 - Üst şeritte oyuncunun sahip olduğu bölge sayısı görünür ("Bölge 1/18").
 - Kurulamayan yere tıklanınca nedeni kısa bir uyarıyla söylenir: engel var, bölge senin değil, bu bölgede zaten oba var, bu bölgede zaten oba temelin var, kaynak yetmiyor.
@@ -161,14 +205,14 @@ Oyun kendi deposunda yaşar. Kişisel site (`MarcoLadatema.github.io`) yalnızca
 
 ## Fazlar
 
-| Faz       | Kapsam                                                                  | Durum              |
-| --------- | ----------------------------------------------------------------------- | ------------------ |
-| 1         | İskelet, yayın hattı, rastgele harita, kamera, birim seçme ve yürütme   | ✅                 |
-| 2         | Ekonomi: kaynak toplama, oba, köylü üretimi, arayüzde kaynak sayaçları  | ✅                 |
-| 3         | Bina kurma, bölgeler, 128 × 128 harita, küçük harita, altın             | ✅                 |
-| 3 sonrası | Dokunmatik kontroller ve mobil arayüz                                   | ✅                 |
-| 4         | Çağ atlama                                                              |                    |
-| 5         | Savaş ve yapay zekâ rakip, zafer koşulu, zorluk seviyeleri              |                    |
-| 6         | Harita zenginliği: av hayvanları, nehirler ve köprüler, tarafsız köyler |                    |
-| 7         | CC0 modeller, ses efektleri, müzik                                      |                    |
-| 8         | Ana menü, sitedeki "Oyna" düğmesi ve çerçeve sayfası                    |                    |
+| Faz       | Kapsam                                                                  | Durum |
+| --------- | ----------------------------------------------------------------------- | ----- |
+| 1         | İskelet, yayın hattı, rastgele harita, kamera, birim seçme ve yürütme   | ✅    |
+| 2         | Ekonomi: kaynak toplama, oba, köylü üretimi, arayüzde kaynak sayaçları  | ✅    |
+| 3         | Bina kurma, bölgeler, 128 × 128 harita, küçük harita, altın             | ✅    |
+| 3 sonrası | Dokunmatik kontroller ve mobil arayüz                                   | ✅    |
+| 4         | Çağ atlama, tarla, değirmen, demirci, geliştirmeler                     | ✅    |
+| 5         | Savaş ve yapay zekâ rakip, zafer koşulu, zorluk seviyeleri              |       |
+| 6         | Harita zenginliği: av hayvanları, nehirler ve köprüler, tarafsız köyler |       |
+| 7         | CC0 modeller, ses efektleri, müzik                                      |       |
+| 8         | Ana menü, sitedeki "Oyna" düğmesi ve çerçeve sayfası                    |       |

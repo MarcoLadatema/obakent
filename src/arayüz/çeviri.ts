@@ -25,7 +25,7 @@ export class Çevirmen {
 
   /** Metni döndürür; `{ad}` biçimindeki yer tutucuları değişkenlerle doldurur. */
   metin(anahtar: MetinAnahtarı, değişkenler: Record<string, string | number> = {}): string {
-    return sözlükler[this.dil][anahtar].replace(/\{(\w+)\}/gu, (eşleşme, ad: string) =>
+    return sözlükler[this.dil][anahtar].replace(/\{([\p{L}\p{N}_]+)\}/gu, (eşleşme, ad: string) =>
       ad in değişkenler ? String(değişkenler[ad]) : eşleşme,
     );
   }
