@@ -20,7 +20,8 @@ export class BölgeGörünümü {
   /** Her köşe noktasının hangi bölgenin yanında olduğu; renk güncellemesi için. */
   private readonly köşeBölgeleri: number[] = [];
   private readonly renkler: BufferAttribute;
-  private sonİmza = "";
+  /** En son boyanan sahipler dizisi; oyun binalar değişmedikçe aynı diziyi verir. */
+  private sonSahipler: readonly (Takım | null)[] | null = null;
 
   constructor(harita: Harita) {
     const konumlar: number[] = [];
@@ -100,9 +101,8 @@ export class BölgeGörünümü {
 
   /** Bölge sahipleri değiştiyse şeritleri yeniden boyar. */
   güncelle(sahipler: readonly (Takım | null)[]): void {
-    const imza = sahipler.join(",");
-    if (imza === this.sonİmza) return;
-    this.sonİmza = imza;
+    if (sahipler === this.sonSahipler) return;
+    this.sonSahipler = sahipler;
     const renkler = [
       new Color(TAKIM_RENKLERİ[0]),
       new Color(TAKIM_RENKLERİ[1]),

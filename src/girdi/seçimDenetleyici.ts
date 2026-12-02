@@ -39,6 +39,11 @@ export class SeçimDenetleyici {
   private readonly seçiliBirimler = new Set<Birim>();
   private seçiliBina: Bina | null = null;
   private seçiliKaynak: KaroKonumu | null = null;
+  private readonly seçimNesnesi: {
+    birimler: ReadonlySet<Birim>;
+    bina: Bina | null;
+    kaynak: KaroKonumu | null;
+  } = { birimler: this.seçiliBirimler, bina: null, kaynak: null };
   private başlangıç: { x: number; y: number } | null = null;
   private sürükleniyor = false;
   private sonTıklama = { zaman: 0, birim: null as Birim | null };
@@ -58,11 +63,19 @@ export class SeçimDenetleyici {
     tuval.addEventListener("pointerup", (o) => this.bırakıldı(o));
   }
 
+  /**
+   * O anki seçim. Her karede okunduğu için yeni nesne oluşturulmaz; aynı
+   * nesne güncellenip döndürülür. Tükenen kaynak, ölen birim ve yıkılan bina
+   * seçimden kendiliğinden düşer.
+   */
   get seçim(): Seçim {
-    // Tükenen kaynak seçimden kendiliğinden düşer.
     const k = this.seçiliKaynak;
     if (k && this.oyun.harita.kaynak(k.x, k.z) === null) this.seçiliKaynak = null;
-    return { birimler: this.seçiliBirimler, bina: this.seçiliBina, kaynak: this.seçiliKaynak };
+    for (const b of this.seçiliBirimler) if (!b.canlı) this.seçiliBirimler.delete(b);
+    if (this.seçiliBina && !this.oyun.binalar.includes(this.seçiliBina)) this.seçiliBina = null;
+    this.seçimNesnesi.bina = this.seçiliBina;
+    this.seçimNesnesi.kaynak = this.seçiliKaynak;
+    return this.seçimNesnesi;
   }
 
   birimleriSeç(birimler: readonly Birim[], ekle = false): void {
@@ -217,14 +230,14 @@ export class SeçimDenetleyici {
   }
 
   /** Ekran noktasının altındaki zemin noktası (y = 0 düzlemiyle kesişim). */
-  zemindekiNokta(ekranX: number, ekranY: number): Vector3 | null {
+  zemindekiNokta(ekranX: number, ekranY: number, hedef = new Vector3()): Vector3 | null {
     const kutu = this.tuval.getBoundingClientRect();
     const ndc = new Vector2(
       ((ekranX - kutu.left) / kutu.width) * 2 - 1,
       -((ekranY - kutu.top) / kutu.height) * 2 + 1,
     );
     this.ışın.setFromCamera(ndc, this.kamera);
-    return this.ışın.ray.intersectPlane(this.zemin, new Vector3());
+    return this.ışın.ray.intersectPlane(this.zemin, hedef);
   }
 
   /** Bir birimin gövde ortasının ekrandaki konumu (piksel). */

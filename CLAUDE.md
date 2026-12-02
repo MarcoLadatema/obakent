@@ -26,6 +26,18 @@ Tasarımın tek kaynağı `Documentation/OyunTasarımı.md`'dir. Kapsam dışı 
 - **Arayüz yazımı sade olur.** Oyunda görünen hiçbir metinde uzun tire (—) ya da yarım tire (–) kullanılmaz; yerine iki nokta, virgül ya da ayrı satır gelir. Süslü, abartılı ya da "yapay zekâ yazmış" hissi veren ifadelerden kaçınılır: kısa, düz, bilgi veren cümleler.
 - **Özgünlük:** Tür bilinen RTS oyunlarından esinlenir ama başka bir oyunun adlarını, arayüzünü, görsellerini ya da müziğini kullanmaz.
 
+## Performans düzeni
+
+Oyun saniyede 60 kare çizer; her karede çalışan kodun ürettiği çöp, çöp toplayıcı devreye girince takılma olarak geri döner. Kurallar:
+
+- **Kare döngüsünde yeni nesne, dizi ya da metin oluşturulmaz.** Her karede çalışan yerler (`Oyun.güncelle`, görünümlerin `güncelle`'si, HUD, küçük harita) geçici değerleri sınıf alanlarında ya da modül düzeyindeki vektörlerde tutar ve yeniden yazar. `filter`/`map`/yayma (`[...]`) yerine sayan döngü kullanılır.
+- **Olay anında ayırmak serbesttir.** Oyuncu komutu, yol araması, bina kurulması gibi seyrek olaylarda dizi ve nesne oluşturulabilir.
+- **Türetilmiş bilgi önbelleğe alınır.** Binalardan türeyen bilgi (bölge sahipleri, toplanma alanları) `Oyun.binaSürümü` değişmedikçe yeniden hesaplanmaz; görünüm de değişikliği bu sayıdan ya da aynı dizinin döndürülmesinden anlar.
+- **Three.js nesneleri havuzdan gelir.** Ölen birimin, yıkılan binanın modeli silinmez: animasyonu bitince gizlenip türüne göre havuza döner, yeni gelen önce havuzdan alır. Hedef işaretleri ve toz parçaları açılışta kurulan sabit havuzlardır. Geometri ve malzeme paylaşılır; yalnızca saydamlığı tek tek değişen nesnelerin kendi malzemesi vardır.
+- **DOM'a yalnızca değişen yazılır.** Sayaçlar değeri değişince biçimlenir; panel seçim değişince hemen, değişmezse saniyede 10 kez denetlenir.
+- **Yol aramasının kare bütçesi vardır** (`KARE_BÜTÇESİ`). Bütçe bitince iş mantığı yol istemeyi sonraki kareye bırakır; yeni bir yol isteyen kod `yolBütçesiVarMı()` ile sorar.
+- **Bellek ölçümü:** oyun mantığı uzun süre çalıştırıldığında yığın büyümemelidir (20 dakikalık simülasyonda 10–11 MB arası sabit kaldı). Büyük bir değişiklikten sonra bu ölçüm tekrarlanır.
+
 ## Site ile ilişki
 
 Oyun siteye bağımlı değildir; site de oyunun koduna. Site oyunu `?dil=tr|en` parametresiyle bir çerçevede açar. Bu parametre ve `/obakent/` yolu iki depo arasındaki tek sözleşmedir; değişirse sitedeki proje kaydı da güncellenir.

@@ -14,7 +14,7 @@ import {
 } from "three";
 import type { Birim, Takım } from "../birimler/birim";
 import type { Harita } from "../dünya/harita";
-import type { KaynakCinsi } from "../ekonomi/kaynak";
+import { KAYNAK_CİNSLERİ, type KaynakCinsi } from "../ekonomi/kaynak";
 
 export const TAKIM_RENKLERİ: Record<Takım, string> = {
   0: "#3d7be0",
@@ -86,12 +86,33 @@ interface BirimModeli {
   y: number;
   /** Yürüme sallanmasının evresi; her birim farklı adımda başlar. */
   evre: number;
+  takım: Takım;
+  /** Modelin en son hangi karede bir birime eşlendiği; eşlenmeyen model ölmüş birimindir. */
+  kare: number;
+  /** Ölüm animasyonunda geçen süre. */
+  ölüm: number;
 }
 
-/** Birimlerin üç boyutlu modellerini kurar ve her karede mantıkla eşitler. */
+/** Ölüm animasyonunun süreleri (saniye): önce devrilir, sonra toprağa gömülür. */
+const DEVRİLME_SÜRESİ = 0.35;
+const GÖMÜLME_BAŞI = 0.7;
+const ÖLÜM_SÜRESİ = 1.5;
+/** Gömülürken modelin ineceği derinlik; karo bloğunun içinde kalır, görünmez. */
+const GÖMÜLME_DERİNLİĞİ = 0.5;
+
+/**
+ * Birimlerin üç boyutlu modellerini kurar ve her karede mantıkla eşitler.
+ *
+ * Model oluşturup silmek yerine havuz kullanılır: ölen birimin modeli
+ * devrilip toprağa gömülür, sonra gizlenip takımının havuzuna döner. Yeni
+ * birim önce havuzdan model alır; havuz boşsa yeni model kurulur.
+ */
 export class BirimGörünümü {
   readonly grup = new Group();
   private readonly modeller = new Map<number, BirimModeli>();
+  private readonly ölenler: BirimModeli[] = [];
+  private readonly havuz: Record<Takım, BirimModeli[]> = { 0: [], 1: [] };
+  private kareNo = 0;
 
   constructor(private readonly harita: Harita) {
     this.grup.name = "birimler";
@@ -103,8 +124,10 @@ export class BirimGörünümü {
     dt: number,
     zaman: number,
   ): void {
+    const kare = ++this.kareNo;
     for (const birim of birimler) {
-      const model = this.modeller.get(birim.kimlik) ?? this.modelKur(birim);
+      const model = this.modeller.get(birim.kimlik) ?? this.modelAl(birim);
+      model.kare = kare;
       const zemin = this.harita.zeminYüksekliği(birim.x, birim.z);
       model.y += (zemin - model.y) * Math.min(1, dt * 12);
 
@@ -123,10 +146,53 @@ export class BirimGörünümü {
       const hedefEğim = çalışıyor ? Math.max(0, Math.sin(zaman * 7 + model.evre)) * 0.35 : 0;
       model.beden.rotation.x += (hedefEğim - model.beden.rotation.x) * Math.min(1, dt * 18);
 
-      for (const cins of Object.keys(model.yükler) as KaynakCinsi[]) {
+      for (const cins of KAYNAK_CİNSLERİ) {
         model.yükler[cins].visible = birim.taşınan?.cins === cins && birim.taşınan.miktar > 0;
       }
     }
+
+    // Bu karede hiçbir birime eşlenmeyen model, oyundan çıkmış (ölmüş) birimindir.
+    if (this.modeller.size > birimler.length) {
+      for (const [kimlik, model] of this.modeller) {
+        if (model.kare === kare) continue;
+        this.modeller.delete(kimlik);
+        model.ölüm = 0;
+        model.halka.visible = false;
+        for (const cins of KAYNAK_CİNSLERİ) model.yükler[cins].visible = false;
+        this.ölenler.push(model);
+      }
+    }
+    this.ölümleriOynat(dt);
+  }
+
+  /** Devrilme ve gömülme; biten model gizlenip havuza döner. */
+  private ölümleriOynat(dt: number): void {
+    for (let i = this.ölenler.length - 1; i >= 0; i--) {
+      const model = this.ölenler[i]!;
+      model.ölüm += dt;
+      const devrilme = Math.min(1, model.ölüm / DEVRİLME_SÜRESİ);
+      // Yavaş başlayıp hızlanan bir düşüş.
+      model.beden.rotation.z = (Math.PI / 2) * devrilme * devrilme;
+      const gömülme = Math.max(0, (model.ölüm - GÖMÜLME_BAŞI) / (ÖLÜM_SÜRESİ - GÖMÜLME_BAŞI));
+      model.kök.position.y = model.y - GÖMÜLME_DERİNLİĞİ * Math.min(1, gömülme);
+      if (model.ölüm < ÖLÜM_SÜRESİ) continue;
+      model.kök.visible = false;
+      this.ölenler.splice(i, 1);
+      this.havuz[model.takım].push(model);
+    }
+  }
+
+  /** Birime model verir: önce takımının havuzundan, havuz boşsa yeni kurar. */
+  private modelAl(birim: Birim): BirimModeli {
+    const model = this.havuz[birim.takım].pop();
+    if (!model) return this.modelKur(birim);
+    model.kök.visible = true;
+    model.beden.rotation.set(0, 0, 0);
+    model.y = this.harita.zeminYüksekliği(birim.x, birim.z);
+    model.kök.position.set(birim.x, model.y, birim.z);
+    model.evre = birim.kimlik * 1.7;
+    this.modeller.set(birim.kimlik, model);
+    return model;
   }
 
   private modelKur(birim: Birim): BirimModeli {
@@ -167,6 +233,9 @@ export class BirimGörünümü {
       halka,
       y: this.harita.zeminYüksekliği(birim.x, birim.z),
       evre: birim.kimlik * 1.7,
+      takım: birim.takım,
+      kare: 0,
+      ölüm: 0,
     };
     this.modeller.set(birim.kimlik, model);
     return model;

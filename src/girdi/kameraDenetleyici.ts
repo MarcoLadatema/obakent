@@ -84,9 +84,9 @@ export class KameraDenetleyici {
     this.kameraKonumla();
   }
 
-  /** Kameranın baktığı nokta. */
-  get odakNoktası(): { x: number; z: number } {
-    return { x: this.odak.x, z: this.odak.z };
+  /** Kameranın baktığı nokta. Her karede okunduğu için kopya değil, iç vektör döner. */
+  get odakNoktası(): Readonly<{ x: number; z: number }> {
+    return this.odak;
   }
 
   /** Kameranın odak çevresindeki yatay açısı (radyan). */

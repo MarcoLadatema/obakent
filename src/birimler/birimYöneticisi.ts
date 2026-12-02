@@ -6,6 +6,10 @@ import { Birim, BİRİM_YARIÇAPI, type BirimTürü, type DünyaNoktası, type T
 export class BirimYöneticisi {
   readonly birimler: Birim[] = [];
   private sonrakiKimlik = 1;
+  /** Kaçınma hesabında birimlerin gidiş yönleri; birim sayısı aşınca büyütülür. */
+  private yönX = new Float64Array(0);
+  private yönZ = new Float64Array(0);
+  private yürüyor = new Uint8Array(0);
 
   constructor(private readonly harita: Harita) {}
 
@@ -13,6 +17,16 @@ export class BirimYöneticisi {
     const birim = new Birim(this.sonrakiKimlik++, tür, takım, konum);
     this.birimler.push(birim);
     return birim;
+  }
+
+  /** Birimi oyundan çıkarır (ölüm). Görünüm, modeli ölüm animasyonundan sonra kaldırır. */
+  kaldır(birim: Birim): void {
+    const i = this.birimler.indexOf(birim);
+    if (i < 0) return;
+    this.birimler.splice(i, 1);
+    birim.dur();
+    birim.görev = null;
+    birim.canlı = false;
   }
 
   /** Bir karo çevresine `adet` birim yerleştirir. */
@@ -94,25 +108,52 @@ export class BirimYöneticisi {
    */
   private kaçınmayıUygula(dt: number): void {
     const çap = BİRİM_YARIÇAPI * 2;
-    for (const a of this.birimler) {
-      const yön = a.gidişYönü;
-      if (!yön) continue;
+    const liste = this.birimler;
+    const n = liste.length;
+    // Her birimin gidiş yönü bir kez hesaplanıp yeniden kullanılan dizilere yazılır;
+    // ikili karşılaştırmada her çift için yeni yön nesnesi oluşturulmaz.
+    if (this.yönX.length < n) {
+      const boy = Math.max(64, n * 2);
+      this.yönX = new Float64Array(boy);
+      this.yönZ = new Float64Array(boy);
+      this.yürüyor = new Uint8Array(boy);
+    }
+    const { yönX, yönZ, yürüyor } = this;
+    for (let i = 0; i < n; i++) {
+      const birim = liste[i]!;
+      const hedef = birim.sıradakiNokta;
+      yürüyor[i] = 0;
+      if (!hedef) continue;
+      const dx = hedef.x - birim.x;
+      const dz = hedef.z - birim.z;
+      const uzunluk = Math.hypot(dx, dz);
+      if (uzunluk <= 1e-4) continue;
+      yönX[i] = dx / uzunluk;
+      yönZ[i] = dz / uzunluk;
+      yürüyor[i] = 1;
+    }
+
+    for (let i = 0; i < n; i++) {
+      if (!yürüyor[i]) continue;
+      const a = liste[i]!;
+      const ax = yönX[i]!;
+      const az = yönZ[i]!;
       // Sıradaki noktanın ötesindeki birim yol üstünde değildir.
       const bakış = Math.min(KAÇINMA_BAKIŞI, a.sıradakiNoktayaUzaklık + çap);
       let enYakınİleri = Infinity;
       let kaçışYanı = 0;
 
-      for (const b of this.birimler) {
-        if (b === a) continue;
+      for (let j = 0; j < n; j++) {
+        if (j === i) continue;
+        const b = liste[j]!;
         const rx = b.x - a.x;
         const rz = b.z - a.z;
-        const ileri = rx * yön.x + rz * yön.z;
+        const ileri = rx * ax + rz * az;
         if (ileri <= 0.05 || ileri > bakış) continue;
         // Yürüme yönüne dik eksende (sol pozitif) b'nin konumu.
-        const yanal = -rx * yön.z + rz * yön.x;
+        const yanal = -rx * az + rz * ax;
         if (Math.abs(yanal) > çap + 0.1) continue;
-        const bYönü = b.gidişYönü;
-        if (bYönü && bYönü.x * yön.x + bYönü.z * yön.z > 0.5) continue;
+        if (yürüyor[j] && yönX[j]! * ax + yönZ[j]! * az > 0.5) continue;
         if (ileri < enYakınİleri) {
           enYakınİleri = ileri;
           // b solda ya da tam öndeyse sağa, sağdaysa sola kaçılır.
@@ -121,7 +162,7 @@ export class BirimYöneticisi {
       }
       if (kaçışYanı === 0) continue;
       const güç = (1 - enYakınİleri / KAÇINMA_BAKIŞI) * a.hız * dt * KAÇINMA_GÜCÜ;
-      this.it(a, -yön.z * kaçışYanı * güç, yön.x * kaçışYanı * güç);
+      this.it(a, -az * kaçışYanı * güç, ax * kaçışYanı * güç);
     }
   }
 

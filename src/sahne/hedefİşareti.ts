@@ -1,46 +1,58 @@
 import { Group, Mesh, MeshBasicMaterial, RingGeometry } from "three";
 
 const SÜRE = 0.6;
+/** Aynı anda görünebilecek en fazla işaret; hepsi açılışta bir kez kurulur. */
+const HAVUZ_BOYUTU = 8;
 const halkaGeometrisi = new RingGeometry(0.32, 0.42, 28).rotateX(-Math.PI / 2);
 
-interface Etkin {
+interface İşaret {
   halka: Mesh;
   malzeme: MeshBasicMaterial;
+  /** Gösterilmeye başladığından beri geçen süre; `SÜRE`yi aşınca işaret boştadır. */
   geçen: number;
 }
 
-/** Yürüme komutu verilen noktada genişleyip sönen küçük bir halka gösterir. */
+/**
+ * Komut verilen noktada genişleyip sönen küçük bir halka gösterir.
+ * Halkalar her tıkta oluşturulmaz: sabit bir havuzdan alınır, sönünce
+ * gizlenip yeniden kullanılır. Havuz doluysa en eski halka yeniden kullanılır.
+ */
 export class HedefİşaretiGösterici {
   readonly grup = new Group();
-  private readonly etkinler: Etkin[] = [];
+  private readonly havuz: İşaret[] = [];
 
-  /** Beyaz: yürü; sarı: topla ya da yük bırak. */
+  constructor() {
+    for (let i = 0; i < HAVUZ_BOYUTU; i++) {
+      const malzeme = new MeshBasicMaterial({ transparent: true, depthWrite: false });
+      const halka = new Mesh(halkaGeometrisi, malzeme);
+      halka.renderOrder = 2;
+      halka.visible = false;
+      this.grup.add(halka);
+      this.havuz.push({ halka, malzeme, geçen: SÜRE });
+    }
+  }
+
+  /** Beyaz: yürü; sarı: topla, kur ya da yük bırak. */
   göster(x: number, y: number, z: number, renk = "#ffffff"): void {
-    const malzeme = new MeshBasicMaterial({
-      color: renk,
-      transparent: true,
-      depthWrite: false,
-    });
-    const halka = new Mesh(halkaGeometrisi, malzeme);
-    halka.position.set(x, y + 0.03, z);
-    halka.renderOrder = 2;
-    this.grup.add(halka);
-    this.etkinler.push({ halka, malzeme, geçen: 0 });
+    let işaret = this.havuz[0]!;
+    for (const aday of this.havuz) if (aday.geçen > işaret.geçen) işaret = aday;
+    işaret.geçen = 0;
+    işaret.malzeme.color.set(renk);
+    işaret.halka.position.set(x, y + 0.03, z);
+    işaret.halka.visible = true;
   }
 
   güncelle(dt: number): void {
-    for (let i = this.etkinler.length - 1; i >= 0; i--) {
-      const e = this.etkinler[i]!;
-      e.geçen += dt;
-      const t = e.geçen / SÜRE;
+    for (const işaret of this.havuz) {
+      if (!işaret.halka.visible) continue;
+      işaret.geçen += dt;
+      const t = işaret.geçen / SÜRE;
       if (t >= 1) {
-        this.grup.remove(e.halka);
-        e.malzeme.dispose();
-        this.etkinler.splice(i, 1);
+        işaret.halka.visible = false;
         continue;
       }
-      e.halka.scale.setScalar(0.6 + t * 0.9);
-      e.malzeme.opacity = 1 - t;
+      işaret.halka.scale.setScalar(0.6 + t * 0.9);
+      işaret.malzeme.opacity = 1 - t;
     }
   }
 }

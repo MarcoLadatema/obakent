@@ -303,12 +303,14 @@ export class HaritaGörünümü {
         k++;
       }
       for (let i = 0; i < parçaSayısı; i++) {
+        // Parça yarısı toprağa gömülü durur; havada asılı kalmaz.
+        const boy = r.aralık(0.7, 1.2);
         const konum = new Vector3(
           karo.x + 0.5 + r.aralık(-0.28, 0.28),
-          y + r.aralık(0.1, 0.26),
+          y + 0.04 * boy,
           karo.z + 0.5 + r.aralık(-0.28, 0.28),
         );
-        const ölçek = new Vector3().setScalar(r.aralık(0.7, 1.2));
+        const ölçek = new Vector3().setScalar(boy);
         this.yerleştir(parça, p++, konum, r.aralık(0, Math.PI * 2), ölçek, karo);
       }
     }

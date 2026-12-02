@@ -45,7 +45,8 @@ Dört kaynak vardır: **yiyecek**, **odun**, **taş**, **altın**.
 
 - **Altın** nadirdir: her başlangıcın yakınında küçük bir maden vardır, gerisi haritaya seyrek dağılır. Bu fazda altınla alınan bir şey yoktur; çağ atlama (4. faz) ve ileri birimler (5. faz) altın ister.
 
-- Kaynakları **köylüler** toplar. Bir köylü en fazla **10** birim taşır, sonra en yakın obaya götürüp bırakır ve aynı kaynağa döner.
+- Kaynakları **köylüler** toplar. Bir köylü en fazla **10** birim taşır, sonra en yakın oba ya da ambara götürüp bırakır ve aynı kaynağa döner.
+- **Yük kaybolmaz.** Sırtında yük olan köylü başka cins bir kaynağa gönderilirse önce en yakın oba ya da ambara uğrayıp yükünü bırakır, sonra yeni kaynağa gider. Aynı cins kaynağa gönderilirse yükünü sırtında tutup toplamaya devam eder. İşi bitip boşa çıkan köylü de toplanma alanına gitmeden önce yükünü bırakır. Bırakılacak hiçbir bina yoksa başka cins kaynağa giden köylünün eski yükü kaybolur.
 - Kaynak tükenince karo açılır (yürünebilir olur). Köylü yakındaki aynı türden kaynağa kendiliğinden geçer; yakında yoksa boşta kalır.
 - Bir kaynağa sol tıklayınca türü, kalan miktarı ve onu toplayan köylü sayısı görünür.
 - Boştaki köylü sayısı arayüzde görünür; tek tıkla ya da `.` tuşuyla sıradaki boştaki köylü seçilir.
@@ -60,7 +61,7 @@ Oyuncunun merkez binasıdır; 3 × 3 karo kaplar.
 - Kaynaklar obaya bırakılır.
 - **Köylü üretir:** 50 yiyecek, 10 saniye. Sıraya en fazla 5 köylü alınır; sıradaki köylü iptal edilirse bedeli geri verilir.
 - **Nüfus:** her oba 20 nüfus sağlar. Sınır doluyken üretim bekler.
-- Oba seçiliyken sağ tık **toplanma noktası** koyar. Toplanma noktası bir kaynaksa yeni köylü doğrudan toplamaya başlar.
+- Oba seçiliyken sağ tık **toplanma noktası** koyar. Toplanma noktası bir kaynaksa yeni köylü doğrudan toplamaya başlar; kendi yarım temelinse kurmaya katılır.
 
 ## Binalar
 
@@ -82,6 +83,7 @@ Taş Devri'nde üç bina kurulur. Sonraki çağların binaları 4. fazda eklenir
 - Köylü seçiliyken kendi temeline sağ tıklamak köylüleri kurmaya yollar.
 - Temel bitince kuranlar 8 karo içindeki yarım kalmış başka bir temele geçer. Yoksa ambarı kuranlar ambarın yakınındaki en yakın kaynağı toplamaya başlar; diğerleri boşta kalır.
 - Temel seçilince ilerlemesi görünür. Panelden ya da `Delete` tuşuyla iptal edilebilir; yapılmamış kısmın bedeli geri verilir (yarısı yapılmış temel bedelin yarısını geri verir, aşağı yuvarlanır).
+- Yıkılan ya da iptal edilen bina bir anda kaybolmaz: sallanıp yana yatarak çöker, çevresinden toz kalkar. Ölen birim de yana devrilip toprağa gömülür.
 - Oyuncu kendi bitmiş binasını panelden ya da `Delete` tuşuyla yıkabilir. Bedel geri verilmez. Kazara yıkmamak için onay iki adımlıdır: 3 saniye içinde ikinci kez basılınca bina yıkılır. Üretim sırasındaki birimlerin bedeli geri verilir. Savaşta yıkım 5. fazda gelir.
 - Temel nüfus vermez, kaynak kabul etmez, köylü üretmez. Bunların hepsi bina bitince başlar.
 

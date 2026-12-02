@@ -50,6 +50,8 @@ export class Birim {
   yerindeBekle = false;
   /** İşsiz ve hareketsiz geçen süre; toplanma alanına gitmeden önce beklenir. */
   boştaSüre = 0;
+  /** Oyundan çıkarılınca (ölünce) `false` olur; eski başvurular bunu denetler. */
+  canlı = true;
 
   constructor(
     readonly kimlik: number,
@@ -88,6 +90,11 @@ export class Birim {
     }
     this.yol = yoluDüzleştir(harita, { x: this.x, z: this.z }, noktalar);
     this.bekleyenVarış = null;
+  }
+
+  /** Yürüyorsa sıradaki ara nokta (yeni nesne oluşturmaz); duruyorsa `null`. */
+  get sıradakiNokta(): Readonly<DünyaNoktası> | null {
+    return this.yol[0] ?? null;
   }
 
   /** Yürüyorsa sıradaki ara noktaya doğru birim vektör; duruyorsa `null`. */
