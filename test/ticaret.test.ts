@@ -101,6 +101,27 @@ describe("Ticaret: kervan", () => {
     expect(kervan.görev?.tür).toBe("kervan");
   });
 
+  it("en yakın obaya yol yoksa varılabilen öbür obaya döner", () => {
+    const harita = new Harita(60, 40, 0);
+    harita.köyYerleri.push({ x: 40, z: 18 });
+    // Köyün hemen yanındaki oba suyla çevrili bir adada.
+    for (let z = 17; z <= 25; z++) {
+      for (let x = 45; x <= 53; x++) {
+        if (x < 47 || x > 51 || z < 19 || z > 23) harita.araziler[harita.indeks(x, z)] = "su";
+      }
+    }
+    const oyun = new Oyun(harita);
+    const uzak = oyun.binaKur("oba", 0, { x: 8, z: 20 });
+    const ada = oyun.binaKur("oba", 0, { x: 48, z: 20 });
+    const köy = oyun.köyler[0]!;
+    expect(ada.uzaklık(köy.merkez)).toBeLessThan(uzak.uzaklık(köy.merkez));
+    const kervan = birim(oyun, "kervan", 0, 39, 19);
+    const altın = oyun.hazine(0).miktar("altın");
+    oyun.kervanGönder([kervan], köy);
+    ilerlet(oyun, 40);
+    expect(oyun.hazine(0).miktar("altın")).toBeGreaterThan(altın);
+  });
+
   it("kendi köyünde %20 fazla getirir", () => {
     const yolla = (sahip: Takım | null) => {
       const oyun = ticaretOyunu();

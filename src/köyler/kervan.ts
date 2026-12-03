@@ -1,6 +1,6 @@
 import type { Bina } from "../binalar/bina";
 import type { Birim, Takım } from "../birimler/birim";
-import type { Harita } from "../dünya/harita";
+import type { Harita, KaroKonumu } from "../dünya/harita";
 import type { Hazine } from "../ekonomi/kaynak";
 import { yolUzunluğu } from "../ekonomi/toplama";
 import { yolBulEnYakına, yolBütçesiVarMı } from "../yolBulma/aYıldız";
@@ -76,23 +76,14 @@ export function kervanGüncelle(ortam: KervanOrtamı, birim: Birim, dt: number):
     if (görev.köy.uzaklık(birim) <= VARIŞ) {
       birim.dur();
       if (görev.bekleme > 0 || !yolBütçesiVarMı()) return;
-      const oba = enYakınOba(ortam, birim);
-      if (!oba) {
-        görev.bekleme = YENİDEN_DENEME;
-        return;
-      }
-      const bulunan = yolBulEnYakına(
-        harita,
-        birim.karo,
-        oba.çevreKaroları(harita, birim).map((karo) => ({ karo })),
-      );
+      const bulunan = obayaYol(ortam, birim);
       if (!bulunan) {
         görev.bekleme = YENİDEN_DENEME;
         return;
       }
       const çarpan = görev.köy.sahip === birim.takım ? KENDİ_KÖYÜ_ÇARPANI : 1;
       görev.yük += Math.round(yolUzunluğu(birim, bulunan.yol) * YOL_BAŞINA_ALTIN * çarpan);
-      görev.oba = oba;
+      görev.oba = bulunan.oba;
       görev.aşama = "obayaDönüyor";
       birim.yolAta(harita, bulunan.yol);
       return;
@@ -113,9 +104,8 @@ export function kervanGüncelle(ortam: KervanOrtamı, birim: Birim, dt: number):
     return;
   }
 
-  // Obaya dönüş: oba yıkıldıysa en yakın öbürüne.
-  if (!görev.oba || görev.oba.kaldırıldı) görev.oba = enYakınOba(ortam, birim);
-  const oba = görev.oba;
+  // Obaya dönüş: oba yıkıldıysa ya da yolu kesildiyse varılabilen en yakın öbürüne.
+  const oba = görev.oba && !görev.oba.kaldırıldı ? görev.oba : null;
   if (oba && oba.uzaklık(birim) <= VARIŞ) {
     birim.dur();
     ortam.hazine(birim.takım).ekle("altın", görev.yük);
@@ -126,28 +116,40 @@ export function kervanGüncelle(ortam: KervanOrtamı, birim: Birim, dt: number):
     return;
   }
   if (birim.hareketEdiyorMu || görev.bekleme > 0 || !yolBütçesiVarMı()) return;
-  const bulunan = oba
+  const doğrudan = oba
     ? yolBulEnYakına(
         harita,
         birim.karo,
         oba.çevreKaroları(harita, birim).map((karo) => ({ karo })),
       )
     : null;
+  if (doğrudan) {
+    birim.yolAta(harita, doğrudan.yol);
+    return;
+  }
+  const bulunan = obayaYol(ortam, birim);
+  görev.oba = bulunan?.oba ?? null;
   if (bulunan) birim.yolAta(harita, bulunan.yol);
   else görev.bekleme = YENİDEN_DENEME;
 }
 
-/** Kervanın tarafının bitmiş obalarından kendisine en yakını. */
-function enYakınOba(ortam: KervanOrtamı, birim: Birim): Bina | null {
-  let enİyi: Bina | null = null;
-  let enAz = Infinity;
+/**
+ * Kervanın tarafının bitmiş obalarından yürüyerek varılabilen en yakını ve
+ * oraya giden yol. Bütün obaların çevresi tek aramada hedeflenir: kuş uçuşu
+ * en yakın oba nehrin öbür yakasında kalsa da öbürlerine yol bulunur.
+ */
+function obayaYol(ortam: KervanOrtamı, birim: Birim): { oba: Bina; yol: KaroKonumu[] } | null {
+  const { harita } = ortam;
+  const hedefler: { karo: KaroKonumu }[] = [];
+  const sahipleri: Bina[] = [];
   for (const b of ortam.binalar) {
     if (b.tür !== "oba" || b.takım !== birim.takım || !b.tamamlandı) continue;
-    const u = b.uzaklık(birim);
-    if (u < enAz) {
-      enİyi = b;
-      enAz = u;
+    for (const karo of b.çevreKaroları(harita, birim)) {
+      hedefler.push({ karo });
+      sahipleri.push(b);
     }
   }
-  return enİyi;
+  if (hedefler.length === 0) return null;
+  const bulunan = yolBulEnYakına(harita, birim.karo, hedefler);
+  return bulunan ? { oba: sahipleri[bulunan.hedef]!, yol: bulunan.yol } : null;
 }
