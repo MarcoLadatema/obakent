@@ -115,8 +115,64 @@ function tekHaritaÜret(tohum: number, { genişlik, derinlik }: HaritaAyarları)
 
   // 4) Bölgeler.
   bölgeleriÜret(harita);
+
+  // 5) Av hayvanları. Ayrı bir üreteç kullanılır ki kaynakların yeri değişmesin.
+  hayvanlarıYerleştir(harita, new Rastgele((tohum ^ 0x2b9d) >>> 0));
   return harita;
 }
+
+/** Başlangıçlara göre ayna simetrili av yerleri: yakında sürü ve domuz, uzakta dağınık çiftler. */
+function hayvanlarıYerleştir(harita: Harita, rastgele: Rastgele): void {
+  const [a, b] = harita.başlangıçNoktaları;
+  if (!a || !b) return;
+  const ayna = (k: KaroKonumu): KaroKonumu => ({
+    x: harita.genişlik - 1 - k.x,
+    z: harita.derinlik - 1 - k.z,
+  });
+  const uygunMu = (k: KaroKonumu): boolean => {
+    if (harita.arazi(k.x, k.z) !== "çimen" || !harita.geçilebilirMi(k.x, k.z)) return false;
+    // Çevresinde otlayacak kadar açık yer olmalı.
+    let açık = 0;
+    for (let dz = -1; dz <= 1; dz++) {
+      for (let dx = -1; dx <= 1; dx++) if (harita.geçilebilirMi(k.x + dx, k.z + dz)) açık++;
+    }
+    if (açık < 7) return false;
+    for (const y of harita.hayvanYerleri) if (uzaklık(y, k) < 6) return false;
+    return true;
+  };
+  const çiftKoy = (tür: "geyik" | "domuz", adet: number, aday: () => KaroKonumu | null): void => {
+    for (let deneme = 0; deneme < 200; deneme++) {
+      const k = aday();
+      if (!k) continue;
+      const karşı = ayna(k);
+      if (!uygunMu(k) || !uygunMu(karşı) || uzaklık(k, karşı) < 12) continue;
+      harita.hayvanYerleri.push({ tür, ...k, adet }, { tür, ...karşı, adet });
+      return;
+    }
+  };
+  const halkada = (enAz: number, enÇok: number) => (): KaroKonumu => {
+    const açı = rastgele.aralık(0, Math.PI * 2);
+    const r = rastgele.aralık(enAz, enÇok);
+    return { x: Math.round(a.x + Math.cos(açı) * r), z: Math.round(a.z + Math.sin(açı) * r) };
+  };
+  // Küçük haritada başlangıçlardan yeterince uzak yer hiç olmayabilir; aday yoksa `null`.
+  const uzakta = (): KaroKonumu | null => {
+    const k = {
+      x: rastgele.tamSayı(4, harita.genişlik - 5),
+      z: rastgele.tamSayı(4, harita.derinlik - 5),
+    };
+    return Math.min(uzaklık(k, a), uzaklık(k, b)) >= HAYVANSIZ_YARIÇAP ? k : null;
+  };
+
+  çiftKoy("geyik", 5, halkada(10, 14));
+  çiftKoy("domuz", 1, halkada(14, 18));
+  çiftKoy("domuz", 1, halkada(14, 18));
+  for (let i = 0; i < 6; i++) çiftKoy("geyik", rastgele.tamSayı(4, 6), uzakta);
+  for (let i = 0; i < 5; i++) çiftKoy("domuz", 1, uzakta);
+}
+
+/** Dağınık hayvanlar başlangıçlara bundan yakın konmaz (karo). */
+const HAYVANSIZ_YARIÇAP = 22;
 
 interface KaynakYerleşimi {
   dx: number;

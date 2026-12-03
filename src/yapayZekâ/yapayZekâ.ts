@@ -8,6 +8,7 @@ import type { KaroKonumu } from "../dünya/harita";
 import { KAYNAĞIN_CİNSİ, KAYNAK_CİNSLERİ, type KaynakCinsi, type Maliyet } from "../ekonomi/kaynak";
 import { tarladakiKöylü, toplamaGörevi } from "../ekonomi/toplama";
 import type { Oyun } from "../oyun/oyun";
+import type { Hayvan } from "../doğa/hayvan";
 import { ZORLUK_AYARLARI, type Zorluk, type ZorlukAyarı } from "./zorluk";
 
 /** Çağa göre köylülerin kaynaklara dağılımı (yiyecek, odun, taş, altın). */
@@ -23,6 +24,10 @@ const ÇAĞ_EŞİĞİ: Record<Exclude<Çağ, 0>, number> = { 1: 0.5, 2: 0.75, 3:
 const ARAMA_YARIÇAPI = 40;
 /** Tunç Çağı'ndan sonra obaya bu kadar yakın çalı kalmadıysa tarlaya geçilir (karo). */
 const ÇALI_YAKINLIĞI = 12;
+/** Taş Devri'nde obaya bu kadar yakın geyikler ve leşler avlanır (karo). */
+const AV_YAKINLIĞI = 20;
+/** Yiyecek köylülerinin en fazla bu payı avlanır; gerisi çalıya gider. */
+const AV_PAYI = 0.5;
 /** Kaynağı en yakın bırakma yerinden bu kadar uzak olan köylüler için ambar kurulur (karo). */
 const AMBAR_UZAKLIĞI = 10;
 const AMBAR_İÇİN_KÖYLÜ = 3;
@@ -382,6 +387,10 @@ export class YapayZekâ {
   private toplamayaYolla(d: Durum, köylü: Birim, cins: KaynakCinsi): boolean {
     const { oyun } = this;
     const oba = d.obalar[0];
+    if (cins === "yiyecek" && oyun.çağ(this.takım) === 0 && oba && this.avcıGerekliMi(d)) {
+      const av = this.avBul(oba);
+      if (av && oyun.avlanmayaGönder([köylü], av) > 0) return true;
+    }
     if (cins === "yiyecek" && oyun.çağ(this.takım) >= 1 && oba) {
       const çalı = this.kaynakAra(merkezKaro(oba), "yiyecek", ÇALI_YAKINLIĞI);
       if (çalı) return this.kaynağaGönder(köylü, çalı);
@@ -389,6 +398,45 @@ export class YapayZekâ {
     }
     const kaynak = this.kaynakAra(köylü.karo, cins, ARAMA_YARIÇAPI);
     return kaynak !== null && this.kaynağaGönder(köylü, kaynak);
+  }
+
+  /** Yiyecek köylülerinin avlananları payın altında mı? */
+  private avcıGerekliMi(d: Durum): boolean {
+    let yiyecek = 0;
+    let avcı = 0;
+    for (const k of d.köylüler) {
+      const g = toplamaGörevi(k);
+      if (g?.cins !== "yiyecek") continue;
+      yiyecek++;
+      if (g.hayvan) avcı++;
+    }
+    return avcı < Math.max(1, Math.ceil((yiyecek + 1) * AV_PAYI));
+  }
+
+  /**
+   * Obaya yakın, yürüyerek varılabilen av: önce yiyeceği kalan bir leş, yoksa
+   * bir geyik. Domuz avlanmaz.
+   */
+  private avBul(oba: Bina): Hayvan | null {
+    const { harita } = this.oyun;
+    const merkez = oba.merkez;
+    let enİyi: Hayvan | null = null;
+    let enİyiPuan = Infinity;
+    for (const h of this.oyun.hayvanlar) {
+      if (h.kaldırıldı) continue;
+      if (h.canlı ? h.tür !== "geyik" : h.kalanYiyecek <= 0) continue;
+      const u = Math.hypot(h.x - merkez.x, h.z - merkez.z);
+      if (u > AV_YAKINLIĞI) continue;
+      const karo = h.karo;
+      if (!harita.içindeMi(karo.x, karo.z) || !this.erişim[harita.indeks(karo.x, karo.z)]) continue;
+      // Leş öne alınır: yarım kalan av bitirilir.
+      const puan = h.canlı ? u + AV_YAKINLIĞI : u;
+      if (puan < enİyiPuan) {
+        enİyi = h;
+        enİyiPuan = puan;
+      }
+    }
+    return enİyi;
   }
 
   private kaynağaGönder(köylü: Birim, kaynak: KaroKonumu): boolean {

@@ -1,7 +1,8 @@
 import { binaDuruşNoktası, köşeKarosuMu, TARLA_HIZI, type Bina } from "../binalar/bina";
 import type { Gelişim } from "../çağlar/geliştirme";
-import type { Birim, DünyaNoktası, Takım } from "../birimler/birim";
+import { BİRİM_YARIÇAPI, type Birim, type DünyaNoktası, type Takım } from "../birimler/birim";
 import type { Harita, KaroKonumu } from "../dünya/harita";
+import { HAYVAN_YARIÇAPI, type Hayvan } from "../doğa/hayvan";
 import { yolBul, yolBulEnYakına, yolBütçesiVarMı } from "../yolBulma/aYıldız";
 import { KAYNAĞIN_CİNSİ, type Hazine, type KaynakCinsi } from "./kaynak";
 
@@ -11,6 +12,20 @@ export const TAŞIMA_KAPASİTESİ = 10;
 export const TARLA_ARAMA_YARIÇAPI = 8;
 /** Tarlada köşe karoda durmanın bedeli; kenar tercih edilir. */
 const TARLA_KÖŞE_CEZASI = 0.4;
+
+/** Köylünün av hayvanına mızrak fırlattığı uzaklık (gövdeler arası, karo). */
+export const AV_MENZİLİ = 3;
+/** Mızrağın hasarı ve iki atış arasındaki süre (saniye). */
+export const AV_HASARI = 3;
+export const AV_ARALIĞI = 1.5;
+/** Leşten saniyede toplanan yiyecek. */
+export const LEŞ_HIZI = 0.9;
+/** Leş tükenince başka leş ya da aynı sürüden geyik bu yarıçapta aranır (karo). */
+const AV_ARAMA_YARIÇAPI = 9;
+/** Leşin çevresinde köylülerin durduğu halkanın yarıçapı. */
+const LEŞ_HALKASI = 0.75;
+/** Kaçan hayvana yol en sık bu aralıkla yeniden aranır (saniye). */
+const AV_YOL_YENİLEME = 0.6;
 
 /** Saniyede toplanan kaynak miktarı. */
 export const TOPLAMA_HIZI: Record<KaynakCinsi, number> = {
@@ -57,6 +72,8 @@ export interface ToplamaGörevi {
   kaynak: KaroKonumu;
   /** Çalışılan tarla; harita kaynağı toplanıyorsa boş. */
   tarla: Bina | null;
+  /** Avlanan hayvan ya da toplanan leşi; harita kaynağı toplanıyorsa boş. */
+  hayvan: Hayvan | null;
   cins: KaynakCinsi;
   aşama: ToplamaAşaması;
   /** Kaynağın yanında bu köylüye ayrılmış yer; henüz seçilmediyse boş. */
@@ -89,6 +106,12 @@ export interface ToplamaOrtamı {
   hazine(takım: Takım): Hazine;
   /** Tarafın çağı ve geliştirmeleri: taşıma kapasitesi ve toplama hızı buna bağlıdır. */
   gelişim(takım: Takım): Gelişim;
+  /** Av hayvanları ve leşler. */
+  readonly hayvanlar: readonly Hayvan[];
+  hayvanıVur(hayvan: Hayvan, avcı: Birim, miktar: number): void;
+  leştenAl(hayvan: Hayvan, istenen: number): number;
+  /** Görünüm için uçan bir mızrak. */
+  atışEkle(x1: number, z1: number, x2: number, z2: number, taş: boolean): void;
 }
 
 /**
@@ -109,6 +132,7 @@ export function toplamayaBaşlat(birim: Birim, harita: Harita, karo: KaroKonumu)
     tür: "toplama",
     kaynak: { ...karo },
     tarla: null,
+    hayvan: null,
     cins,
     aşama: başkaYük ? "bırakmayaGidiyor" : "kaynağaGidiyor",
     yer: null,
@@ -136,6 +160,34 @@ export function tarlayaBaşlat(ortam: ToplamaOrtamı, birim: Birim, tarla: Bina)
     tür: "toplama",
     kaynak: ortam.harita.karoBul(tarla.merkez.x, tarla.merkez.z),
     tarla,
+    hayvan: null,
+    cins: "yiyecek",
+    aşama: başkaYük ? "bırakmayaGidiyor" : "kaynağaGidiyor",
+    yer: null,
+    birikim: 0,
+    bekleme: 0,
+    denemeler: 0,
+    kaynakKalmadı: false,
+    ulaşılamayan: 0,
+  };
+  return true;
+}
+
+/**
+ * Köylüyü bir hayvanı avlamaya ya da bir leşten toplamaya gönderir. Hayvan
+ * kalkmışsa ya da birim köylü değilse `false` döner.
+ */
+export function avaBaşlat(birim: Birim, hayvan: Hayvan): boolean {
+  if (birim.tür !== "köylü" || hayvan.kaldırıldı) return false;
+  if (!hayvan.canlı && hayvan.kalanYiyecek <= 0) return false;
+  const başkaYük =
+    birim.taşınan !== null && birim.taşınan.miktar > 0 && birim.taşınan.cins !== "yiyecek";
+  birim.dur();
+  birim.görev = {
+    tür: "toplama",
+    kaynak: hayvan.karo,
+    tarla: null,
+    hayvan,
     cins: "yiyecek",
     aşama: başkaYük ? "bırakmayaGidiyor" : "kaynağaGidiyor",
     yer: null,
@@ -183,6 +235,8 @@ export function yakındakiBoşTarla(
 
 /** Görevin kaynağı hâlâ duruyor mu: harita karosunda kaynak ya da tarlada yiyecek. */
 function kaynakDuruyor(ortam: ToplamaOrtamı, görev: ToplamaGörevi): boolean {
+  const hayvan = görev.hayvan;
+  if (hayvan) return !hayvan.kaldırıldı && (hayvan.canlı || hayvan.kalanYiyecek > 0);
   if (görev.tarla) return görev.tarla.kalanYiyecek > 0 && ortam.binalar.includes(görev.tarla);
   return ortam.harita.kaynak(görev.kaynak.x, görev.kaynak.z) !== null;
 }
@@ -201,6 +255,7 @@ export function bırakmayaYolla(birim: Birim): boolean {
       tür: "toplama",
       kaynak: birim.karo,
       tarla: null,
+      hayvan: null,
       cins: birim.taşınan.cins,
       aşama: "bırakmayaGidiyor",
       yer: null,
@@ -229,6 +284,10 @@ export function toplamaGüncelle(ortam: ToplamaOrtamı, birim: Birim, dt: number
         kaynakTükendi(ortam, birim, görev);
         return;
       }
+      if (görev.hayvan?.canlı) {
+        avla(ortam, birim, görev, görev.hayvan);
+        return;
+      }
       // Duruş yeri artık yürünemiyorsa (ör. oraya bina kuruldu) yenisi seçilir.
       if (görev.yer && !harita.geçilebilirMi(görev.yer.karo.x, görev.yer.karo.z)) görev.yer = null;
       if (görev.yer && uzaklık(birim, görev.yer.nokta) <= VARIŞ_PAYI) {
@@ -244,7 +303,7 @@ export function toplamaGüncelle(ortam: ToplamaOrtamı, birim: Birim, dt: number
       // birkaç denemeden sonra yakındaki başka bir kaynağa geç.
       görev.bekleme = YENİDEN_DENEME_SÜRESİ;
       if (++görev.denemeler >= EN_FAZLA_DENEME) {
-        if (görev.tarla) {
+        if (görev.tarla || görev.hayvan) {
           birim.görev = null;
           return;
         }
@@ -263,11 +322,12 @@ export function toplamaGüncelle(ortam: ToplamaOrtamı, birim: Birim, dt: number
         return;
       }
       const tarla = görev.tarla;
-      const hedefX = tarla ? tarla.merkez.x : görev.kaynak.x + 0.5;
-      const hedefZ = tarla ? tarla.merkez.z : görev.kaynak.z + 0.5;
+      const hayvan = görev.hayvan;
+      const hedefX = tarla ? tarla.merkez.x : hayvan ? hayvan.x : görev.kaynak.x + 0.5;
+      const hedefZ = tarla ? tarla.merkez.z : hayvan ? hayvan.z : görev.kaynak.z + 0.5;
       birim.yön = Math.atan2(hedefX - birim.x, hedefZ - birim.z);
       const gelişim = ortam.gelişim(birim.takım);
-      const hız = tarla ? TARLA_HIZI : TOPLAMA_HIZI[görev.cins];
+      const hız = tarla ? TARLA_HIZI : hayvan ? LEŞ_HIZI : TOPLAMA_HIZI[görev.cins];
       görev.birikim += hız * gelişim.toplamaÇarpanı(görev.cins, tarla !== null) * dt;
       const kapasite = gelişim.taşımaKapasitesi;
       while (görev.birikim >= 1) {
@@ -276,6 +336,8 @@ export function toplamaGüncelle(ortam: ToplamaOrtamı, birim: Birim, dt: number
         if (tarla) {
           alınan = Math.min(1, tarla.kalanYiyecek);
           tarla.kalanYiyecek -= alınan;
+        } else if (hayvan) {
+          alınan = ortam.leştenAl(hayvan, 1);
         } else {
           alınan = harita.kaynaktanAl(görev.kaynak.x, görev.kaynak.z, 1);
         }
@@ -349,7 +411,19 @@ function kaynakTükendi(
   görev: ToplamaGörevi,
   hariç?: KaroKonumu,
 ): void {
-  if (görev.tarla) {
+  if (görev.hayvan) {
+    const yeni = sonrakiAv(ortam, görev.hayvan);
+    görev.yer = null;
+    görev.birikim = 0;
+    görev.denemeler = 0;
+    if (yeni) {
+      görev.hayvan = yeni;
+      görev.kaynak = yeni.karo;
+      görev.aşama = "kaynağaGidiyor";
+      return;
+    }
+    görev.hayvan = null;
+  } else if (görev.tarla) {
     const yeniTarla = yakındakiBoşTarla(ortam, birim, görev.tarla.merkez, görev.tarla);
     if (yeniTarla) {
       görev.tarla = yeniTarla;
@@ -403,6 +477,7 @@ function yereYürü(ortam: ToplamaOrtamı, birim: Birim, görev: ToplamaGörevi)
     görev.yer = null;
   }
   if (görev.tarla) return tarlaYerineYürü(ortam, birim, görev, görev.tarla);
+  if (görev.hayvan) return leşYerineYürü(ortam, birim, görev, görev.hayvan);
 
   // Kuş uçuşu en yakın adaylar arasından, yürüme yolu artı cezası en kısa
   // olan tek bir aramayla bulunur.
@@ -442,6 +517,97 @@ function tarlaYerineYürü(
   görev.yer = { karo, nokta: binaDuruşNoktası(tarla, karo) };
   birim.yolAta(harita, bulunan.yol, görev.yer.nokta);
   return true;
+}
+
+/**
+ * Yaşayan hayvanı avlar: mızrak menzilindeyse durup fırlatır, değilse
+ * hayvana yürür. Kaçan hayvanın arkasından yol aralıklarla yenilenir.
+ */
+function avla(ortam: ToplamaOrtamı, birim: Birim, görev: ToplamaGörevi, hayvan: Hayvan): void {
+  const dx = hayvan.x - birim.x;
+  const dz = hayvan.z - birim.z;
+  const boşluk = Math.hypot(dx, dz) - BİRİM_YARIÇAPI - HAYVAN_YARIÇAPI;
+  if (boşluk <= AV_MENZİLİ) {
+    birim.dur();
+    birim.yön = Math.atan2(dx, dz);
+    if (birim.saldırıSayacı > 0) return;
+    birim.saldırıSayacı = AV_ARALIĞI;
+    ortam.atışEkle(birim.x, birim.z, hayvan.x, hayvan.z, false);
+    ortam.hayvanıVur(hayvan, birim, AV_HASARI);
+    return;
+  }
+  if (birim.hareketEdiyorMu && görev.bekleme > 0) return;
+  if (!yolBütçesiVarMı()) return;
+  görev.bekleme = AV_YOL_YENİLEME;
+  const yol = yolBul(ortam.harita, birim.karo, hayvan.karo);
+  if (yol !== null) {
+    görev.denemeler = 0;
+    birim.yolAta(ortam.harita, yol, { x: hayvan.x, z: hayvan.z });
+    return;
+  }
+  if (++görev.denemeler >= EN_FAZLA_DENEME) kaynakTükendi(ortam, birim, görev);
+}
+
+/** Leşin çevresindeki halkada, başka köylünün tutmadığı ve yürüme yolu en kısa yere gider. */
+function leşYerineYürü(
+  ortam: ToplamaOrtamı,
+  birim: Birim,
+  görev: ToplamaGörevi,
+  leş: Hayvan,
+): boolean {
+  const { harita } = ortam;
+  const tutulan: DünyaNoktası[] = [];
+  for (const b of ortam.birimler) {
+    if (b !== birim && b.görev?.tür === "toplama" && b.görev.hayvan === leş && b.görev.yer) {
+      tutulan.push(b.görev.yer.nokta);
+    }
+  }
+  const adaylar: { karo: KaroKonumu; nokta: DünyaNoktası; ceza: number }[] = [];
+  for (let i = 0; i < 8; i++) {
+    const açı = (i / 8) * Math.PI * 2;
+    const nokta = {
+      x: leş.x + Math.cos(açı) * LEŞ_HALKASI,
+      z: leş.z + Math.sin(açı) * LEŞ_HALKASI,
+    };
+    const karo = harita.karoBul(nokta.x, nokta.z);
+    if (!harita.geçilebilirMi(karo.x, karo.z)) continue;
+    if (tutulan.some((t) => Math.hypot(t.x - nokta.x, t.z - nokta.z) < 0.3)) continue;
+    adaylar.push({ karo, nokta, ceza: 0 });
+  }
+  const bulunan = yolBulEnYakına(harita, birim.karo, adaylar);
+  if (!bulunan) return false;
+  const aday = adaylar[bulunan.hedef]!;
+  görev.yer = { karo: aday.karo, nokta: aday.nokta };
+  birim.yolAta(harita, bulunan.yol, aday.nokta);
+  return true;
+}
+
+/**
+ * Leş tükenince sıradaki av: yakındaki bir leş, yoksa aynı sürüden yaşayan bir
+ * geyik. Domuza kendiliğinden geçilmez; tehlikelidir.
+ */
+function sonrakiAv(ortam: ToplamaOrtamı, eski: Hayvan): Hayvan | null {
+  let enİyi: Hayvan | null = null;
+  let enİyiPuan = Infinity;
+  for (const h of ortam.hayvanlar) {
+    if (h === eski || h.kaldırıldı) continue;
+    const u = Math.hypot(h.x - eski.x, h.z - eski.z);
+    if (u > AV_ARAMA_YARIÇAPI + (h.sürü === eski.sürü ? 3 : 0)) continue;
+    let puan: number;
+    if (!h.canlı) {
+      if (h.kalanYiyecek <= 0) continue;
+      puan = u;
+    } else if (h.tür === "geyik" && h.sürü === eski.sürü) {
+      puan = u + AV_ARAMA_YARIÇAPI;
+    } else {
+      continue;
+    }
+    if (puan < enİyiPuan) {
+      enİyi = h;
+      enİyiPuan = puan;
+    }
+  }
+  return enİyi;
 }
 
 /** Duruş yeri seçerken yolu aranan en fazla aday sayısı (kuş uçuşu en yakınlar). */

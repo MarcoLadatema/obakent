@@ -83,7 +83,7 @@ Dört kaynak vardır: **yiyecek**, **odun**, **taş**, **altın**.
 - Kaynak tükenince karo açılır (yürünebilir olur). Köylü yakındaki aynı türden kaynağa kendiliğinden geçer; yakında yoksa boşta kalır.
 - Bir kaynağa sol tıklayınca türü, kalan miktarı ve onu toplayan köylü sayısı görünür.
 - Boştaki köylü sayısı arayüzde görünür; tek tıkla ya da `.` tuşuyla sıradaki boştaki köylü seçilir.
-- Yiyecek Tunç Çağı'ndan sonra tarlalardan da gelir; av hayvanları 6. fazda gelir.
+- Yiyecek Tunç Çağı'ndan sonra tarlalardan da gelir. Av hayvanları (aşağıda) erken oyunda hızlı yiyecek verir.
 
 **Başlangıç:** 200 yiyecek, 200 odun, 100 taş, 0 altın, 6 köylü, 1 oba.
 
@@ -95,6 +95,23 @@ Oyuncunun merkez binasıdır; 3 × 3 karo kaplar.
 - **Köylü üretir:** 50 yiyecek, 10 saniye. Sıraya en fazla 5 köylü alınır; sıradaki köylü iptal edilirse bedeli geri verilir.
 - **Nüfus:** her oba 20 nüfus sağlar. Sınır doluyken üretim bekler.
 - Oba seçiliyken sağ tık **toplanma noktası** koyar. Toplanma noktası bir kaynaksa yeni köylü doğrudan toplamaya başlar; kendi yarım temelinse kurmaya katılır.
+
+### Av
+
+Haritada iki av hayvanı vardır. Hayvanlar hiçbir tarafa ait değildir; karo kapatmaz, birimler aralarından geçer.
+
+| Hayvan       | Nerede                  | Can | Davranış                                                       | Leşteki yiyecek |
+| ------------ | ----------------------- | --- | -------------------------------------------------------------- | --------------- |
+| Geyik        | 4–6'lık sürüler hâlinde | 8   | Vurulunca sürüsüyle birlikte 3–5 karo kaçar, sonra yine otlar  | 100             |
+| Yaban domuzu | Tek başına              | 40  | Vurulunca kendisine vurana saldırır (4 hasar, 1,5 sn aralıkla) | 300             |
+
+- **Avlanma:** köylü seçiliyken bir hayvana sağ tıklamak (dokunmatikte Emir ver ile dokunmak) onu avlamaya yollar. Köylü 3 karo yakına gelince mızrak fırlatır: 3 hasar, 1,5 saniyede bir. Hayvan ölünce yerinde leşi kalır ve avlayan köylüler leşten toplamaya başlar.
+- **Leş** bir yiyecek kaynağıdır: köylüler çevresinde durup saniyede 0,9 yiyecek toplar (çalıdan hızlı), yükü en yakın oba, ambar ya da değirmene götürür. Leşe sağ tıklamak köylüyü toplamaya yollar. Leş tükenince kaybolur; köylü 9 karo içindeki başka bir leşe, yoksa aynı sürüden bir geyiğe geçer, o da yoksa boşa çıkar.
+- **Domuz tehlikelidir:** tek köylü domuzu yenemez (domuz köylüyü daha önce öldürür); üç dört köylüyle avlanır. Domuz saldıranı 8 karodan uzağa kovalamaz, saldıranı ölünce otladığı yere döner. Domuzdan darbe alan köylü kaçmaz, avlamaya devam eder.
+- Hayvanları yalnızca köylüler avlar; askerler hayvanlara saldırmaz, hayvanlar da binalara dokunmaz.
+- **Yerleşim:** her başlangıcın 10–14 karo yakınında bir geyik sürüsü ve 14–18 karo yakınında iki domuz vardır (ayna simetrisiyle). Haritanın geri kalanına ayna simetrili çiftler hâlinde 12 sürü ve 10 domuz dağılır. Hayvanlar bulundukları yerin 3 karo çevresinde otlar; birkaç saniyede bir yavaşça başka bir yere yürür.
+- Bir hayvana ya da leşe sol tıklayınca türü ve canı ya da kalan yiyeceği ve toplayan köylü sayısı görünür. Küçük haritada hayvanlar küçük açık kahverengi noktalardır.
+- **Yapay zekâ** Taş Devri'nde obasına 20 karo yakın geyik sürüsünü avlar; yiyecek köylülerinin yarısına kadarını oraya yollar. Domuz avlamaz.
 
 ## Binalar
 
@@ -215,7 +232,7 @@ Tek bir koşul vardır, rakibi yok etmek: bütün binaları (temeller dahil) yı
 - 128 × 128 karo. İki başlangıç haritanın karşılıklı köşelerine yakındır; aralarında yaklaşık 125 karo vardır (yürüyerek bir dakika kadar).
 - Göl ve koylar, ormanlar, taş yatakları, meyve çalıları ve altın madenleri gürültüyle dağıtılır. Her başlangıcın çevresi aynı kaynak setiyle, ayna simetrisiyle donatılır.
 - **Küçük harita** sağ üst köşededir: araziyi, kaynakları, binaları, birimleri ve kameranın gördüğü alanı gösterir. Sol tık ya da sürükleme kamerayı oraya götürür; sağ tık seçili birimleri oraya yürütür.
-- Haritaya sonra eklenecekler (6. faz): av hayvanları, nehirler ve köprüler, tarafsız köyler.
+- Av hayvanları (6a) Ekonomi bölümünde anlatılır. Sonra eklenecekler: nehirler, hazır geçitler ve kurulan köprüler (6b); hem ele geçirilen hem ticaret yapılan tarafsız köyler (6c).
 
 ## Yapay zekâ
 
@@ -303,15 +320,17 @@ Oyun kendi deposunda yaşar. Kişisel site (`MarcoLadatema.github.io`) yalnızca
 
 ## Fazlar
 
-| Faz       | Kapsam                                                                  | Durum |
-| --------- | ----------------------------------------------------------------------- | ----- |
-| 1         | İskelet, yayın hattı, rastgele harita, kamera, birim seçme ve yürütme   | ✅    |
-| 2         | Ekonomi: kaynak toplama, oba, köylü üretimi, arayüzde kaynak sayaçları  | ✅    |
-| 3         | Bina kurma, bölgeler, 128 × 128 harita, küçük harita, altın             | ✅    |
-| 3 sonrası | Dokunmatik kontroller ve mobil arayüz                                   | ✅    |
-| 4         | Çağ atlama, tarla, değirmen, demirci, geliştirmeler                     | ✅    |
-| 5a        | Savaş: askerî binalar ve birimler, saldırı, binaların ok atması, zafer  | ✅    |
-| 5b        | Yapay zekâ rakip, zorluk seviyeleri                                     | ✅    |
-| 6         | Harita zenginliği: av hayvanları, nehirler ve köprüler, tarafsız köyler |       |
-| 7         | CC0 modeller, ses efektleri, müzik                                      |       |
-| 8         | Ana menü, sitedeki "Oyna" düğmesi ve çerçeve sayfası                    |       |
+| Faz       | Kapsam                                                                 | Durum |
+| --------- | ---------------------------------------------------------------------- | ----- |
+| 1         | İskelet, yayın hattı, rastgele harita, kamera, birim seçme ve yürütme  | ✅    |
+| 2         | Ekonomi: kaynak toplama, oba, köylü üretimi, arayüzde kaynak sayaçları | ✅    |
+| 3         | Bina kurma, bölgeler, 128 × 128 harita, küçük harita, altın            | ✅    |
+| 3 sonrası | Dokunmatik kontroller ve mobil arayüz                                  | ✅    |
+| 4         | Çağ atlama, tarla, değirmen, demirci, geliştirmeler                    | ✅    |
+| 5a        | Savaş: askerî binalar ve birimler, saldırı, binaların ok atması, zafer | ✅    |
+| 5b        | Yapay zekâ rakip, zorluk seviyeleri                                    | ✅    |
+| 6a        | Av hayvanları: geyik ve yaban domuzu                                   |       |
+| 6b        | Nehirler, hazır geçitler, köprü kurma                                  |       |
+| 6c        | Tarafsız köyler: ele geçirme ve ticaret                                |       |
+| 7         | CC0 modeller, ses efektleri, müzik                                     |       |
+| 8         | Ana menü, sitedeki "Oyna" düğmesi ve çerçeve sayfası                   |       |

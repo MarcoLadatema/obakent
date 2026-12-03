@@ -3,6 +3,7 @@ import type { Bina } from "../binalar/bina";
 import { hasarlıMı } from "../binalar/kurma";
 import type { Birim } from "../birimler/birim";
 import type { KaroKonumu } from "../dünya/harita";
+import type { Hayvan } from "../doğa/hayvan";
 import type { Oyun } from "../oyun/oyun";
 import type { HedefİşaretiGösterici } from "../sahne/hedefİşareti";
 
@@ -23,12 +24,14 @@ const KAYNAK_TIKLAMA_YARIÇAPI = 30;
 
 /**
  * Oyuncunun o an seçtiği şey: bir grup birim, tek bir bina ya da incelenen
- * tek bir kaynak. Aynı anda yalnızca biri doludur.
+ * tek bir kaynak ya da hayvan. Aynı anda yalnızca biri doludur.
  */
 export interface Seçim {
   readonly birimler: ReadonlySet<Birim>;
   readonly bina: Bina | null;
   readonly kaynak: KaroKonumu | null;
+  /** İncelenen av hayvanı ya da leş. */
+  readonly hayvan: Hayvan | null;
 }
 
 /**
@@ -43,11 +46,13 @@ export class SeçimDenetleyici {
   private readonly seçiliBirimler = new Set<Birim>();
   private seçiliBina: Bina | null = null;
   private seçiliKaynak: KaroKonumu | null = null;
+  private seçiliHayvan: Hayvan | null = null;
   private readonly seçimNesnesi: {
     birimler: ReadonlySet<Birim>;
     bina: Bina | null;
     kaynak: KaroKonumu | null;
-  } = { birimler: this.seçiliBirimler, bina: null, kaynak: null };
+    hayvan: Hayvan | null;
+  } = { birimler: this.seçiliBirimler, bina: null, kaynak: null, hayvan: null };
   private başlangıç: { x: number; y: number } | null = null;
   private sürükleniyor = false;
   private sonTıklama = { zaman: 0, birim: null as Birim | null };
@@ -77,8 +82,10 @@ export class SeçimDenetleyici {
     if (k && this.oyun.harita.kaynak(k.x, k.z) === null) this.seçiliKaynak = null;
     for (const b of this.seçiliBirimler) if (!b.canlı) this.seçiliBirimler.delete(b);
     if (this.seçiliBina && !this.oyun.binalar.includes(this.seçiliBina)) this.seçiliBina = null;
+    if (this.seçiliHayvan?.kaldırıldı) this.seçiliHayvan = null;
     this.seçimNesnesi.bina = this.seçiliBina;
     this.seçimNesnesi.kaynak = this.seçiliKaynak;
+    this.seçimNesnesi.hayvan = this.seçiliHayvan;
     return this.seçimNesnesi;
   }
 
@@ -86,19 +93,29 @@ export class SeçimDenetleyici {
     if (!ekle) this.seçiliBirimler.clear();
     this.seçiliBina = null;
     this.seçiliKaynak = null;
+    this.seçiliHayvan = null;
     for (const b of birimler) this.seçiliBirimler.add(b);
   }
 
   binaSeç(bina: Bina): void {
     this.seçiliBirimler.clear();
     this.seçiliKaynak = null;
+    this.seçiliHayvan = null;
     this.seçiliBina = bina;
   }
 
   kaynakSeç(karo: KaroKonumu): void {
     this.seçiliBirimler.clear();
     this.seçiliBina = null;
+    this.seçiliHayvan = null;
     this.seçiliKaynak = { ...karo };
+  }
+
+  hayvanSeç(hayvan: Hayvan): void {
+    this.seçiliBirimler.clear();
+    this.seçiliBina = null;
+    this.seçiliKaynak = null;
+    this.seçiliHayvan = hayvan;
   }
 
   temizle(): void {
@@ -169,6 +186,11 @@ export class SeçimDenetleyici {
       return;
     }
 
+    const hayvan = this.tıklananHayvan(ekranX, ekranY);
+    if (hayvan) {
+      this.hayvanSeç(hayvan);
+      return;
+    }
     const bina = this.tıklananBina(ekranX, ekranY);
     if (bina && bina.takım === 0) {
       this.binaSeç(bina);
@@ -184,6 +206,7 @@ export class SeçimDenetleyici {
 
   dokunarakKomutVer(ekranX: number, ekranY: number): boolean {
     if (this.ekrandakiDüşmanaSaldırt(ekranX, ekranY)) return true;
+    if (this.ekrandakiHayvanıAvla(ekranX, ekranY)) return true;
     const nokta = this.zemindekiNokta(ekranX, ekranY);
     if (!nokta) return false;
     const { harita } = this.oyun;
@@ -198,6 +221,7 @@ export class SeçimDenetleyici {
 
   private sağTık(ekranX: number, ekranY: number): void {
     if (this.ekrandakiDüşmanaSaldırt(ekranX, ekranY)) return;
+    if (this.ekrandakiHayvanıAvla(ekranX, ekranY)) return;
     const nokta = this.zemindekiNokta(ekranX, ekranY);
     if (nokta) this.komutVer(nokta.x, nokta.z);
   }
@@ -236,6 +260,10 @@ export class SeçimDenetleyici {
       }
       return;
     }
+
+    // Küçük haritadan komutta hayvan zemin noktasının yakınında aranır.
+    const hayvan = this.yakındakiHayvan(nokta.x, nokta.z);
+    if (hayvan && this.avla(hayvan)) return;
 
     if (harita.kaynak(karo.x, karo.z) !== null) {
       if (this.oyun.toplamayaGönder(birimler, karo) > 0) {
@@ -282,6 +310,57 @@ export class SeçimDenetleyici {
       this.işaret.göster(düşman.x, y, düşman.z, SALDIRI_RENGİ);
     }
     return true;
+  }
+
+  /** İmlecin altında hayvan ya da leş varsa seçili köylüleri avlamaya yollar. */
+  private ekrandakiHayvanıAvla(ekranX: number, ekranY: number): boolean {
+    if (this.seçiliBirimler.size === 0) return false;
+    const hayvan = this.tıklananHayvan(ekranX, ekranY);
+    return hayvan !== null && this.avla(hayvan);
+  }
+
+  /** Seçili köylüleri hayvana yollar; köylü yoksa `false` döner ve komut başka yere düşer. */
+  private avla(hayvan: Hayvan): boolean {
+    const birimler = [...this.seçiliBirimler];
+    if (!birimler.some((b) => b.tür === "köylü")) return false;
+    if (this.oyun.avlanmayaGönder(birimler, hayvan) > 0) {
+      const y = this.oyun.harita.zeminYüksekliği(hayvan.x, hayvan.z);
+      this.işaret.göster(hayvan.x, y, hayvan.z, hayvan.canlı ? SALDIRI_RENGİ : İŞ_RENGİ);
+    }
+    return true;
+  }
+
+  private yakındakiHayvan(x: number, z: number): Hayvan | null {
+    let enYakın: Hayvan | null = null;
+    let enYakınUzaklık = DÜNYA_SEÇİM_YARIÇAPI;
+    for (const h of this.oyun.hayvanlar) {
+      const u = Math.hypot(h.x - x, h.z - z);
+      if (u < enYakınUzaklık) {
+        enYakın = h;
+        enYakınUzaklık = u;
+      }
+    }
+    return enYakın;
+  }
+
+  /** Ekranda tıklanan hayvan ya da leş. */
+  private tıklananHayvan(ekranX: number, ekranY: number): Hayvan | null {
+    const kutu = this.tuval.getBoundingClientRect();
+    let enYakın: Hayvan | null = null;
+    let enYakınMesafe = TIKLAMA_YARIÇAPI;
+    for (const h of this.oyun.hayvanlar) {
+      const y = this.oyun.harita.zeminYüksekliği(h.x, h.z) + (h.canlı ? 0.3 : 0.12);
+      this.geçici.set(h.x, y, h.z).project(this.kamera);
+      if (this.geçici.z > 1) continue;
+      const ex = kutu.left + ((this.geçici.x + 1) / 2) * kutu.width;
+      const ey = kutu.top + ((1 - this.geçici.y) / 2) * kutu.height;
+      const mesafe = Math.hypot(ex - ekranX, ey - ekranY);
+      if (mesafe < enYakınMesafe) {
+        enYakın = h;
+        enYakınMesafe = mesafe;
+      }
+    }
+    return enYakın;
   }
 
   /** Bir dünya noktasının yakınındaki düşman birimi (küçük haritadan komut için). */

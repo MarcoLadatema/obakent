@@ -17,6 +17,14 @@ export interface KaroKonumu {
   z: number;
 }
 
+/** Harita üretilirken belirlenen bir hayvan sürüsünün yeri. */
+export interface HayvanYeri {
+  tür: "geyik" | "domuz";
+  x: number;
+  z: number;
+  adet: number;
+}
+
 /** Hiçbir bölgeye ait olmayan karo (su). */
 export const BÖLGE_YOK = 255;
 
@@ -43,6 +51,8 @@ export class Harita {
   /** Bölgelerin merkez noktaları (dünya koordinatı); bölge numarası dizideki sırasıdır. */
   readonly bölgeMerkezleri: { x: number; z: number }[] = [];
   readonly başlangıçNoktaları: KaroKonumu[] = [];
+  /** Av hayvanlarının maç başındaki yerleri; oyun bunlardan hayvanları kurar. */
+  readonly hayvanYerleri: HayvanYeri[] = [];
   private readonly kaynakDinleyicileri: KaynakDinleyicisi[] = [];
 
   constructor(

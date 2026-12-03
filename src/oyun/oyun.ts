@@ -29,6 +29,7 @@ import {
   type Maliyet,
 } from "../ekonomi/kaynak";
 import {
+  avaBaşlat,
   bırakmayaYolla,
   tarlayaBaşlat,
   toplamaGüncelle,
@@ -47,6 +48,8 @@ import {
 } from "../savaş/savaş";
 import { hedefleriDağıt, yolBul, yolBütçesiniYenile, yolBütçesiVarMı } from "../yolBulma/aYıldız";
 import { toplanmaAlanıBul } from "./toplanmaAlanı";
+import type { Hayvan } from "../doğa/hayvan";
+import { HayvanYöneticisi, type DoğaOrtamı } from "../doğa/hayvanYöneticisi";
 
 export const BAŞLANGIÇ_KAYNAKLARI: Maliyet = { yiyecek: 200, odun: 200, taş: 100 };
 /** Bina sayısı ne olursa olsun aşılamayan nüfus tavanı. */
@@ -109,8 +112,9 @@ export type GeliştirmeSonucu =
  * Oyun dünyasının tamamı: harita, birimler, binalar ve hazineler.
  * Çizimden ve girdiden habersizdir; arayüz yalnızca buradaki komutları çağırır.
  */
-export class Oyun implements KurmaOrtamı, SavaşOrtamı {
+export class Oyun implements KurmaOrtamı, SavaşOrtamı, DoğaOrtamı {
   readonly birimYöneticisi: BirimYöneticisi;
+  readonly hayvanYöneticisi: HayvanYöneticisi;
   readonly binalar: Bina[] = [];
   private readonly hazineler: Record<Takım, Hazine>;
   private readonly gelişimler: Record<Takım, Gelişim> = { 0: new Gelişim(), 1: new Gelişim() };
@@ -153,7 +157,30 @@ export class Oyun implements KurmaOrtamı, SavaşOrtamı {
 
   constructor(readonly harita: Harita) {
     this.birimYöneticisi = new BirimYöneticisi(harita);
+    this.hayvanYöneticisi = new HayvanYöneticisi(harita);
+    this.hayvanYöneticisi.haritadanKur();
     this.hazineler = { 0: new Hazine(BAŞLANGIÇ_KAYNAKLARI), 1: new Hazine(BAŞLANGIÇ_KAYNAKLARI) };
+  }
+
+  /** Av hayvanları ve leşler. */
+  get hayvanlar(): readonly Hayvan[] {
+    return this.hayvanYöneticisi.hayvanlar;
+  }
+
+  hayvanıVur(hayvan: Hayvan, avcı: Birim, miktar: number): void {
+    this.hayvanYöneticisi.vur(this, hayvan, avcı, miktar);
+  }
+
+  leştenAl(hayvan: Hayvan, istenen: number): number {
+    return this.hayvanYöneticisi.leştenAl(hayvan, istenen);
+  }
+
+  /** Domuzun darbesi. Avcı kaçmaz, avlamaya devam eder. */
+  hayvanDarbesi(_hayvan: Hayvan, hedef: Birim, miktar: number): void {
+    if (!hedef.canlı || hedef.can <= 0) return;
+    hedef.can -= miktar;
+    hedef.sonHasar = this.zaman;
+    if (hedef.can <= 0) this.ölecekler.push(hedef);
   }
 
   get birimler(): readonly Birim[] {
@@ -534,6 +561,14 @@ export class Oyun implements KurmaOrtamı, SavaşOrtamı {
     return başlayan;
   }
 
+  /** Köylüleri bir hayvanı avlamaya ya da leşinden toplamaya gönderir; başlayan sayısını döndürür. */
+  avlanmayaGönder(birimler: readonly Birim[], hayvan: Hayvan): number {
+    this.komutVerildi(birimler);
+    let başlayan = 0;
+    for (const b of birimler) if (avaBaşlat(b, hayvan)) başlayan++;
+    return başlayan;
+  }
+
   /** Yük taşıyan köylüleri yüklerini en yakın obaya bırakmaya yollar. */
   bırakmayaGönder(birimler: readonly Birim[]): number {
     this.komutVerildi(birimler);
@@ -695,6 +730,7 @@ export class Oyun implements KurmaOrtamı, SavaşOrtamı {
       this.kaçışGüncelle(birim, dt);
       this.beklemeGüncelle(birim, dt);
     }
+    this.hayvanYöneticisi.güncelle(this, dt);
     this.kayıplarıKaldır();
     this.tükenenTarlalarıKaldır();
     this.birimYöneticisi.güncelle(dt);
