@@ -86,6 +86,7 @@ const parçalar = {
 /** Seçim halkasının ve can çubuğunun türe göre boyu. */
 const TÜR_ÖLÇÜLERİ: Record<BirimTürü, { halka: number; çubukY: number }> = {
   köylü: { halka: 1, çubukY: 0.9 },
+  kervan: { halka: 1.6, çubukY: 1.05 },
   mızraklı: { halka: 1, çubukY: 1.12 },
   okçu: { halka: 1, çubukY: 0.95 },
   kılıçlı: { halka: 1, çubukY: 0.95 },
@@ -394,6 +395,20 @@ function birimBedeniKur(
         parça(parçalar.mızrakUcu, demir, 0.2, -0.1, 0.1),
       );
       beden.add(binici);
+      break;
+    }
+    case "kervan": {
+      // Önde çeken at, arkada takım renginde örtülü yük arabası.
+      const çeken = at(atKahvesi);
+      çeken.position.z = 0.32;
+      çeken.scale.setScalar(0.85);
+      beden.add(çeken);
+      const kasa = parça(parçalar.kasa, ahşap, 0, 0, -0.32);
+      kasa.scale.set(0.9, 1, 0.6);
+      const örtü = parça(parçalar.örtü, takımMalzemeleri[takım], 0, 0.04, -0.32);
+      örtü.scale.set(1.3, 1.3, 0.9);
+      beden.add(kasa, örtü);
+      for (const x of [-0.24, 0.24]) beden.add(parça(parçalar.tekerlek, koyuAhşap, x, 0.13, -0.32));
       break;
     }
     case "mancınık": {

@@ -248,5 +248,17 @@
   "köy.eleGeçiriyorsun": "Ele geçiriyorsun",
   "köy.rakipEleGeçiriyor": "Rakip ele geçiriyor",
   "köy.çekişmeli": "İki tarafın askeri var",
-  "durum.elçi": "Hediye götürüyor"
+  "durum.elçi": "Hediye götürüyor",
+  "birim.kervan": "Kervan",
+  "birimAçıklaması.kervan": "Köyle oban arasında gidip gelir, altın getirir. Saldırmaz.",
+  "durum.kervanKöyeGidiyor": "Köye gidiyor",
+  "durum.kervanDönüyor": "{altın} altınla obaya dönüyor",
+  "köy.takas": "Takas, 100 birim",
+  "köy.sat": "Sat, +{altın} altın",
+  "köy.al": "Al",
+  "köy.satİpucu": "100 {kaynak} sat: {altın} altın al",
+  "köy.alİpucu": "100 {kaynak} al: {altın} altın öde",
+  "köy.kervanNotu": "Kervan seç ve köye sağ tıkla: kervan köyle oban arasında altın taşır.",
+  "köy.kervanSayısı": "{adet} kervanın bu köyle ticaret yapıyor",
+  "uyarı.takas.kaynakYetersiz": "Takas için yeterli kaynak yok"
 }

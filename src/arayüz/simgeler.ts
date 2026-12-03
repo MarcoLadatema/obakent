@@ -138,6 +138,12 @@ const atlıÇizimi = (renk: string, başlık: string) =>
 
 export const BİRİM_SİMGELERİ: Record<BirimTürü, string> = {
   köylü: KÖYLÜ_SİMGESİ,
+  kervan: çerçeve(
+    `<path d="M2 9.5h10.5v5H2Z" fill="#9a6440"/>
+     <path d="M2.5 9.5c0-3 2-4.5 4.75-4.5S12 6.5 12 9.5Z" fill="#3d7be0"/>
+     <circle cx="4.5" cy="15.5" r="2" fill="#6b4a32"/><circle cx="10" cy="15.5" r="2" fill="#6b4a32"/>
+     <path d="M12.5 12h2.5l2-3 1.3.6-.8 2.6v4.3" stroke="#8a5a3b" stroke-width="1.6" fill="none"/>`,
+  ),
   mızraklı: kişi(
     `<path d="M15.5 18V3.5" stroke="#8a5a3b" stroke-width="1.1"/><path d="M14.6 4.5 15.5 1.5l.9 3Z" fill="#c3c3cc"/>`,
     miğfer,

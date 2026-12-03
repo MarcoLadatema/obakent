@@ -23,6 +23,10 @@ export const KÖY_NÜFUSU = 5;
 export const HEDİYE_BEDELİ: Maliyet = { yiyecek: 40, altın: 20 };
 export const HEDİYE_BAĞLILIĞI = 0.1;
 export const HEDİYE_ARALIĞI = 10;
+/** Köyle takas edilen kaynaklar; karşılığı altındır. */
+export type TakasCinsi = "yiyecek" | "odun" | "taş";
+export const TAKAS_CİNSLERİ: readonly TakasCinsi[] = ["yiyecek", "odun", "taş"];
+
 /** Köy kulesinin oku. */
 export const KÖY_OKU = { saldırı: 6, menzil: 7, aralık: 2 };
 
@@ -48,6 +52,9 @@ export class Köy {
   gelirSayacı = 0;
   atışSayacı = 0;
   sonHasar = -Infinity;
+  /** Takasta bir birim kaynağın altın fiyatı; satış düşürür, alış artırır. */
+  readonly fiyat: Record<TakasCinsi, number> = { yiyecek: 1, odun: 1, taş: 1 };
+  fiyatSayacı = 0;
 
   constructor(
     readonly kimlik: number,

@@ -12,7 +12,12 @@ import type { İşTürü, Üretim } from "../binalar/bina";
 import { ÇAĞ_ANAHTARLARI, ÇAĞ_ATLAMA, sonrakiÇağ, type Çağ } from "../çağlar/çağ";
 import { GELİŞTİRMELER, GELİŞTİRME_BİLGİSİ, type GeliştirmeAdı } from "../çağlar/geliştirme";
 import type { Birim, BirimTürü, Takım } from "../birimler/birim";
-import { BİRİM_BİLGİSİ, BİRİM_TÜRLERİ, binanınBirimleri } from "../birimler/birimBilgisi";
+import {
+  BİRİM_BİLGİSİ,
+  BİRİM_TÜRLERİ,
+  binanınBirimleri,
+  savaşçıMı,
+} from "../birimler/birimBilgisi";
 import { yeniTohum } from "../çekirdek/rastgele";
 import { KAYNAK_MİKTARI, type KaroKonumu } from "../dünya/harita";
 import { KAYNAĞIN_CİNSİ, KAYNAK_CİNSLERİ, type KaynakCinsi, type Maliyet } from "../ekonomi/kaynak";
@@ -27,8 +32,11 @@ import {
   KÖY_DİRENİŞİ,
   KÖY_GELİRİ,
   KÖY_NÜFUSU,
+  TAKAS_CİNSLERİ,
   type Köy,
+  type TakasCinsi,
 } from "../köyler/köy";
+import { alışBedeli, satışGeliri, TAKAS_MİKTARI, takasYaparMı } from "../köyler/takas";
 import type { Seçim } from "../girdi/seçimDenetleyici";
 import type { Oyun } from "../oyun/oyun";
 import type { Zorluk } from "../yapayZekâ/zorluk";
@@ -59,6 +67,8 @@ export interface HudEylemleri {
   /** Obada bir sonraki çağa geçişi başlatır. */
   çağAtla(oba: Bina): void;
   geliştir(bina: Bina, ad: GeliştirmeAdı): void;
+  /** Köye 100 kaynak satar ya da köyden alır. */
+  takasYap(köy: Köy, cins: TakasCinsi, yön: "sat" | "al"): void;
 }
 
 /** Kurma menüsündeki kısayollar; harfin değil klavyedeki yerin karşılığıdır. */
@@ -410,7 +420,7 @@ export class Hud {
       const k = seçim.köy;
       const elçi = elçiSayısı(this.oyun.birimler, k, 0);
       const bağlılık = `${Math.round(k.bağlılık[0] * 100)},${Math.round(k.bağlılık[1] * 100)}`;
-      return `köy:${k.kimlik}:${k.sahip}:${k.teslim}:${Math.ceil(k.direniş)}:${bağlılık}:${k.eleGeçiren}:${this.köyÇekişmeliMi(k)}:${elçi}:${this.elçiKaynakYok(k)}:${this.karşılarMı(HEDİYE_BEDELİ)}`;
+      return `köy:${k.kimlik}:${k.sahip}:${k.teslim}:${Math.ceil(k.direniş)}:${bağlılık}:${k.eleGeçiren}:${this.köyÇekişmeliMi(k)}:${elçi}:${this.elçiKaynakYok(k)}:${this.karşılarMı(HEDİYE_BEDELİ)}:${this.kervanSayısı(k)}:${this.takasİmzası(k)}`;
     }
     if (seçim.geçit) {
       const g = seçim.geçit;
@@ -473,7 +483,9 @@ export class Hud {
     if (birimler.length === 0) return [yap("p", "panel-ipucu", this.çevirmen.metin("seçim.yok"))];
     const hepsiKöylü = birimler.every((b) => b.tür === "köylü");
     if (birimler.length === 1) {
-      return hepsiKöylü ? this.tekKöylüPaneli(birimler[0]!) : this.askerPaneli(birimler[0]!);
+      const tek = birimler[0]!;
+      if (tek.tür === "kervan") return this.kervanPaneli(tek);
+      return hepsiKöylü ? this.tekKöylüPaneli(tek) : this.askerPaneli(tek);
     }
     return hepsiKöylü ? this.köylüGrubuPaneli(birimler) : this.karışıkGrupPaneli(birimler);
   }
@@ -507,6 +519,30 @@ export class Hud {
     rozet.classList.add("can-rozeti");
     rozet.classList.toggle("az", can < enYüksek * 0.35);
     return rozet;
+  }
+
+  /** Tek kervan: ne yaptığı, taşıdığı altın ve canı. */
+  private kervanPaneli(birim: Birim): Node[] {
+    const görev = birim.görev;
+    const durum =
+      görev?.tür === "kervan"
+        ? görev.aşama === "köyeGidiyor"
+          ? this.çevirmen.metin("durum.kervanKöyeGidiyor")
+          : this.çevirmen.metin("durum.kervanDönüyor", { altın: görev.yük })
+        : this.çevirmen.metin(birim.hareketEdiyorMu ? "durum.yürüyor" : "durum.boşta");
+    const satır = yap("div", "panel-satır");
+    satır.append(yap("span", "panel-durum", durum), this.canRozeti(birim.can, birim.bilgi.can));
+    return [
+      this.başlık(BİRİM_SİMGELERİ.kervan, this.çevirmen.metin("birim.kervan")),
+      satır,
+      yap(
+        "p",
+        "panel-not",
+        görev?.tür === "kervan"
+          ? this.çevirmen.metin("birimAçıklaması.kervan")
+          : this.çevirmen.metin("köy.kervanNotu"),
+      ),
+    ];
   }
 
   /** Tek asker: durumu, canı ve savaş değerleri. */
@@ -893,7 +929,7 @@ export class Hud {
     );
     if (k.sahip !== null) {
       const not = k.sahip === 1 ? [yap("p", "panel-not", m("köy.rakibinNotu"))] : [];
-      return [başlık, satır, kazanç, ...not];
+      return [başlık, satır, ...this.takasDüğümleri(k), kazanç, ...not];
     }
 
     satır.append(this.rozet("", m("köy.bağlılık", { oran: Math.round(k.bağlılık[0] * 100) })));
@@ -919,7 +955,68 @@ export class Hud {
           : yap("p", "panel-not", m("köy.elçi", { adet: elçi })),
       );
     } else notlar.push(yap("p", "panel-not", m("köy.tarafsızNotu")));
-    return [başlık, satır, hediye, ...notlar, kazanç];
+    return [başlık, satır, hediye, ...notlar, ...this.takasDüğümleri(k), kazanç];
+  }
+
+  /** Köy oyuncuyla takas yapıyorsa: sat ve al düğmeleri, kervan notu. */
+  private takasDüğümleri(k: Köy): Node[] {
+    if (!takasYaparMı(k, 0)) return [];
+    const m = (anahtar: MetinAnahtarı, değişkenler?: Record<string, string | number>) =>
+      this.çevirmen.metin(anahtar, değişkenler);
+    const düğmeler = yap("div", "panel-satır iş-düğmeleri");
+    for (const cins of TAKAS_CİNSLERİ) {
+      const kaynak = m(`kaynakAdı.${cins}`);
+      const gelir = satışGeliri(k, 0, cins);
+      düğmeler.append(
+        this.işDüğmesi(
+          KAYNAK_SİMGELERİ[cins],
+          m("köy.sat", { altın: gelir }),
+          { [cins]: TAKAS_MİKTARI },
+          m("köy.satİpucu", { kaynak, altın: gelir }),
+          null,
+          () => this.eylemler.takasYap(k, cins, "sat"),
+        ),
+      );
+    }
+    for (const cins of TAKAS_CİNSLERİ) {
+      const bedel = alışBedeli(k, cins);
+      düğmeler.append(
+        this.işDüğmesi(
+          KAYNAK_SİMGELERİ[cins],
+          m("köy.al"),
+          { altın: bedel },
+          m("köy.alİpucu", { kaynak: m(`kaynakAdı.${cins}`), altın: bedel }),
+          null,
+          () => this.eylemler.takasYap(k, cins, "al"),
+        ),
+      );
+    }
+    const kervan = this.kervanSayısı(k);
+    const not =
+      kervan > 0
+        ? yap("p", "panel-not", m("köy.kervanSayısı", { adet: kervan }))
+        : yap("p", "panel-not", m("köy.kervanNotu"));
+    return [yap("p", "panel-not", m("köy.takas")), düğmeler, not];
+  }
+
+  /** Takas düğmelerinin görünüşü: fiyatlar ve hangisine kaynak yettiği. */
+  private takasİmzası(k: Köy): string {
+    if (!takasYaparMı(k, 0)) return "-";
+    let imza = "";
+    for (const c of TAKAS_CİNSLERİ) {
+      const bedel = alışBedeli(k, c);
+      imza += `${satışGeliri(k, 0, c)},${bedel},${this.karşılarMı({ [c]: TAKAS_MİKTARI })},${this.karşılarMı({ altın: bedel })};`;
+    }
+    return imza;
+  }
+
+  /** Oyuncunun bu köyle ticaret yapan kervan sayısı. */
+  private kervanSayısı(k: Köy): number {
+    let adet = 0;
+    for (const b of this.oyun.birimler) {
+      if (b.takım === 0 && b.görev?.tür === "kervan" && b.görev.köy === k) adet++;
+    }
+    return adet;
   }
 
   /** Teslim olmuş köyün çevresinde iki tarafın da askeri var mı? */
@@ -928,7 +1025,7 @@ export class Hud {
     let birinci = false;
     let ikinci = false;
     for (const b of this.oyun.birimler) {
-      if (b.tür === "köylü" || k.uzaklık(b) > ELE_GEÇİRME_YARIÇAPI) continue;
+      if (!savaşçıMı(b.tür) || k.uzaklık(b) > ELE_GEÇİRME_YARIÇAPI) continue;
       if (b.takım === 0) birinci = true;
       else ikinci = true;
     }
@@ -1299,6 +1396,7 @@ function görevAdı(b: Birim): string {
   if (b.görev?.tür === "kurma") return `${b.görev.bina.tür}${b.görev.bina.kimlik}`;
   if (b.görev?.tür === "köprü") return `köprü${b.görev.geçit.kimlik}`;
   if (b.görev?.tür === "elçi") return `köy${b.görev.köy.kimlik}`;
+  if (b.görev?.tür === "kervan") return `kervan${b.görev.aşama}${b.görev.yük}`;
   if (b.görev?.tür === "saldırı") return b.görev.aşama;
   return b.görev?.tür ?? "";
 }

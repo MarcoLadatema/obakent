@@ -4,6 +4,7 @@ import { kurmaHızı } from "../src/binalar/kurma";
 import { Harita } from "../src/dünya/harita";
 import { toplamaGörevi } from "../src/ekonomi/toplama";
 import { Oyun } from "../src/oyun/oyun";
+import { yolBul, yolBütçesiVarMı } from "../src/yolBulma/aYıldız";
 
 /** Oyunu `süre` saniye boyunca küçük adımlarla ilerletir. */
 function ilerlet(oyun: Oyun, süre: number, adım = 0.05): void {
@@ -147,7 +148,23 @@ describe("Temel", () => {
     const oyun = kur();
     const [köylü] = köylüler(oyun, 1, 11, 22);
     oyun.yürüt([köylü!], { x: 17, z: 22 });
-    oyun.temelKoy("oba", 0, 13, 21);
+    expect(oyun.temelKoy("ambar", 0, 13, 21)).toBe("uygun");
+    for (let t = 0; t < 8; t += 0.05) {
+      oyun.güncelle(0.05);
+      expect(oyun.harita.geçilebilirMi(köylü!.karo.x, köylü!.karo.z)).toBe(true);
+    }
+    expect(köylü!.karo).toEqual({ x: 17, z: 22 });
+  });
+
+  it("yol bütçesi bittiyse yolu kesilen birimin yolu sonraki karede aranır", () => {
+    const oyun = kur();
+    const [köylü] = köylüler(oyun, 1, 11, 22);
+    oyun.yürüt([köylü!], { x: 17, z: 22 });
+    while (yolBütçesiVarMı()) yolBul(oyun.harita, { x: 0, z: 0 }, { x: 39, z: 29 });
+    expect(oyun.temelKoy("ambar", 0, 13, 21)).toBe("uygun");
+    // Bu karede arama yapılmadı: birim bekliyor ama işini unutmadı.
+    expect(köylü!.bekleyenVarış).toEqual({ x: 17, z: 22 });
+    expect(köylü!.hareketEdiyorMu).toBe(true);
     for (let t = 0; t < 8; t += 0.05) {
       oyun.güncelle(0.05);
       expect(oyun.harita.geçilebilirMi(köylü!.karo.x, köylü!.karo.z)).toBe(true);

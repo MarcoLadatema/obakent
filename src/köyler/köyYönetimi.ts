@@ -1,5 +1,7 @@
 import type { Birim, Takım } from "../birimler/birim";
+import { savaşçıMı } from "../birimler/birimBilgisi";
 import type { Hazine } from "../ekonomi/kaynak";
+import { fiyatGüncelle } from "./takas";
 import {
   ELE_GEÇİRME_SÜRESİ,
   ELE_GEÇİRME_YARIÇAPI,
@@ -23,6 +25,7 @@ export interface KöyOrtamı {
 
 /** Köyü bir kare ilerletir: gelir, kule ve teslim olmuşsa ele geçirme. */
 export function köyGüncelle(ortam: KöyOrtamı, köy: Köy, dt: number): void {
+  fiyatGüncelle(köy, dt);
   if (köy.işliyor) {
     köy.gelirSayacı += dt;
     if (köy.gelirSayacı >= GELİR_ARALIĞI) {
@@ -85,7 +88,7 @@ function eleGeçirmeGüncelle(ortam: KöyOrtamı, köy: Köy, dt: number): void 
   let birinci = false;
   let ikinci = false;
   for (const b of ortam.birimler) {
-    if (b.tür === "köylü" || köy.uzaklık(b) > ELE_GEÇİRME_YARIÇAPI) continue;
+    if (!savaşçıMı(b.tür) || köy.uzaklık(b) > ELE_GEÇİRME_YARIÇAPI) continue;
     if (b.takım === 0) birinci = true;
     else ikinci = true;
   }

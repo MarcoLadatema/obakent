@@ -270,6 +270,29 @@ describe("Tarafsız köyler: yapay zekâ", () => {
     expect(oyun.birimler.some((b) => b.görev?.tür === "elçi")).toBe(false);
   });
 
+  it("teslim olmuş köyün öbür yanındaki, görüş dışındaki düşmana saldırır", () => {
+    const { oyun, oba, zekâ } = zekâlıMaç("kolay");
+    const köy = [...oyun.köyler].sort((x, y) => x.uzaklık(oba.merkez) - y.uzaklık(oba.merkez))[0]!;
+    köyeHasar(köy, KÖY_DİRENİŞİ, 0);
+    const orta = köy.z + KÖY_BOYUTU / 2;
+    const bizim = oyun.birimYöneticisi.ekle("mızraklı", 1, { x: köy.x - 1.5, z: orta });
+    const düşman = oyun.birimYöneticisi.ekle("mızraklı", 0, {
+      x: köy.x + KÖY_BOYUTU + 1.5,
+      z: orta,
+    });
+    // İkisi görüş mesafesinden uzak; çekişme sürdükçe köy kimsenin olmaz.
+    expect(Math.hypot(bizim.x - düşman.x, bizim.z - düşman.z)).toBeGreaterThan(6);
+    düşman.yerindeBekle = true;
+    let saldırdı = false;
+    for (let t = 0; t < 5 && !saldırdı; t += 0.05) {
+      oyun.güncelle(0.05);
+      zekâ.güncelle(0.05);
+      const g = bizim.görev;
+      if (g?.tür === "saldırı" && g.hedef === düşman) saldırdı = true;
+    }
+    expect(saldırdı).toBe(true);
+  });
+
   it("teslim olmuş kendi köyüne evdeki askerleri yollar ve geri alır", () => {
     const { oyun, oba, zekâ } = zekâlıMaç("normal");
     // Rakibin yakasındaki, obasına en yakın köy.

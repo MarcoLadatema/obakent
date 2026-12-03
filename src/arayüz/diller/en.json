@@ -248,5 +248,17 @@
   "köy.eleGeçiriyorsun": "You are taking it",
   "köy.rakipEleGeçiriyor": "The rival is taking it",
   "köy.çekişmeli": "Soldiers of both sides are here",
-  "durum.elçi": "Bringing gifts"
+  "durum.elçi": "Bringing gifts",
+  "birim.kervan": "Caravan",
+  "birimAçıklaması.kervan": "Travels between a village and your camp, brings gold. Does not attack.",
+  "durum.kervanKöyeGidiyor": "Going to the village",
+  "durum.kervanDönüyor": "Returning to camp with {altın} gold",
+  "köy.takas": "Trade, 100 units",
+  "köy.sat": "Sell, +{altın} gold",
+  "köy.al": "Buy",
+  "köy.satİpucu": "Sell 100 {kaynak}: get {altın} gold",
+  "köy.alİpucu": "Buy 100 {kaynak}: pay {altın} gold",
+  "köy.kervanNotu": "Select a caravan and right click the village: it carries gold between the village and your camp.",
+  "köy.kervanSayısı": "{adet} of your caravans trade with this village",
+  "uyarı.takas.kaynakYetersiz": "Not enough resources to trade"
 }
