@@ -1,6 +1,7 @@
 import type { Harita, KaroKonumu } from "../dünya/harita";
 import type { KaynakCinsi } from "../ekonomi/kaynak";
 import type { KurmaGörevi } from "../binalar/kurma";
+import type { KöprüGörevi } from "../binalar/köprüKurma";
 import type { ToplamaGörevi } from "../ekonomi/toplama";
 import type { BeklemeGörevi } from "../oyun/toplanmaAlanı";
 import type { SaldırıGörevi } from "../savaş/savaş";
@@ -17,7 +18,7 @@ export interface DünyaNoktası {
 }
 
 /** Bir birimin süren işi. */
-export type Görev = ToplamaGörevi | KurmaGörevi | BeklemeGörevi | SaldırıGörevi;
+export type Görev = ToplamaGörevi | KurmaGörevi | KöprüGörevi | BeklemeGörevi | SaldırıGörevi;
 
 /** Askerden darbe alan köylünün kaçışı; süre dolunca eski işine döner. */
 export interface Kaçış {
@@ -150,6 +151,10 @@ export class Birim {
   güncelle(dt: number, harita?: Harita): void {
     if (harita) this.araNoktalarıAtla(harita);
     let kalanMesafe = this.hız * dt;
+    // Sığ geçitte su bacaklara gelir; birim yavaşlar.
+    if (harita && harita.arazi(Math.floor(this.x), Math.floor(this.z)) === "sığ") {
+      kalanMesafe *= SIĞ_HIZI;
+    }
     while (kalanMesafe > 0 && this.yol.length > 0) {
       const hedef = this.yol[0]!;
       const dx = hedef.x - this.x;
@@ -195,6 +200,9 @@ export class Birim {
     return this.yol[this.yol.length - 1] ?? null;
   }
 }
+
+/** Sığ geçitte yürüme hızının oranı. */
+export const SIĞ_HIZI = 0.6;
 
 /** Birim bir ara noktaya bu kadar yaklaşınca onu geçmiş sayılır. */
 const ARA_NOKTA_PAYI = 0.45;

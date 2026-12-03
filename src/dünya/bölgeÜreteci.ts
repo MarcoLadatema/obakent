@@ -40,7 +40,7 @@ export function bölgeleriÜret(harita: Harita): void {
   const karaMı = (p: Nokta) => {
     const x = Math.floor(p.x);
     const z = Math.floor(p.z);
-    return harita.içindeMi(x, z) && harita.arazi(x, z) !== "su";
+    return harita.karaMı(x, z);
   };
   const boşMu = (p: Nokta, aralık: number) =>
     merkezler.every((m) => Math.hypot(m.x - p.x, m.z - p.z) >= aralık);
@@ -92,20 +92,29 @@ export function bölgeleriÜret(harita: Harita): void {
   harita.bölgeMerkezleri.push(...merkezler);
 }
 
-/** Her kara karosunu en yakın merkezin bölgesine koyar; bölge başına karo sayısını döndürür. */
+/**
+ * Her kara karosunu, nehrin kendi yakasındaki en yakın merkezin bölgesine
+ * koyar; bölge başına karo sayısını döndürür. Yakasında merkez yoksa
+ * (nehirsiz harita) en yakın merkez seçilir.
+ */
 function dağıt(harita: Harita, merkezler: readonly Nokta[]): number[] {
   const büyüklükler = merkezler.map(() => 0);
+  const yakalar = merkezler.map(
+    (m) => harita.yakalar[harita.indeks(Math.floor(m.x), Math.floor(m.z))] ?? 0,
+  );
   for (let z = 0; z < harita.derinlik; z++) {
     for (let x = 0; x < harita.genişlik; x++) {
       const i = harita.indeks(x, z);
-      if (harita.arazi(x, z) === "su") {
+      if (!harita.karaMı(x, z)) {
         harita.bölgeler[i] = BÖLGE_YOK;
         continue;
       }
+      const yaka = harita.yakalar[i];
       let enYakın = 0;
       let enYakınUzaklık = Infinity;
       merkezler.forEach((m, j) => {
-        const u = (m.x - x - 0.5) ** 2 + (m.z - z - 0.5) ** 2;
+        const başkaYaka = yakalar[j] !== yaka;
+        const u = (m.x - x - 0.5) ** 2 + (m.z - z - 0.5) ** 2 + (başkaYaka ? 1e9 : 0);
         if (u < enYakınUzaklık) {
           enYakın = j;
           enYakınUzaklık = u;

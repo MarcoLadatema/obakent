@@ -32,6 +32,10 @@ export interface ZorlukAyarı {
   geliştirmeÇağı: Çağ;
   /** Sahipsiz bölgelere kurulacak en fazla oba. */
   yeniObaSayısı: number;
+  /** Yolu kısaltan köprüyü kurar, oyuncunun üssüne açılan köprüsünü yıkar mı? */
+  köprüKurar: boolean;
+  /** Oyuncu ortadaki geçidi kuleyle tutuyorsa yan köprüden saldırır mı? */
+  yandanSaldırır: boolean;
   /** Aynı anda en fazla temel sayısı. */
   temelSınırı: number;
   /** Bütün toplamaya uygulanan çarpan (hile). */
@@ -56,6 +60,8 @@ export const ZORLUK_AYARLARI: Record<Zorluk, ZorlukAyarı> = {
     akıllıOrdu: false,
     geliştirmeÇağı: 1,
     yeniObaSayısı: 0,
+    köprüKurar: false,
+    yandanSaldırır: false,
     temelSınırı: 1,
     toplamaHilesi: 1,
     başlangıçEki: {},
@@ -75,6 +81,8 @@ export const ZORLUK_AYARLARI: Record<Zorluk, ZorlukAyarı> = {
     akıllıOrdu: true,
     geliştirmeÇağı: 3,
     yeniObaSayısı: 1,
+    köprüKurar: true,
+    yandanSaldırır: false,
     temelSınırı: 2,
     toplamaHilesi: 1,
     başlangıçEki: {},
@@ -94,6 +102,8 @@ export const ZORLUK_AYARLARI: Record<Zorluk, ZorlukAyarı> = {
     akıllıOrdu: true,
     geliştirmeÇağı: 3,
     yeniObaSayısı: 2,
+    köprüKurar: true,
+    yandanSaldırır: true,
     temelSınırı: 2,
     toplamaHilesi: 1.15,
     başlangıçEki: { yiyecek: 200, odun: 200 },

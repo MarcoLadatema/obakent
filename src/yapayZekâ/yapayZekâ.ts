@@ -4,11 +4,13 @@ import type { Birim, BirimTürü, Takım } from "../birimler/birim";
 import { BİRİM_BİLGİSİ, type BirimSınıfı } from "../birimler/birimBilgisi";
 import { ÇAĞ_ATLAMA, sonrakiÇağ, type Çağ } from "../çağlar/çağ";
 import { GELİŞTİRME_BİLGİSİ, GELİŞTİRMELER } from "../çağlar/geliştirme";
+import { KÖPRÜ_BEDELİ, type Geçit } from "../dünya/geçit";
 import type { KaroKonumu } from "../dünya/harita";
 import { KAYNAĞIN_CİNSİ, KAYNAK_CİNSLERİ, type KaynakCinsi, type Maliyet } from "../ekonomi/kaynak";
 import { tarladakiKöylü, toplamaGörevi } from "../ekonomi/toplama";
 import type { Oyun } from "../oyun/oyun";
 import type { Hayvan } from "../doğa/hayvan";
+import { KöprüÖlçümü, type UzaklıkAlanı } from "./köprüÖlçümü";
 import { ZORLUK_AYARLARI, type Zorluk, type ZorlukAyarı } from "./zorluk";
 
 /** Çağa göre köylülerin kaynaklara dağılımı (yiyecek, odun, taş, altın). */
@@ -79,6 +81,22 @@ const ATLI_KAYGISI = 0.3;
 const KARŞI_AĞIRLIK = 2;
 /** Köylü hedefine varılana kadar ordu, köylü sayısının bu oranıyla sınırlıdır. */
 const KÖYLÜ_BAŞINA_ASKER = 0.5;
+/** Köprü, odun bu kadarı geçince kurulur. */
+const KÖPRÜ_ODUNU = 300;
+/** Köprü, ölçülen bir yolu en az bu kadar kısaltırsa kurulur ya da yıkılır (karo). */
+const KÖPRÜ_KAZANCI = 15;
+/** Bir köprüde aynı anda çalışan köylü. */
+const KÖPRÜCÜ_SAYISI = 2;
+/** Oyuncunun köprüsünü yıkmaya gönderilen en fazla asker. */
+const YIKICI_SAYISI = 4;
+/** Oyuncunun ok atan binası geçide bu kadar yakınsa geçit tutulmuş sayılır (karo). */
+const TUTULMA_YARIÇAPI = 10;
+/** Yayılma yolu ölçülen, nehrin öbür yakasındaki en yakın sahipsiz bölge sayısı. */
+const YAYILMA_HEDEFİ = 2;
+/** Toplama yolu ölçülen en fazla kaynak öbeği. */
+const TOPLAMA_HEDEFİ = 2;
+/** Toplama yollarının kaynak noktaları bu boyda hücrelere yuvarlanır (karo). */
+const TOPLAMA_HÜCRESİ = 6;
 /** Kaleden üretilecek en fazla mancınık. */
 const MANCINIK_SINIRI = 2;
 
@@ -131,6 +149,11 @@ export class YapayZekâ {
   /** Bir süre seçilmeyecek kaynak karoları (harita indeksi → bitiş zamanı). */
   private readonly kötüKaynaklar = new Map<number, number>();
   private erişimSürümü = -1;
+  private erişimGeçitSürümü = -1;
+  /** Köprü kararları için yürüme yolu ölçümü. */
+  private readonly ölçüm: KöprüÖlçümü;
+  /** Zor'un yandan saldırı için seçtiği bitmiş köprü; dalga önce oradan karşıya geçer. */
+  private yanGeçit: Geçit | null = null;
 
   constructor(
     private readonly oyun: Oyun,
@@ -138,6 +161,7 @@ export class YapayZekâ {
     readonly zorluk: Zorluk,
   ) {
     this.ayar = ZORLUK_AYARLARI[zorluk];
+    this.ölçüm = new KöprüÖlçümü(oyun.harita);
     this.sonrakiSaldırı = this.ayar.ilkSaldırıDakikası * 60;
     oyun.gelişim(takım).toplamaHilesi = this.ayar.toplamaHilesi;
     oyun.hazine(takım).iadeEt(this.ayar.başlangıçEki);
@@ -159,6 +183,7 @@ export class YapayZekâ {
     this.orduÜret(d);
     this.saldır(d);
     this.onar(d);
+    this.köprüleriYönet(d);
   }
 
   private durumuTopla(): Durum {
@@ -310,10 +335,15 @@ export class YapayZekâ {
   private erişimiGüncelle(d: Durum): void {
     const { oyun } = this;
     const { harita } = oyun;
-    if (oyun.binaSürümü === this.erişimSürümü && oyun.zaman - this.erişimZamanı < ERİŞİM_YENİLEME) {
+    if (
+      oyun.binaSürümü === this.erişimSürümü &&
+      harita.geçitSürümü === this.erişimGeçitSürümü &&
+      oyun.zaman - this.erişimZamanı < ERİŞİM_YENİLEME
+    ) {
       return;
     }
     this.erişimSürümü = oyun.binaSürümü;
+    this.erişimGeçitSürümü = harita.geçitSürümü;
     this.erişimZamanı = oyun.zaman;
     const boyut = harita.genişlik * harita.derinlik;
     if (this.erişim.length !== boyut) {
@@ -732,6 +762,10 @@ export class YapayZekâ {
       return;
     }
 
+    // Zor: oyuncu ortayı tutuyorsa dalga önce yan köprüden karşı yakaya geçer.
+    const yan = this.yanGeçit?.açık ? this.yanGeçit : null;
+    const evYakası = d.obalar[0] ? this.ölçüm.yaka(d.obalar[0].merkez) : -1;
+    const geçecekler: Birim[] = [];
     for (const asker of ordu) {
       const görev = asker.görev;
       const birimeSaldırıyor = görev?.tür === "saldırı" && "canlı" in görev.hedef;
@@ -743,10 +777,36 @@ export class YapayZekâ {
         continue;
       }
       if (görev?.tür === "saldırı" || asker.hareketEdiyorMu) continue;
+      if (yan && this.ölçüm.yaka(asker) === evYakası) {
+        geçecekler.push(asker);
+        continue;
+      }
       const hedef = enYakın(d.düşmanBinaları, asker) ?? enYakın(d.düşmanlar, asker);
       const birimHedef = hedef ?? enYakınBirim(oyun.birimler, asker, this.takım);
       if (birimHedef) oyun.saldırtGönder([asker], birimHedef);
     }
+    if (yan && geçecekler.length > 0) {
+      const karşı = this.karşıUç(yan, evYakası);
+      if (karşı) oyun.yürüt(geçecekler, karşı);
+    }
+  }
+
+  /** Geçidin, verilen yakanın karşısında kalan ucundaki, yürünebilir ve ortaya en yakın karo. */
+  private karşıUç(geçit: Geçit, yaka: number): KaroKonumu | null {
+    const { harita } = this.oyun;
+    const m = geçit.merkez;
+    let enİyi: KaroKonumu | null = null;
+    let enİyiUzaklık = Infinity;
+    for (const k of geçit.uçKaroları()) {
+      if (!harita.içindeMi(k.x, k.z) || !harita.geçilebilirMi(k.x, k.z)) continue;
+      if (harita.yakalar[harita.indeks(k.x, k.z)] === yaka) continue;
+      const u = Math.hypot(k.x + 0.5 - m.x, k.z + 0.5 - m.z);
+      if (u < enİyiUzaklık) {
+        enİyi = k;
+        enİyiUzaklık = u;
+      }
+    }
+    return enİyi;
   }
 
   /** Saldırı ordusu çok eridi ve çevresindeki düşman askeri çok fazlaysa çekilir. */
@@ -773,6 +833,188 @@ export class YapayZekâ {
       if (köylüler.length > 0) oyun.onarmayaGönder(köylüler, bina);
       return;
     }
+  }
+
+  /**
+   * Köprü kararları (belgedeki "Köprü", "Köprü yıkma" ve "Yandan saldırı"
+   * kuralları). Saldırı, yayılma ve toplama yollarını gerçek yürüme yoluyla
+   * ölçer; yolu belirgin kısaltan köprüyü kurar, oyuncunun üssüne açılan
+   * köprüsünü yıkar. Zor, tutulan geçidin yanından geçecek köprüyü seçer.
+   */
+  private köprüleriYönet(d: Durum): void {
+    const { oyun, takım } = this;
+    const ana = d.obalar[0];
+    this.yanGeçit = null;
+    if (!this.ayar.köprüKurar || oyun.çağ(takım) < 1 || !ana) return;
+    this.ölçüm.kararBaşı(oyun.zaman);
+    const yollar = this.ölçülecekYollar(d, ana);
+
+    this.köprüYık(d, yollar);
+    const yanKöprü = this.yanKöprüSeç(d, yollar);
+
+    // Yarım köprüsü varsa önce onu bitirir.
+    for (const g of oyun.geçitler) {
+      if (g.durum !== "kuruluyor" || g.takım !== takım) continue;
+      let çalışan = 0;
+      for (const k of d.köylüler) if (k.görev?.tür === "köprü" && k.görev.geçit === g) çalışan++;
+      if (çalışan < KÖPRÜCÜ_SAYISI) {
+        const köylüler = this.yakınKöylüler(d, g.merkez, KÖPRÜCÜ_SAYISI - çalışan);
+        if (köylüler.length > 0) oyun.köprüKur(köylüler, g, takım);
+      }
+      return;
+    }
+    if (!this.karşılar({ odun: Math.max(KÖPRÜ_ODUNU, KÖPRÜ_BEDELİ) })) return;
+
+    let aday = yanKöprü?.durum === "boş" ? yanKöprü : null;
+    if (!aday) {
+      let enİyiKazanç = KÖPRÜ_KAZANCI;
+      for (const g of oyun.geçitler) {
+        if (g.durum !== "boş") continue;
+        for (const yol of yollar) {
+          const şimdi = this.ölçüm.enKısaYol(oyun.geçitler, yol.a, yol.b);
+          const kazanç =
+            (Math.min(şimdi, 1e6) - this.ölçüm.geçittenYol(g, yol.a, yol.b)) * yol.ağırlık;
+          if (kazanç >= enİyiKazanç) {
+            enİyiKazanç = kazanç;
+            aday = g;
+          }
+        }
+      }
+    }
+    if (!aday) return;
+    const { harita } = oyun;
+    const varılır = aday
+      .uçKaroları()
+      .some((k) => harita.içindeMi(k.x, k.z) && this.erişim[harita.indeks(k.x, k.z)]);
+    if (!varılır) return;
+    const köylüler = this.yakınKöylüler(d, aday.merkez, KÖPRÜCÜ_SAYISI);
+    if (köylüler.length > 0) oyun.köprüKur(köylüler, aday, takım);
+  }
+
+  /**
+   * Köprünün kısaltabileceği yollar: obalardan en yakın oyuncu obasına
+   * (saldırı), nehrin öbür yakasındaki sahipsiz bölgelere (yayılma) ve öbür
+   * yakadaki kaynaklardan ana obaya (toplama). Uzaklık haritası henüz
+   * hesaplanmamış yollar sonraki kararlara kalır.
+   */
+  private ölçülecekYollar(d: Durum, ana: Bina): ÖlçülenYol[] {
+    const { oyun, ölçüm } = this;
+    const yollar: ÖlçülenYol[] = [];
+    const evYakası = ölçüm.yaka(ana.merkez);
+    const ekle = (
+      a: { x: number; z: number },
+      b: { x: number; z: number },
+      tür: ÖlçülenYol["tür"],
+      ağırlık: number,
+    ) => {
+      if (ölçüm.yaka(a) === ölçüm.yaka(b)) return;
+      const alanA = ölçüm.alan(a, oyun.zaman);
+      const alanB = ölçüm.alan(b, oyun.zaman);
+      if (alanA && alanB) yollar.push({ a: alanA, b: alanB, tür, ağırlık });
+    };
+
+    const düşmanObaları = d.düşmanBinaları.filter((b) => b.tür === "oba" && b.tamamlandı);
+    const hedefler = düşmanObaları.length > 0 ? düşmanObaları : d.düşmanBinaları;
+    for (const oba of d.obalar) {
+      const hedef = enYakın(hedefler, oba.merkez);
+      if (hedef) ekle(oba.merkez, hedef.merkez, "saldırı", 1);
+    }
+
+    if (this.kurulanObalar < this.ayar.yeniObaSayısı) {
+      const sahipler = oyun.bölgeSahipleri();
+      const m = ana.merkez;
+      const bölgeler = oyun.harita.bölgeMerkezleri
+        .filter((b, i) => sahipler[i] === null && ölçüm.yaka(b) !== evYakası)
+        .sort((a, b) => Math.hypot(a.x - m.x, a.z - m.z) - Math.hypot(b.x - m.x, b.z - m.z))
+        .slice(0, YAYILMA_HEDEFİ);
+      for (const b of bölgeler) ekle(m, b, "yayılma", 1);
+    }
+
+    const hücreler = new Set<string>();
+    for (const { kaynak } of this.gönderilenler.values()) {
+      if (hücreler.size >= TOPLAMA_HEDEFİ) break;
+      const hx = Math.floor(kaynak.x / TOPLAMA_HÜCRESİ);
+      const hz = Math.floor(kaynak.z / TOPLAMA_HÜCRESİ);
+      // Aynı öbekteki kaynaklar tek yol sayılır.
+      if (ölçüm.yaka(kaynak) === evYakası || hücreler.has(`${hx},${hz}`)) continue;
+      hücreler.add(`${hx},${hz}`);
+      // Gidip gelindiği için toplama yolundaki kazanç iki kat sayılır.
+      ekle({ x: kaynak.x + 0.5, z: kaynak.z + 0.5 }, ana.merkez, "toplama", 2);
+    }
+    return yollar;
+  }
+
+  /**
+   * Oyuncunun kurduğu, oyuncunun obasından bizim obamıza giden yolu öbür açık
+   * geçitlere göre belirgin kısaltan köprüye evdeki boştaki askerleri yollar.
+   */
+  private köprüYık(d: Durum, yollar: readonly ÖlçülenYol[]): void {
+    const { oyun, ölçüm, takım } = this;
+    for (const g of oyun.geçitler) {
+      if (!g.yıkılabilir || g.takım === takım) continue;
+      let tehdit = 0;
+      for (const yol of yollar) {
+        if (yol.tür !== "saldırı") continue;
+        const başka = Math.min(ölçüm.enKısaYol(oyun.geçitler, yol.a, yol.b, g), 1e6);
+        tehdit = Math.max(tehdit, başka - ölçüm.geçittenYol(g, yol.a, yol.b));
+      }
+      if (tehdit < KÖPRÜ_KAZANCI) continue;
+      let yıkan = 0;
+      for (const a of d.askerler) if (a.görev?.tür === "saldırı" && a.görev.hedef === g) yıkan++;
+      const boştakiler = d.askerler
+        .filter(
+          (a) =>
+            !this.saldıranlar.has(a) && a.görev === null && !a.hareketEdiyorMu && this.evdeMi(d, a),
+        )
+        .sort((a, b) => g.uzaklık(a) - g.uzaklık(b))
+        .slice(0, YIKICI_SAYISI - yıkan);
+      if (boştakiler.length > 0) oyun.saldırtGönder(boştakiler, g);
+      return;
+    }
+  }
+
+  /**
+   * Zor: ana obadan oyuncuya giden en kısa yolun geçtiği geçit oyuncunun
+   * kulesiyle tutuluyorsa, tutulmamış köprü yerlerinden yolu en kısa olanı
+   * seçer. Köprü bitmişse saldırı dalgası oradan geçer; boşsa kurulur.
+   */
+  private yanKöprüSeç(d: Durum, yollar: readonly ÖlçülenYol[]): Geçit | null {
+    if (!this.ayar.yandanSaldırır) return null;
+    const { oyun, ölçüm, takım } = this;
+    const yol = yollar.find((y) => y.tür === "saldırı");
+    if (!yol) return null;
+    let ortadaki: Geçit | null = null;
+    let enKısa = Infinity;
+    for (const g of oyun.geçitler) {
+      if (!g.açık) continue;
+      const uzunluk = ölçüm.geçittenYol(g, yol.a, yol.b);
+      if (uzunluk < enKısa) {
+        enKısa = uzunluk;
+        ortadaki = g;
+      }
+    }
+    if (!ortadaki || !this.tutulmuşMu(d, ortadaki)) return null;
+    let seçilen: Geçit | null = null;
+    let seçilenYol = Infinity;
+    for (const g of oyun.geçitler) {
+      if (g.tür !== "köprüYeri" || g === ortadaki || this.tutulmuşMu(d, g)) continue;
+      if (g.durum === "kuruluyor" && g.takım !== takım) continue;
+      const uzunluk = ölçüm.geçittenYol(g, yol.a, yol.b);
+      if (uzunluk < seçilenYol) {
+        seçilenYol = uzunluk;
+        seçilen = g;
+      }
+    }
+    if (seçilen?.açık) this.yanGeçit = seçilen;
+    return seçilen;
+  }
+
+  /** Geçidin yakınında oyuncunun bitmiş, ok atan bir binası var mı? */
+  private tutulmuşMu(d: Durum, geçit: Geçit): boolean {
+    const m = geçit.merkez;
+    return d.düşmanBinaları.some(
+      (b) => b.tamamlandı && b.bilgi.ok !== undefined && b.uzaklık(m) <= TUTULMA_YARIÇAPI,
+    );
   }
 
   // ---------------------------------------------------------------- yardımcılar
@@ -849,7 +1091,7 @@ export class YapayZekâ {
   /** Noktaya en yakın, kurmayan ve kaçmayan köylüler. */
   private yakınKöylüler(d: Durum, nokta: { x: number; z: number }, adet: number): Birim[] {
     return d.köylüler
-      .filter((k) => !k.kaçış && k.görev?.tür !== "kurma")
+      .filter((k) => !k.kaçış && k.görev?.tür !== "kurma" && k.görev?.tür !== "köprü")
       .sort(
         (a, b) =>
           Math.hypot(a.x - nokta.x, a.z - nokta.z) - Math.hypot(b.x - nokta.x, b.z - nokta.z),
@@ -873,6 +1115,15 @@ export class YapayZekâ {
   private evdeMi(d: Durum, asker: Birim): boolean {
     return d.binalar.some((b) => b.uzaklık(asker) <= EV_YARIÇAPI);
   }
+}
+
+/** Köprünün kısaltabileceği, iki yakadaki iki nokta arasındaki yol. */
+interface ÖlçülenYol {
+  a: UzaklıkAlanı;
+  b: UzaklıkAlanı;
+  tür: "saldırı" | "yayılma" | "toplama";
+  /** Kazancın çarpanı; gidip gelinen toplama yolunda 2. */
+  ağırlık: number;
 }
 
 /** Askerî binanın ürettiği sınıf (karışım hesabı için). */

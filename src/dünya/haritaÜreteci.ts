@@ -2,6 +2,7 @@ import { Gürültü } from "../çekirdek/gürültü";
 import { Rastgele } from "../çekirdek/rastgele";
 import { bölgeleriÜret } from "./bölgeÜreteci";
 import { Harita, type KaroKonumu, type KaynakTürü } from "./harita";
+import { geçitlerUlaşılabilirMi, nehriÜret } from "./nehirÜreteci";
 
 export interface HaritaAyarları {
   genişlik: number;
@@ -16,6 +17,9 @@ const EN_FAZLA_DENEME = 25;
 /** Başlangıç noktasının çevresinde ağaç ve taş çıkmayan, düz kalan alanın yarıçapı. */
 const AÇIK_YARIÇAP = 8;
 
+/** Başlangıcın çevresinde göl çıkmayan alanın yarıçapı; başlangıç kaynaklarını da kapsar. */
+const KURU_YARIÇAP = 11;
+
 /** Su yüzeyinin yüksekliği. Su karolarının tabanı bunun altında kalır. */
 export const SU_SEVİYESİ = -0.12;
 const SU_TABANI = -0.4;
@@ -27,14 +31,15 @@ const ÇİMEN_BASAMAĞI = 0.08;
  * Tohumdan oynanabilir bir harita üretir.
  *
  * Aynı tohum her zaman aynı haritayı verir. Üretilen harita iki başlangıç
- * noktası arasında yürünebilir bir yol taşımıyorsa sonraki tohum denenir;
- * döndürülen haritanın `tohum` alanı fiilen kullanılan tohumdur.
+ * noktası arasında yürünebilir bir yol taşımıyorsa ya da bir geçidin ucu
+ * kapalı kalıyorsa sonraki tohum denenir; döndürülen haritanın `tohum`
+ * alanı fiilen kullanılan tohumdur.
  */
 export function haritaÜret(tohum: number, ayarlar: HaritaAyarları = VARSAYILAN_AYARLAR): Harita {
   for (let deneme = 0; deneme < EN_FAZLA_DENEME; deneme++) {
     const harita = tekHaritaÜret(tohum + deneme, ayarlar);
     const [a, b] = harita.başlangıçNoktaları;
-    if (a && b && ulaşılabilirMi(harita, a, b)) return harita;
+    if (a && b && ulaşılabilirMi(harita, a, b) && geçitlerUlaşılabilirMi(harita, a)) return harita;
   }
   throw new Error(`${tohum} tohumundan oynanabilir harita üretilemedi.`);
 }
@@ -68,7 +73,7 @@ function tekHaritaÜret(tohum: number, { genişlik, derinlik }: HaritaAyarları)
       // Kenarlara doğru su artar: harita bir ada gibi masanın üzerinde durur.
       if (kenaraUzaklık < 5) su -= (5 - kenaraUzaklık) * 0.09;
       // Başlangıç çevresi her zaman kuru ve düz kalır.
-      if (başlangıcaUzaklık < AÇIK_YARIÇAP + 1) su = Math.max(su, 0.6);
+      if (başlangıcaUzaklık < KURU_YARIÇAP) su = Math.max(su, 0.6);
 
       if (su < 0.33) {
         harita.araziler[i] = "su";
@@ -86,10 +91,18 @@ function tekHaritaÜret(tohum: number, { genişlik, derinlik }: HaritaAyarları)
     }
   }
 
+  // 1b) Nehir ve geçitleri; kendi rastgele üretecini kullanır.
+  const temiz = nehriÜret(
+    harita,
+    tohum,
+    (x, z) => Math.min(uzaklık({ x, z }, a), uzaklık({ x, z }, b)) < KURU_YARIÇAP,
+  );
+
   // 2) Gürültüden doğan ormanlar, taş yatakları ve seyrek altın madenleri.
   for (let z = 0; z < derinlik; z++) {
     for (let x = 0; x < genişlik; x++) {
       if (harita.arazi(x, z) !== "çimen") continue;
+      if (temiz[harita.indeks(x, z)]) continue;
       const başlangıcaUzaklık = Math.min(uzaklık({ x, z }, a), uzaklık({ x, z }, b));
       if (başlangıcaUzaklık < AÇIK_YARIÇAP) continue;
 

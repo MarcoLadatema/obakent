@@ -200,3 +200,10 @@ export const ÇAĞ_SİMGESİ = çerçeve(
   `<path d="M2.5 17h15v-3h-4v-3.5h-4V7h-4v10Z" fill="#c9931f"/>
    <path d="M15 2.5 18 6h-2v4h-2V6h-2Z" fill="#3d7be0"/>`,
 );
+
+/** Köprü: suyun üstünde kemerli bir tabliye. */
+export const KÖPRÜ_SİMGESİ = çerçeve(
+  `<rect x="1.5" y="14" width="17" height="3" rx="1.2" fill="#6cc8ea"/>
+   <path d="M1.5 8.5h17v3.2h-2.3a6.2 4.2 0 0 0-12.4 0H1.5Z" fill="#9a6440"/>
+   <rect x="1.5" y="6.5" width="17" height="1.6" rx=".8" fill="#c48a5c"/>`,
+);

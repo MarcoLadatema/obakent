@@ -16,12 +16,20 @@ describe("Bölgeler", () => {
     expect(harita.bölgeSayısı).toBeLessThanOrEqual(20);
 
     const büyüklükler = new Array<number>(harita.bölgeSayısı).fill(0);
+    const yakalar = new Array<number>(harita.bölgeSayısı).fill(-1);
     for (let z = 0; z < harita.derinlik; z++) {
       for (let x = 0; x < harita.genişlik; x++) {
-        const bölge = harita.bölgeler[harita.indeks(x, z)]!;
-        // Su hiçbir bölgeye girmez, kara mutlaka bir bölgeye girer.
-        if (harita.arazi(x, z) === "su") expect(bölge).toBe(BÖLGE_YOK);
-        else büyüklükler[bölge]!++;
+        const i = harita.indeks(x, z);
+        const bölge = harita.bölgeler[i]!;
+        // Su ve sığ geçit hiçbir bölgeye girmez, kara mutlaka bir bölgeye girer.
+        if (!harita.karaMı(x, z)) {
+          expect(bölge).toBe(BÖLGE_YOK);
+          continue;
+        }
+        büyüklükler[bölge]!++;
+        // Bölge nehri aşmaz: bütün karoları aynı yakadadır.
+        if (yakalar[bölge] === -1) yakalar[bölge] = harita.yakalar[i]!;
+        else expect(harita.yakalar[i]).toBe(yakalar[bölge]);
       }
     }
     // Her bölgeye en az bir oba sığacak kadar yer var.

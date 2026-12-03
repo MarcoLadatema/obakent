@@ -15,11 +15,13 @@ import {
   onarmayaBaşlat,
   type KurmaOrtamı,
 } from "../binalar/kurma";
+import { köprüGüncelle, köprüKuranSayısı, köprüyeBaşlat } from "../binalar/köprüKurma";
 import type { Birim, BirimTürü, Takım } from "../birimler/birim";
 import { BİRİM_BİLGİSİ } from "../birimler/birimBilgisi";
 import { BirimYöneticisi } from "../birimler/birimYöneticisi";
 import { ÇAĞ_ATLAMA, sonrakiÇağ, type Çağ } from "../çağlar/çağ";
 import { GELİŞTİRME_BİLGİSİ, Gelişim, type GeliştirmeAdı } from "../çağlar/geliştirme";
+import { KÖPRÜ_BEDELİ, KÖPRÜ_CANI, KÖPRÜ_SÜRESİ, type Geçit } from "../dünya/geçit";
 import type { Harita, KaroKonumu } from "../dünya/harita";
 import {
   Hazine,
@@ -43,6 +45,7 @@ import {
   nöbetGüncelle,
   saldırıGüncelle,
   saldırıyaBaşlat,
+  type Saldıran,
   type SaldırıHedefi,
   type SavaşOrtamı,
 } from "../savaş/savaş";
@@ -60,6 +63,12 @@ export const TOPLANMA_GECİKMESİ = 1.5;
 const TOPLANMA_VARIŞ_PAYI = 0.12;
 
 export type ÜretimSonucu = "tamam" | "kaynakYetersiz" | "sıraDolu" | "çağKilitli";
+
+/**
+ * Köprü komutunun sonucu: `başkasının` köprüyü öbür taraf başlattı,
+ * `açık` geçit zaten yürünebilir, `köylüYok` gönderilenlerde köylü yok.
+ */
+export type KöprüSonucu = "tamam" | "kaynakYetersiz" | "başkasının" | "açık" | "köylüYok";
 
 /** Askerden darbe alan köylünün kaçtığı süre (saniye); darbe aldıkça yenilenir. */
 export const KAÇIŞ_SÜRESİ = 5;
@@ -167,6 +176,43 @@ export class Oyun implements KurmaOrtamı, SavaşOrtamı, DoğaOrtamı {
     return this.hayvanYöneticisi.hayvanlar;
   }
 
+  /** Nehrin geçitleri. */
+  get geçitler(): readonly Geçit[] {
+    return this.harita.geçitler;
+  }
+
+  /**
+   * Köylüleri bir köprü yerine yollar. Köprü yeri boşsa bedel ödenir ve
+   * köprü bu tarafın olur; kendi yarım köprüsüne bedelsiz devam edilir.
+   */
+  köprüKur(birimler: readonly Birim[], geçit: Geçit, takım: Takım): KöprüSonucu {
+    if (geçit.açık || geçit.tür !== "köprüYeri") return "açık";
+    if (geçit.durum === "kuruluyor" && geçit.takım !== takım) return "başkasının";
+    const köylüler = birimler.filter((b) => b.tür === "köylü" && b.takım === takım);
+    if (köylüler.length === 0) return "köylüYok";
+    if (geçit.durum === "boş") {
+      if (!this.hazine(takım).harca({ odun: KÖPRÜ_BEDELİ })) return "kaynakYetersiz";
+      geçit.durum = "kuruluyor";
+      geçit.takım = takım;
+    }
+    this.komutVerildi(köylüler);
+    for (const b of köylüler) köprüyeBaşlat(b, geçit);
+    return "tamam";
+  }
+
+  /** Yarım köprüleri başında çalışanların hızıyla ilerletir; biten köprü açılır. */
+  private köprüleriİlerlet(dt: number): void {
+    for (const g of this.harita.geçitler) {
+      if (g.durum !== "kuruluyor") continue;
+      const hız = kurmaHızı(köprüKuranSayısı(this.birimler, g));
+      if (hız === 0) continue;
+      g.ilerleme = Math.min(1, g.ilerleme + (dt / KÖPRÜ_SÜRESİ) * hız);
+      if (g.ilerleme < 1) continue;
+      g.durum = "bitti";
+      this.harita.köprüyüAç(g);
+    }
+  }
+
   hayvanıVur(hayvan: Hayvan, avcı: Birim, miktar: number): void {
     this.hayvanYöneticisi.vur(this, hayvan, avcı, miktar);
   }
@@ -251,7 +297,7 @@ export class Oyun implements KurmaOrtamı, SavaşOrtamı, DoğaOrtamı {
       for (let dx = 0; dx < boyut; dx++) {
         const kx = x + dx;
         const kz = z + dz;
-        if (!harita.içindeMi(kx, kz) || harita.arazi(kx, kz) === "su") return "engel";
+        if (!harita.karaMı(kx, kz)) return "engel";
         if (harita.kaynak(kx, kz) !== null || harita.binaKimliği(kx, kz) !== 0) return "engel";
         const b = harita.bölge(kx, kz);
         if (bölge === null) bölge = b;
@@ -598,7 +644,7 @@ export class Oyun implements KurmaOrtamı, SavaşOrtamı, DoğaOrtamı {
     this.atışSayısı++;
   }
 
-  birimeHasar(saldıran: SaldırıHedefi, hedef: Birim, miktar: number): void {
+  birimeHasar(saldıran: Saldıran, hedef: Birim, miktar: number): void {
     if (!hedef.canlı || hedef.can <= 0) return;
     hedef.can -= miktar;
     hedef.sonHasar = this.zaman;
@@ -627,8 +673,29 @@ export class Oyun implements KurmaOrtamı, SavaşOrtamı, DoğaOrtamı {
     if (hedef.can <= 0) this.yıkılacaklar.push(hedef);
   }
 
+  köprüyeHasar(_saldıran: Birim, hedef: Geçit, miktar: number): void {
+    if (!hedef.yıkılabilir) return;
+    hedef.can -= miktar;
+    hedef.sonHasar = this.zaman;
+    if (hedef.can <= 0) this.köprüyüYık(hedef);
+  }
+
+  /**
+   * Canı biten köprü çöker: köprü yerine döner ve kimsenin olmaz. Üstündeki
+   * birimler en yakın kıyıya çıkar, yolu köprüden geçenler yeni yol arar.
+   */
+  köprüyüYık(geçit: Geçit): void {
+    if (!geçit.yıkılabilir) return;
+    geçit.durum = "boş";
+    geçit.takım = null;
+    geçit.ilerleme = 0;
+    geçit.can = KÖPRÜ_CANI;
+    this.harita.köprüyüKapat(geçit);
+    this.engelDeğişti(geçit);
+  }
+
   /** Köylü saldırgandan uzağa koşar; kaçış sürerken darbe alırsa süre yenilenir. */
-  private kaç(köylü: Birim, saldıran: SaldırıHedefi): void {
+  private kaç(köylü: Birim, saldıran: Saldıran): void {
     if (köylü.kaçış) {
       köylü.kaçış.kalan = KAÇIŞ_SÜRESİ;
       if (köylü.hareketEdiyorMu) return;
@@ -720,11 +787,13 @@ export class Oyun implements KurmaOrtamı, SavaşOrtamı, DoğaOrtamı {
         binaAtışı(this, bina, dt);
       } else this.kurmaİlerlet(bina, dt);
     }
+    this.köprüleriİlerlet(dt);
     for (const birim of this.birimler) {
       // İş verilen birim artık oyuncunun bıraktığı yerde beklemez.
       if (birim.görev && birim.görev.tür !== "bekleme") birim.yerindeBekle = false;
       toplamaGüncelle(this, birim, dt);
       kurmaGüncelle(this, birim, dt);
+      köprüGüncelle(this, birim, dt);
       saldırıGüncelle(this, birim, dt);
       nöbetGüncelle(this, birim, dt);
       this.kaçışGüncelle(birim, dt);
@@ -919,11 +988,11 @@ export class Oyun implements KurmaOrtamı, SavaşOrtamı, DoğaOrtamı {
    * Yeni kapanan alanın içinde kalan birimleri en yakın boş karoya çıkarır;
    * yolu oradan geçen birimlere yeni yol bulur.
    */
-  private engelDeğişti(bina: Bina): void {
+  private engelDeğişti(alan: { içerirMi(x: number, z: number): boolean }): void {
     const { harita } = this;
     for (const birim of this.birimler) {
       const karo = birim.karo;
-      if (bina.içerirMi(karo.x, karo.z)) {
+      if (alan.içerirMi(karo.x, karo.z)) {
         const [çıkış] = hedefleriDağıt(harita, karo, 1);
         if (çıkış) {
           birim.x = çıkış.x + 0.5;

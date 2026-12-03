@@ -18,6 +18,7 @@ import { Oyun } from "./oyun/oyun";
 import { AtışGörünümü } from "./sahne/atışGörünümü";
 import { BinaGörünümü } from "./sahne/binaGörünümü";
 import { BirimGörünümü } from "./sahne/birimGörünümü";
+import { GeçitGörünümü } from "./sahne/geçitGörünümü";
 import { HayvanGörünümü } from "./sahne/hayvanGörünümü";
 import { BölgeGörünümü } from "./sahne/bölgeGörünümü";
 import { HaritaGörünümü } from "./sahne/haritaGörünümü";
@@ -64,6 +65,7 @@ function başlat(): void {
   const binaGörünümü = new BinaGörünümü(harita);
   const birimGörünümü = new BirimGörünümü(harita);
   const hayvanGörünümü = new HayvanGörünümü(harita);
+  const geçitGörünümü = new GeçitGörünümü(harita);
   const işaret = new HedefİşaretiGösterici();
   const kaynakHalkası = new KaynakHalkası(harita);
   const bölgeGörünümü = new BölgeGörünümü(harita);
@@ -71,6 +73,7 @@ function başlat(): void {
   const atışGörünümü = new AtışGörünümü(harita);
   sahne.add(
     haritaGörünümü.grup,
+    geçitGörünümü.grup,
     bölgeGörünümü.şeritler,
     binaGörünümü.grup,
     hayalet.grup,
@@ -83,7 +86,14 @@ function başlat(): void {
 
   const kameraDenetleyici = new KameraDenetleyici(kamera, çizici.domElement, harita);
   kameraDenetleyici.odakla(oyuncuBaşlangıcı);
-  const seçim = new SeçimDenetleyici(çizici.domElement, kamera, oyun, işaret, seçimKutusu);
+  const seçim = new SeçimDenetleyici(
+    çizici.domElement,
+    kamera,
+    oyun,
+    işaret,
+    seçimKutusu,
+    (sonuç) => hud.uyar(`uyarı.köprü.${sonuç}`),
+  );
   const yerleştirme = new YerleştirmeDenetleyici(çizici.domElement, oyun, seçim, hayalet, (sonuç) =>
     hud.uyar(`uyarı.${sonuç}`),
   );
@@ -292,6 +302,7 @@ function başlat(): void {
     birimGörünümü.güncelle(oyun.birimler, seçim.seçim.birimler, dt, zaman, oyun.zaman);
     hayvanGörünümü.güncelle(oyun.hayvanlar, seçim.seçim.hayvan, dt, zaman, oyun.zaman);
     atışGörünümü.güncelle(oyun, dt);
+    geçitGörünümü.güncelle();
     const seçili = seçim.seçim;
     const emirVerilebilir = emirVerilebilirMi(seçili);
     if (!emirVerilebilir) emirBekleniyor = false;
@@ -300,7 +311,8 @@ function başlat(): void {
       seçili.birimler.size > 0 ||
         seçili.bina !== null ||
         seçili.kaynak !== null ||
-        seçili.hayvan !== null,
+        seçili.hayvan !== null ||
+        seçili.geçit !== null,
       emirVerilebilir,
       emirBekleniyor,
       yerleştirme.yerleştirilen !== null,
