@@ -140,9 +140,10 @@ function hayvanlarıYerleştir(harita: Harita, rastgele: Rastgele): void {
     for (const y of harita.hayvanYerleri) if (uzaklık(y, k) < 6) return false;
     return true;
   };
-  const çiftKoy = (tür: "geyik" | "domuz", adet: number, aday: () => KaroKonumu): void => {
+  const çiftKoy = (tür: "geyik" | "domuz", adet: number, aday: () => KaroKonumu | null): void => {
     for (let deneme = 0; deneme < 200; deneme++) {
       const k = aday();
+      if (!k) continue;
       const karşı = ayna(k);
       if (!uygunMu(k) || !uygunMu(karşı) || uzaklık(k, karşı) < 12) continue;
       harita.hayvanYerleri.push({ tür, ...k, adet }, { tür, ...karşı, adet });
@@ -154,14 +155,13 @@ function hayvanlarıYerleştir(harita: Harita, rastgele: Rastgele): void {
     const r = rastgele.aralık(enAz, enÇok);
     return { x: Math.round(a.x + Math.cos(açı) * r), z: Math.round(a.z + Math.sin(açı) * r) };
   };
-  const uzakta = (): KaroKonumu => {
-    for (;;) {
-      const k = {
-        x: rastgele.tamSayı(4, harita.genişlik - 5),
-        z: rastgele.tamSayı(4, harita.derinlik - 5),
-      };
-      if (Math.min(uzaklık(k, a), uzaklık(k, b)) >= HAYVANSIZ_YARIÇAP) return k;
-    }
+  // Küçük haritada başlangıçlardan yeterince uzak yer hiç olmayabilir; aday yoksa `null`.
+  const uzakta = (): KaroKonumu | null => {
+    const k = {
+      x: rastgele.tamSayı(4, harita.genişlik - 5),
+      z: rastgele.tamSayı(4, harita.derinlik - 5),
+    };
+    return Math.min(uzaklık(k, a), uzaklık(k, b)) >= HAYVANSIZ_YARIÇAP ? k : null;
   };
 
   çiftKoy("geyik", 5, halkada(10, 14));

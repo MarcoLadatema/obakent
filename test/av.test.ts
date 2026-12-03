@@ -34,6 +34,11 @@ describe("Av: harita", () => {
     expect(haritaÜret(4242).hayvanYerleri).toEqual(yerler);
   });
 
+  it("uzak yer kalmayan küçük haritada da üretim biter", () => {
+    const harita = haritaÜret(1, { genişlik: 32, derinlik: 32 });
+    expect(harita.genişlik).toBe(32);
+  });
+
   it("her başlangıcın yakınında bir geyik sürüsü vardır", () => {
     for (const tohum of [1, 77, 12345]) {
       const harita = haritaÜret(tohum);
