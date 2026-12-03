@@ -40,6 +40,8 @@ export interface ElçiOrtamı extends ToplamaOrtamı {
 /** Köylüyü tarafsız köye elçi olarak yollar. Köy tarafsız değilse ya da teslim olmuşsa `false`. */
 export function elçiGönder(birim: Birim, köy: Köy): boolean {
   if (birim.tür !== "köylü" || köy.sahip !== null || köy.teslim) return false;
+  // Aynı köye yeniden verilen emir süren işi bozmaz.
+  if (birim.görev?.tür === "elçi" && birim.görev.köy === köy) return true;
   birim.dur();
   birim.görev = {
     tür: "elçi",
@@ -48,7 +50,8 @@ export function elçiGönder(birim: Birim, köy: Köy): boolean {
     yer: null,
     bekleme: 0,
     denemeler: 0,
-    hediyeSayacı: 0,
+    // İlk hediye de varıştan bir aralık sonra verilir; emri yenilemek hediyeyi hızlandırmaz.
+    hediyeSayacı: HEDİYE_ARALIĞI,
     kaynakYok: false,
   };
   return true;

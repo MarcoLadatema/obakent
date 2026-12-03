@@ -257,7 +257,7 @@ Haritada kimseye ait olmayan köyler vardır. Köy ele geçirilebilir (askerle y
 
 ### Askerle ele geçirme
 
-- Köyün **direnişi** 500'dür; köyü koruyan muhafızları temsil eder. Asker seçiliyken tarafsız köye ya da rakibin köyüne sağ tıklamak (dokunmatikte Emir ver ile dokunmak) askerleri köye saldırtır. Askerler binaya vurdukları hasarı direnişe vurur. Köylüler köye saldırmaz.
+- Köyün **direnişi** 500'dür; köyü koruyan muhafızları temsil eder. Asker seçiliyken tarafsız köye ya da rakibin köyüne sağ tıklamak (dokunmatikte Emir ver ile dokunmak) askerleri köye saldırtır. Askerler binaya vurdukları hasarı direnişe vurur. Köylüler köye saldırmaz. Köy saldırı sürerken (ör. hediyeyle) askerlerin tarafına geçerse askerler vurmayı bırakır.
 - Direniş biten köy **teslim olur**: sahibi varsa artık ona kazanç sağlamaz, kulesi ok atmaz.
 - Teslim olmuş köyün 6 karo çevresinde yalnızca bir tarafın askeri varsa köy 15 saniyede o tarafın olur. İki tarafın askeri birlikteyse ele geçirme durur. Köy alınınca direnişi tam dolar ve iki tarafın bağlılığı sıfırlanır.
 - Teslim olmuş köy 30 saniye boyunca kimse tarafından ele geçirilmeye başlanmazsa direnişi dolar ve eski sahibine (ya da tarafsızlığa) döner.
@@ -265,7 +265,7 @@ Haritada kimseye ait olmayan köyler vardır. Köy ele geçirilebilir (askerle y
 ### Hediyeyle kazanma
 
 - Yalnızca **tarafsız** köy hediyeyle kazanılır. Köylü seçiliyken tarafsız köye sağ tıklamak köylüyü köye elçi olarak yollar.
-- Elçi köyün yanına varınca her 10 saniyede bir hediye verir: 40 yiyecek ve 20 altın hazineden düşer, o tarafın köydeki bağlılığı %10 artar. Bağlılığı %100'e varan tarafa köy katılır; on hediye (400 yiyecek, 200 altın) yeter. Birden çok elçi hediyeyi hızlandırır.
+- Elçi köyün yanına vardıktan 10 saniye sonra ve sonra her 10 saniyede bir hediye verir (aynı köye yeniden emir vermek bu süreyi kısaltmaz): 40 yiyecek ve 20 altın hazineden düşer, o tarafın köydeki bağlılığı %10 artar. Bağlılığı %100'e varan tarafa köy katılır; on hediye (400 yiyecek, 200 altın) yeter. Birden çok elçi hediyeyi hızlandırır.
 - Hazine bir hediyeyi karşılamazsa elçi bekler ve panelde yazar. Köy birine katılınca ya da teslim olunca elçiler boşa çıkar.
 - İki tarafın bağlılığı ayrıdır ve azalmaz; önce %100'e varan alır. Elçi askerden darbe alırsa öbür köylüler gibi kaçar.
 

@@ -82,7 +82,8 @@ describe("Tarafsız köyler: hediye", () => {
     const önce = hazine.miktar("altın");
     const elçi = birim(oyun, "köylü", 0, 24, 19);
     expect(oyun.elçiGönder([elçi], köy)).toBe(1);
-    ilerlet(oyun, 5);
+    // Varış birkaç saniye, ilk hediye varıştan bir aralık sonra.
+    ilerlet(oyun, 5 + HEDİYE_ARALIĞI);
     expect(elçi.görev?.tür).toBe("elçi");
     expect(köy.bağlılık[0]).toBeCloseTo(0.1);
     expect(hazine.miktar("altın")).toBe(önce - 20);
@@ -100,9 +101,23 @@ describe("Tarafsız köyler: hediye", () => {
     oyun.hazine(0).harca({ yiyecek: oyun.hazine(0).miktar("yiyecek") });
     const elçi = birim(oyun, "köylü", 0, 24, 19);
     oyun.elçiGönder([elçi], köy);
-    ilerlet(oyun, 6);
+    ilerlet(oyun, 6 + HEDİYE_ARALIĞI);
     expect(köy.bağlılık[0]).toBe(0);
     expect(elçi.görev?.tür === "elçi" && elçi.görev.kaynakYok).toBe(true);
+  });
+
+  it("emri yinelemek hediyeyi hızlandırmaz", () => {
+    const oyun = köylüOyun();
+    const köy = oyun.köyler[0]!;
+    oyun.hazine(0).iadeEt({ yiyecek: 1000, altın: 1000 });
+    const elçi = birim(oyun, "köylü", 0, 24, 19);
+    for (let i = 0; i < 40; i++) {
+      oyun.elçiGönder([elçi], köy);
+      ilerlet(oyun, 0.5);
+    }
+    // 20 saniyede en çok iki hediye; köy katılmış olamaz.
+    expect(köy.sahip).toBeNull();
+    expect(köy.bağlılık[0]).toBeLessThanOrEqual(0.2 + 1e-9);
   });
 
   it("asker elçi olamaz; sahibi olan köye elçi gitmez", () => {
@@ -141,6 +156,22 @@ describe("Tarafsız köyler: askerle ele geçirme", () => {
     ilerlet(oyun, ELE_GEÇİRME_SÜRESİ + 1);
     expect(köy.sahip).toBe(0);
     expect(köy.teslim).toBe(false);
+    expect(köy.direniş).toBe(KÖY_DİRENİŞİ);
+  });
+
+  it("hediyeyle kendi tarafına geçen köye askerler vurmayı bırakır", () => {
+    const oyun = köylüOyun();
+    const köy = oyun.köyler[0]!;
+    const asker = birim(oyun, "mızraklı", 0, 26, 19);
+    oyun.saldırtGönder([asker], köy);
+    ilerlet(oyun, 3);
+    expect(köy.direniş).toBeLessThan(KÖY_DİRENİŞİ);
+    köy.bağlılık[0] = 0.95;
+    oyun.hazine(0).iadeEt({ yiyecek: 100, altın: 100 });
+    oyun.hediyeVer(köy, 0);
+    expect(köy.sahip).toBe(0);
+    ilerlet(oyun, 3);
+    expect(asker.görev?.tür).not.toBe("saldırı");
     expect(köy.direniş).toBe(KÖY_DİRENİŞİ);
   });
 

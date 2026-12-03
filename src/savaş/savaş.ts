@@ -127,7 +127,8 @@ export function saldırıGüncelle(ortam: SavaşOrtamı, birim: Birim, dt: numbe
   if (görev?.tür !== "saldırı") return;
   if (görev.yenileme > 0) görev.yenileme -= dt;
 
-  if (!hedefAyaktaMı(görev.hedef)) {
+  // Köy saldırı sürerken (ör. hediyeyle) birimin tarafına geçebilir.
+  if (!hedefAyaktaMı(görev.hedef) || görev.hedef.takım === birim.takım) {
     hedefBitti(ortam, birim, görev);
     return;
   }
