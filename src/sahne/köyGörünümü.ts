@@ -16,6 +16,7 @@ import { Rastgele } from "../çekirdek/rastgele";
 import type { Harita } from "../dünya/harita";
 import type { Köy } from "../köyler/köy";
 import { TAKIM_RENKLERİ } from "./birimGörünümü";
+import { modelKopyası } from "./modeller";
 
 function düzMalzeme(renk: string, ek: Partial<{ side: typeof DoubleSide }> = {}) {
   return new MeshStandardMaterial({ color: renk, roughness: 0.9, flatShading: true, ...ek });
@@ -108,7 +109,15 @@ export class KöyGörünümü {
       [1.0, -1.1, Math.PI / 2],
       [-1.0, 1.05, Math.PI / 2],
     ];
-    for (const [ex, ez, dön] of evler) {
+    evler.forEach(([ex, ez, dön], i) => {
+      // Paket modeli yüklüyse köyün evleri ondan; değilse yedek şekil.
+      const model = modelKopyası(i === 0 ? "köy.ev.0" : i === 1 ? "köy.ev.1" : "köy.ev.2", null);
+      if (model) {
+        model.position.set(ex, 0, ez);
+        model.rotation.y = dön;
+        grup.add(model);
+        return;
+      }
       const ev = new Group();
       const gövde = new Mesh(kutu, duvarRengi);
       const g = 0.85 + r.aralık(0, 0.2);
@@ -121,16 +130,18 @@ export class KöyGörünümü {
       ev.rotation.y = dön;
       for (const m of [gövde, tepe]) m.castShadow = true;
       grup.add(ev);
-    }
+    });
 
     // Gözetleme kulesi: köyün oku buradan çıkar.
-    const kule = new Group();
-    const gövde = new Mesh(kuleGövdesi, taşRengi);
-    const tepe = new Mesh(kuleÇatısı, tahtaRengi);
-    tepe.position.y = 1.3;
-    gövde.castShadow = true;
-    tepe.castShadow = true;
-    kule.add(gövde, tepe);
+    const kule = modelKopyası("köy.kule", null) ?? new Group();
+    if (kule.children.length === 0) {
+      const gövde = new Mesh(kuleGövdesi, taşRengi);
+      const tepe = new Mesh(kuleÇatısı, tahtaRengi);
+      tepe.position.y = 1.3;
+      gövde.castShadow = true;
+      tepe.castShadow = true;
+      kule.add(gövde, tepe);
+    }
     kule.position.set(1.05, 0, 1.05);
     grup.add(kule);
 

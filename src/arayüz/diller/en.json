@@ -101,6 +101,7 @@
   "mobil.yerleştirme": "Tap a location to preview it, then tap Build.",
   "mobil.rehber": "Drag with one finger or tap the minimap to move the camera. Pinch with two fingers to zoom and twist them to rotate. To select multiple units, hold until a box appears, then drag and release. Tap Give order, then tap a target.",
   "hata.webgl": "Your browser doesn't support 3D rendering (WebGL), so the game couldn't start.",
+  "açılış.yükleniyor": "Loading",
   "çağ.tunçÇağı": "Bronze Age",
   "çağ.demirÇağı": "Iron Age",
   "çağ.ortaÇağ": "Middle Ages",

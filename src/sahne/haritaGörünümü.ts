@@ -20,6 +20,8 @@ import {
 import { Rastgele } from "../çekirdek/rastgele";
 import { KAYNAK_MİKTARI, type Arazi, type Harita, type KaynakTürü } from "../dünya/harita";
 import { SU_SEVİYESİ } from "../dünya/haritaÜreteci";
+import type { ModelAdı } from "./modelListesi";
+import { modelParçaları, type ModelParçası } from "./modeller";
 
 /** Karoların alt yüzü; harita bu düzlemden yükselen bloklardan oluşur. */
 const TABAN = -0.7;
@@ -74,11 +76,12 @@ export class HaritaGörünümü {
     this.rastgele = new Rastgele(harita.tohum ^ 0x9e37);
 
     this.grup.add(this.karolarıKur(), this.tahtayıKur(), this.suyuKur());
+    // Paket modelleri yüklüyse kaynaklar onlarla, değilse yedek şekillerle çizilir.
     this.grup.add(
-      ...this.ağaçlarıKur(),
-      this.taşlarıKur(),
+      ...(this.modelliKaynaklarıKur("ağaç", ["ağaç.0", "ağaç.1", "ağaç.2"]) ?? this.ağaçlarıKur()),
+      ...(this.modelliKaynaklarıKur("taş", ["taş.0", "taş.1"]) ?? [this.taşlarıKur()]),
       ...this.çalılarıKur(),
-      ...this.altınlarıKur(),
+      ...(this.modelliKaynaklarıKur("altın", ["altın.0", "altın.1"]) ?? this.altınlarıKur()),
     );
 
     harita.kaynakDeğişince((x, z, kalan, tür) => this.kaynakGüncelle(x, z, kalan, tür));
@@ -199,6 +202,54 @@ export class HaritaGörünümü {
     su.receiveShadow = true;
     su.name = "su";
     return su;
+  }
+
+  /**
+   * Kaynakları paket modelleriyle çizer: her karoya çeşitlerden biri, rastgele
+   * bir dönüş ve boyla konur. Her çeşidin her parçası tek bir `InstancedMesh`
+   * olur. Modellerden biri bile yoksa `null` döner, yedek şekiller kullanılır.
+   */
+  private modelliKaynaklarıKur(
+    tür: KaynakTürü,
+    adlar: readonly ModelAdı[],
+  ): InstancedMesh[] | null {
+    const çeşitler: (readonly ModelParçası[])[] = [];
+    for (const ad of adlar) {
+      const parçalar = modelParçaları(ad);
+      if (!parçalar) return null;
+      çeşitler.push(parçalar);
+    }
+    const r = this.rastgele;
+    const karolar = this.kaynakKaroları(tür);
+    const seçilen = karolar.map(() => r.tamSayı(0, çeşitler.length - 1));
+    const sonuç: InstancedMesh[] = [];
+    çeşitler.forEach((parçalar, ç) => {
+      const adet = seçilen.filter((s) => s === ç).length;
+      const örnekliler = parçalar.map((p) => {
+        const örnekli = örnekliKur(p.geometri, p.malzeme, adet);
+        örnekli.name = `${tür}-${ç}`;
+        sonuç.push(örnekli);
+        return örnekli;
+      });
+      let i = 0;
+      karolar.forEach((karo, k) => {
+        if (seçilen[k] !== ç) return;
+        const konum = new Vector3(
+          karo.x + 0.5 + r.aralık(-0.1, 0.1),
+          this.harita.yükseklik(karo.x, karo.z),
+          karo.z + 0.5 + r.aralık(-0.1, 0.1),
+        );
+        const dönüş = r.aralık(0, Math.PI * 2);
+        const ölçek = r.aralık(0.85, 1.15);
+        const ton = this.tonla("#f2f2f2", 0.05);
+        for (const örnekli of örnekliler) {
+          this.yerleştir(örnekli, i, konum, dönüş, ölçek, karo);
+          örnekli.setColorAt(i, ton);
+        }
+        i++;
+      });
+    });
+    return sonuç;
   }
 
   /** Oyuncak çam ağaçları: kısa bir gövde ve üst üste iki koni. */

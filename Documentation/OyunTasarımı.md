@@ -349,7 +349,11 @@ Kolay ve Normal hiç hile yapmaz; aradaki fark kararların sıklığı, ekonomin
 
 ## Görsel ve ses
 
-- **Modeller:** CC0 lisanslı low poly paketler (Quaternius, Kenney, KayKit). Paketler gelene kadar kodla üretilen basit şekiller yer tutucudur.
+- **Modeller:** CC0 lisanslı low poly paketler. Binalar, köyler ve kaynaklar (ağaç, taş, altın) Quaternius'un "Ultimate Fantasy RTS" paketinden gelir (7a). Birimler ve hayvanlar 7b'ye kadar kodla üretilen basit şekillerdir.
+- **İki dönem:** Taş ve Tunç Çağlarında binalar ahşap modellerle çizilir. Taraf Demir Çağı'na geçince bütün binaları taş ve kiremitli modellere döner. Yalnızca o çağda açılan binaların (demirci, gözcü kulesi, kale) tek modeli vardır.
+- **Takım rengi:** Modellerin çatı ve sancak rengi tarafın rengine boyanır; bu rengi taşımayan modellerin köşesine taraf bayrağı dikilir. Köy binaları tarafsız bir kiremit rengindedir.
+- **Çeşit:** Çadırın üç modeli vardır; yan yana kurulan çadırlar birbirinden ayrılsın diye her biri kimliğine göre birini alır. Ağaç, taş ve altın karoları da birkaç model arasından seçilir, boyları ve yönleri hafifçe oynar.
+- **Yedek şekiller:** Model dosyası yüklenemezse oyun kodla üretilen eski şekillerle sürer. Testler de bu şekilleri kullanır.
 - **Ses efektleri ve müzik:** CC0 ya da telifsiz kaynaklar.
 - CC0 atıf istemese de her dış varlığın kaynağı `Documentation/Varlıklar.md` dosyasına yazılır.
 
@@ -394,5 +398,7 @@ Oyun kendi deposunda yaşar. Kişisel site (`MarcoLadatema.github.io`) yalnızca
 | 6b        | Nehirler, hazır geçitler, köprü kurma                                  | ✅    |
 | 6c-1      | Tarafsız köyler: yer, ele geçirme (askerle, hediyeyle), kazanç         | ✅    |
 | 6c-2      | Köylerle ticaret: takas ve kervan                                      | ✅    |
-| 7         | CC0 modeller, ses efektleri, müzik                                     |       |
+| 7a        | Bina, köy ve kaynak modelleri, iki dönem                               | ✅    |
+| 7b        | Birim ve hayvan modelleri                                              |       |
+| 7c        | Ses efektleri ve müzik                                                 |       |
 | 8         | Ana menü, sitedeki "Oyna" düğmesi ve çerçeve sayfası                   |       |
