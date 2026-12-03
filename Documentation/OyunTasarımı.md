@@ -232,7 +232,7 @@ Tek bir koşul vardır, rakibi yok etmek: bütün binaları (temeller dahil) yı
 - 128 × 128 karo. İki başlangıç haritanın karşılıklı köşelerine yakındır; aralarında yaklaşık 125 karo vardır (yürüyerek bir dakika kadar).
 - Göl ve koylar, ormanlar, taş yatakları, meyve çalıları ve altın madenleri gürültüyle dağıtılır. Her başlangıcın çevresi aynı kaynak setiyle, ayna simetrisiyle donatılır.
 - **Küçük harita** sağ üst köşededir: araziyi, kaynakları, binaları, birimleri ve kameranın gördüğü alanı gösterir. Sol tık ya da sürükleme kamerayı oraya götürür; sağ tık seçili birimleri oraya yürütür.
-- Av hayvanları (6a) Ekonomi bölümünde anlatılır. Sonra eklenecek: hem ele geçirilen hem ticaret yapılan tarafsız köyler (6c).
+- Av hayvanları (6a) Ekonomi bölümünde anlatılır. Tarafsız köyler (6c) kendi bölümündedir.
 
 ### Nehir ve geçitler
 
@@ -242,6 +242,47 @@ Tek bir koşul vardır, rakibi yok etmek: bütün binaları (temeller dahil) yı
 - **Köprü kurma:** köylü seçiliyken köprü yerine sağ tıklamak (dokunmatikte Emir ver ile dokunmak) köprüyü başlatır. Bedeli 150 odun, tek köylüyle 40 saniyedir; her ek köylü binalardaki gibi tek köylünün %60'ı kadar hız katar. Köylüler iki kıyıdan çalışır. Yarım köprüye yalnızca onu başlatan taraf devam eder. Başlanan köprü iptal edilmez. Biten köprüden herkes geçer; köprüyü kuran taraf panelde yazar.
 - **Köprü yıkma:** ahşap köprünün 300 canı vardır. Rakibin kurduğu bitmiş köprüye asker seçiliyken sağ tıklamak askerleri köprüye saldırtır; köylüler köprüye saldırmaz, insan kendi köprüsünü yıkamaz. Askerler binaya vurdukları hasarı köprüye de vurur. Canı biten köprü çöker: köprü yerine döner, kimsenin olmaz ve yeniden kurulabilir. Üstündeki birimler en yakın kıyıya çıkar, yolu köprüden geçenler yeni yol arar. Köprü onarılmaz. Taş köprü ve sığ geçit yıkılmaz.
 - Köprü yerine, köprüye ya da sığ geçide sol tıklamak panelde ne olduğunu, bedelini, kurma ilerlemesini ve ahşap köprünün canını gösterir. Küçük harita köprüleri kahverengi, sığ geçitleri açık mavi gösterir.
+
+## Tarafsız köyler
+
+Haritada kimseye ait olmayan köyler vardır. Köy ele geçirilebilir (askerle ya da hediyeyle) ve köyle ticaret yapılabilir. 6c-1 köyleri, ele geçirmeyi ve kazancı; 6c-2 takası ve kervanı getirir.
+
+### Yer ve görünüş
+
+- Her haritada **4 köy** vardır, haritanın merkezine göre ayna simetrik iki çift. Her yakada iki köy durur: biri başlangıca yakın (26–36 karo), öbürü nehir kıyısında, bir köprü yerinin ucuna 6–14 karo yakın. Karşı yakadaki oyuncu kıyı köyüne o köprüyle kısa yoldan varır; köprü yoksa taş köprüden dolanır.
+- Köy 4 × 4 karo kaplar: birkaç ev, bir gözcü kulesi ve ortada bayrak direği. Köyün karolarına basılmaz ve bina kurulmaz; çevresindeki bir karoluk halka açıktır. Köyün çevresinde kaynak olmaz.
+- Köy bölge sahipliğine sayılmaz. Zafere de sayılmaz: köyü olan ama başka hiçbir şeyi kalmayan taraf kaybeder.
+- Köyün bayrağı sahibinin rengindedir, tarafsız köyün bayrağı beyazdır. Küçük haritada köy sahibinin renginde, tarafsızsa açık gri bir karedir.
+- Köye sol tıklamak panelde sahibini, direnişini, iki tarafın bağlılığını ve köyün ne kazandırdığını gösterir.
+
+### Askerle ele geçirme
+
+- Köyün **direnişi** 500'dür; köyü koruyan muhafızları temsil eder. Asker seçiliyken tarafsız köye ya da rakibin köyüne sağ tıklamak (dokunmatikte Emir ver ile dokunmak) askerleri köye saldırtır. Askerler binaya vurdukları hasarı direnişe vurur. Köylüler köye saldırmaz.
+- Direniş biten köy **teslim olur**: sahibi varsa artık ona kazanç sağlamaz, kulesi ok atmaz.
+- Teslim olmuş köyün 6 karo çevresinde yalnızca bir tarafın askeri varsa köy 15 saniyede o tarafın olur. İki tarafın askeri birlikteyse ele geçirme durur. Köy alınınca direnişi tam dolar ve iki tarafın bağlılığı sıfırlanır.
+- Teslim olmuş köy 30 saniye boyunca kimse tarafından ele geçirilmeye başlanmazsa direnişi dolar ve eski sahibine (ya da tarafsızlığa) döner.
+
+### Hediyeyle kazanma
+
+- Yalnızca **tarafsız** köy hediyeyle kazanılır. Köylü seçiliyken tarafsız köye sağ tıklamak köylüyü köye elçi olarak yollar.
+- Elçi köyün yanına varınca her 10 saniyede bir hediye verir: 40 yiyecek ve 20 altın hazineden düşer, o tarafın köydeki bağlılığı %10 artar. Bağlılığı %100'e varan tarafa köy katılır; on hediye (400 yiyecek, 200 altın) yeter. Birden çok elçi hediyeyi hızlandırır.
+- Hazine bir hediyeyi karşılamazsa elçi bekler ve panelde yazar. Köy birine katılınca ya da teslim olunca elçiler boşa çıkar.
+- İki tarafın bağlılığı ayrıdır ve azalmaz; önce %100'e varan alır. Elçi askerden darbe alırsa öbür köylüler gibi kaçar.
+
+### Kazanç
+
+Sahibi olan ve teslim olmamış köy sahibine:
+
+- **Gelir:** her 20 saniyede 10 yiyecek ve 5 altın (dakikada 30 yiyecek, 15 altın).
+- **Nüfus:** nüfus sınırını 5 artırır (100 tavanı geçilmez).
+- **Savunma:** kulesi 7 karo içindeki en yakın düşman birimine ok atar (6 hasar, 2 sn).
+
+Tarafsız köyün kulesi yalnızca köye saldıran askerlere ok atar.
+
+### Ticaret (6c-2)
+
+- **Takas:** tarafsız köy ve kendi köyün takas yapar; rakibin köyü ve teslim olmuş köy yapmaz. Köy seçiliyken panelde yiyecek, odun ve taş için "100 sat" ve "100 al" düğmeleri vardır; karşılığı altındır. Köyün her kaynak için ayrı bir fiyatı vardır, birim başına 1 altından başlar. Satarken fiyatın %75'i (kendi köyünde %85'i), alırken fiyatın tamamı ödenir. Her satış o kaynağın fiyatını %4 düşürür, her alış %4 artırır; fiyat 0,3 ile 3 arasında kalır ve her 10 saniyede 1'e olan farkının %5'i kadar geri döner. Takas için köyün yanında birim gerekmez.
+- **Kervan:** Tunç Çağı'ndan sonra obada üretilir: 80 yiyecek, 60 odun, 30 sn, 1 nüfus, can 60, hız 2,4, saldırmaz. Kervan seçiliyken tarafsız köye ya da kendi köyüne sağ tıklamak (dokunmatikte Emir ver ile dokunmak) onu ticarete yollar: en yakın obasıyla köy arasında gidip gelir ve her dönüşte yolun uzunluğunun yarısı kadar altın getirir (kendi köyünde %20 fazla). Rakibin köyüne kervan gönderilemez; köy rakibe geçer ya da teslim olursa kervan boşa çıkar.
 
 ## Yapay zekâ
 
@@ -265,6 +306,7 @@ Zorluk maç başında seçilir. Ana menü 8. fazda gelene kadar oyun açılınca
 | Geliştirmeler    | Yalnızca Tunç Çağı'nınki | Hepsi         | Hepsi                                   |
 | Yeni bölgeye oba | Kurmaz                   | 1             | 2                                       |
 | Köprü            | Kurmaz, yıkmaz           | Kurar, yıkar  | Kurar, yıkar, yandan saldırır           |
+| Köyler           | İlgilenmez               | Hediye, alır  | Hediye, alır                            |
 | Hile             | Yok                      | Yok           | Toplama %15 hızlı, +200 yiyecek ve odun |
 
 Kolay ve Normal hiç hile yapmaz; aradaki fark kararların sıklığı, ekonominin büyüklüğü ve saldırganlıktır.
@@ -283,6 +325,8 @@ Kolay ve Normal hiç hile yapmaz; aradaki fark kararların sıklığı, ekonomin
 - **Köprü (Normal ve Zor):** Tunç Çağı'ndan sonra, odunu 300'ü geçince köprü yerlerini gerçek yürüme yoluyla ölçer. Ölçülen yollar: her obasından en yakın oyuncu obasına (saldırı), ana obasından nehrin öbür yakasındaki en yakın iki sahipsiz bölgeye (yayılma) ve öbür yakadaki kaynağa gönderdiği köylülerin kaynağından ana obaya (toplama; gidip gelindiği için kazanç iki kat sayılır). Bir köprü yeri bu yollardan birini en az 15 karo kısaltıyorsa en çok kısaltanı iki köylüyle kurar. Ölçüm için her uç noktadan kendi yakasında bir uzaklık haritası çıkarır: kararda en fazla bir harita hesaplanır (128 × 128 haritada yaklaşık 1 ms), haritalar 60 saniye geçerlidir. Bir geçitten giden yol, iki yakadaki uzaklıkların ve geçidin boyunun toplamıdır; bu yüzden köprü açılıp kapanınca haritalar yeniden hesaplanmaz. Yarım kalan köprüsünde çalışan yoksa yeniden iki köylü yollar. Kolay köprü kurmaz.
 - **Köprü yıkma (Normal ve Zor):** oyuncunun kurduğu bitmiş bir köprü, oyuncunun obasından rakibin bir obasına giden yolu öbür açık geçitlere göre en az 15 karo kısaltıyorsa rakip evdeki boştaki askerlerinden en fazla dördünü köprüyü yıkmaya gönderir. Savunma başlarsa bu askerler de savunmaya döner.
 - **Yandan saldırı (Zor):** ana obasından oyuncunun en yakın obasına giden en kısa yolun geçtiği geçidin 10 karo çevresinde oyuncunun bitmiş bir gözcü kulesi ya da kalesi varsa o geçit tutulmuş sayılır. Zor o zaman tutulmamış köprü yerlerinden yolu en kısa olanı seçer, boşsa kazanç şartı aramadan köprüyü kurar. Köprü bitmişse saldırı dalgası önce köprünün öbür ucuna yürür, karşı yakaya geçince saldırır.
+
+- **Köyler (Normal ve Zor):** Tunç Çağı'ndan sonra kendi yakasındaki tarafsız bir köye, yiyeceği 400'ü ve altını 150'yi geçince bir elçi köylü yollar; aynı anda tek köye elçi yollar. Saldırı dalgası oyuncunun köylerini de hedefler; en yakın hedef bir köyse oraya gider. Teslim olmuş köyün 6 karo çevresindeki askerleri köy ele geçirilene kadar orada kalır. Kendi köyü teslim olmuşsa evdeki askerleri oraya yollar.
 
 ### Gelişme
 
@@ -343,7 +387,8 @@ Oyun kendi deposunda yaşar. Kişisel site (`MarcoLadatema.github.io`) yalnızca
 | 5a        | Savaş: askerî binalar ve birimler, saldırı, binaların ok atması, zafer | ✅    |
 | 5b        | Yapay zekâ rakip, zorluk seviyeleri                                    | ✅    |
 | 6a        | Av hayvanları: geyik ve yaban domuzu                                   | ✅    |
-| 6b        | Nehirler, hazır geçitler, köprü kurma                                  |       |
-| 6c        | Tarafsız köyler: ele geçirme ve ticaret                                |       |
+| 6b        | Nehirler, hazır geçitler, köprü kurma                                  | ✅    |
+| 6c-1      | Tarafsız köyler: yer, ele geçirme (askerle, hediyeyle), kazanç         |       |
+| 6c-2      | Köylerle ticaret: takas ve kervan                                      |       |
 | 7         | CC0 modeller, ses efektleri, müzik                                     |       |
 | 8         | Ana menü, sitedeki "Oyna" düğmesi ve çerçeve sayfası                   |       |

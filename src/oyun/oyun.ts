@@ -52,6 +52,9 @@ import {
 import { hedefleriDağıt, yolBul, yolBütçesiniYenile, yolBütçesiVarMı } from "../yolBulma/aYıldız";
 import { toplanmaAlanıBul } from "./toplanmaAlanı";
 import type { Hayvan } from "../doğa/hayvan";
+import { elçiGönder, elçiGüncelle, type ElçiOrtamı } from "../köyler/elçi";
+import { Köy, KÖY_BOYUTU, KÖY_KİMLİK_TABANI, KÖY_NÜFUSU } from "../köyler/köy";
+import { hediyeVer, köyeHasar, köyGüncelle, type KöyOrtamı } from "../köyler/köyYönetimi";
 import { HayvanYöneticisi, type DoğaOrtamı } from "../doğa/hayvanYöneticisi";
 
 export const BAŞLANGIÇ_KAYNAKLARI: Maliyet = { yiyecek: 200, odun: 200, taş: 100 };
@@ -121,10 +124,12 @@ export type GeliştirmeSonucu =
  * Oyun dünyasının tamamı: harita, birimler, binalar ve hazineler.
  * Çizimden ve girdiden habersizdir; arayüz yalnızca buradaki komutları çağırır.
  */
-export class Oyun implements KurmaOrtamı, SavaşOrtamı, DoğaOrtamı {
+export class Oyun implements KurmaOrtamı, SavaşOrtamı, DoğaOrtamı, ElçiOrtamı, KöyOrtamı {
   readonly birimYöneticisi: BirimYöneticisi;
   readonly hayvanYöneticisi: HayvanYöneticisi;
   readonly binalar: Bina[] = [];
+  /** Haritanın tarafsız köyleri; sayıları oyun boyunca değişmez. */
+  readonly köyler: Köy[] = [];
   private readonly hazineler: Record<Takım, Hazine>;
   private readonly gelişimler: Record<Takım, Gelişim> = { 0: new Gelişim(), 1: new Gelişim() };
   private sonrakiBinaKimliği = 1;
@@ -169,6 +174,40 @@ export class Oyun implements KurmaOrtamı, SavaşOrtamı, DoğaOrtamı {
     this.hayvanYöneticisi = new HayvanYöneticisi(harita);
     this.hayvanYöneticisi.haritadanKur();
     this.hazineler = { 0: new Hazine(BAŞLANGIÇ_KAYNAKLARI), 1: new Hazine(BAŞLANGIÇ_KAYNAKLARI) };
+    harita.köyYerleri.forEach((yer, i) => {
+      const köy = new Köy(KÖY_KİMLİK_TABANI + i, yer.x, yer.z);
+      harita.binaYerleştir(köy.kimlik, yer.x, yer.z, KÖY_BOYUTU);
+      this.köyler.push(köy);
+    });
+  }
+
+  /** Haritada bu kimliği taşıyan köy; yoksa `null`. */
+  köyBul(kimlik: number): Köy | null {
+    if (kimlik < KÖY_KİMLİK_TABANI) return null;
+    return this.köyler[kimlik - KÖY_KİMLİK_TABANI] ?? null;
+  }
+
+  /** Tarafın kazanç sağlayan köy sayısı. */
+  köySayısı(takım: Takım): number {
+    let adet = 0;
+    for (const k of this.köyler) if (k.sahip === takım && k.işliyor) adet++;
+    return adet;
+  }
+
+  /** Köylüleri tarafsız köye elçi olarak yollar; başlayan sayısını döndürür. */
+  elçiGönder(birimler: readonly Birim[], köy: Köy): number {
+    this.komutVerildi(birimler);
+    let başlayan = 0;
+    for (const b of birimler) if (elçiGönder(b, köy)) başlayan++;
+    return başlayan;
+  }
+
+  hediyeVer(köy: Köy, takım: Takım): boolean {
+    return hediyeVer(köy, takım, this.hazine(takım));
+  }
+
+  köyeHasar(_saldıran: Birim, hedef: Köy, miktar: number): void {
+    köyeHasar(hedef, miktar, this.zaman);
   }
 
   /** Av hayvanları ve leşler. */
@@ -428,12 +467,10 @@ export class Oyun implements KurmaOrtamı, SavaşOrtamı, DoğaOrtamı {
     return adet;
   }
 
-  /** Bitmiş binaların sağladığı nüfus; temeller nüfus vermez. */
+  /** Bitmiş binaların ve kazanç sağlayan köylerin nüfusu; temeller nüfus vermez. */
   nüfusSınırı(takım: Takım): number {
-    const toplam = this.takımınBinaları(takım).reduce(
-      (t, b) => t + (b.tamamlandı ? b.bilgi.nüfus : 0),
-      0,
-    );
+    let toplam = this.köySayısı(takım) * KÖY_NÜFUSU;
+    for (const b of this.binalar) if (b.takım === takım && b.tamamlandı) toplam += b.bilgi.nüfus;
     return Math.min(NÜFUS_TAVANI, toplam);
   }
 
@@ -788,12 +825,14 @@ export class Oyun implements KurmaOrtamı, SavaşOrtamı, DoğaOrtamı {
       } else this.kurmaİlerlet(bina, dt);
     }
     this.köprüleriİlerlet(dt);
+    for (const köy of this.köyler) köyGüncelle(this, köy, dt);
     for (const birim of this.birimler) {
       // İş verilen birim artık oyuncunun bıraktığı yerde beklemez.
       if (birim.görev && birim.görev.tür !== "bekleme") birim.yerindeBekle = false;
       toplamaGüncelle(this, birim, dt);
       kurmaGüncelle(this, birim, dt);
       köprüGüncelle(this, birim, dt);
+      elçiGüncelle(this, birim, dt);
       saldırıGüncelle(this, birim, dt);
       nöbetGüncelle(this, birim, dt);
       this.kaçışGüncelle(birim, dt);

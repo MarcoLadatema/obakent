@@ -18,7 +18,7 @@ Tasarımın tek kaynağı `Documentation/OyunTasarımı.md`'dir. Kapsam dışı 
 ## Kurallar
 
 - **Adlandırma:** Sınıf, metot, değişken, dosya adları ve yorumlar Türkçedir; Türkçe karakter kullanılır (`haritaÜreteci.ts`, `seçililer`). Three.js, DOM ve TypeScript'in kendi API adları olduğu gibi kalır.
-- **Mantık ve görünüm ayrıdır.** `çekirdek/`, `dünya/`, `yolBulma/`, `birimler/`, `binalar/`, `ekonomi/`, `çağlar/`, `savaş/`, `oyun/`, `yapayZekâ/`, `doğa/` Three.js'e bağımlı olamaz; testler bu katmanı sınar. Çizim `sahne/`, girdi `girdi/`, DOM arayüzü `arayüz/` altındadır.
+- **Mantık ve görünüm ayrıdır.** `çekirdek/`, `dünya/`, `yolBulma/`, `birimler/`, `binalar/`, `ekonomi/`, `çağlar/`, `savaş/`, `oyun/`, `yapayZekâ/`, `doğa/`, `köyler/` Three.js'e bağımlı olamaz; testler bu katmanı sınar. Çizim `sahne/`, girdi `girdi/`, DOM arayüzü `arayüz/` altındadır.
 - **Rastgelelik tohumludur.** Oyun mantığı `Math.random` kullanmaz; `Rastgele` sınıfını kullanır. Aynı tohum aynı haritayı vermelidir (testi var).
 - **Arayüz metni HTML'e ya da koda gömülmez.** Her metin `src/arayüz/diller/tr.json` ve `en.json` içindedir; iki dosyanın anahtarları derleme anında karşılaştırılır.
 - **Varlık yolları `base: "/obakent/"` ile çalışmalıdır.** Kök-göreli mutlak yol (`/model.glb`) yazılmaz; Vite'ın `import` ya da `import.meta.env.BASE_URL` yolu kullanılır.
@@ -37,7 +37,7 @@ Oyun saniyede 60 kare çizer; her karede çalışan kodun ürettiği çöp, çö
 - **DOM'a yalnızca değişen yazılır.** Sayaçlar değeri değişince biçimlenir; panel seçim değişince hemen, değişmezse saniyede 10 kez denetlenir.
 - **Yapay zekâ seyrek karar verir** (zorluğa göre 1–3 saniyede bir); karar anında ayırmak serbesttir ama tek karar birkaç milisaniyeyi geçmemelidir. Pahalı aramalar (kaynak, bina yeri) içten dışa halka halka yapılır, sonuçsuz kalan bina yeri araması 15 saniye tekrarlanmaz.
 - **Yol aramasının kare bütçesi vardır** (`KARE_BÜTÇESİ`). Bütçe bitince iş mantığı yol istemeyi sonraki kareye bırakır; yeni bir yol isteyen kod `yolBütçesiVarMı()` ile sorar.
-- **Bellek ölçümü:** oyun mantığı uzun süre çalıştırıldığında yığın büyümemelidir. 4. fazda 20 dakikalık simülasyonda 10,4–11,0 MB arasında kaldı; 5a'da iki taraf geçici rakip kuralıyla savaşırken 45 dakikada 11,4 MB civarında düzleşti; 5b'de iki Normal yapay zekâ 40 dakikada 12,4 MB civarında düzleşti; 6a'da av hayvanlarıyla 13,4 MB civarında düzleşti; 6b'de nehir ve geçitlerle 40 dakikada 13,1 MB civarında düzleşti; köprü yol ölçümü eklenince (yapay zekânın uzaklık haritaları, her biri 64 KB) 35. dakikadan sonra 14,1 MB civarında düzleşti ve 60 dakikaya kadar öyle kaldı. Büyük bir değişiklikten sonra bu ölçüm tekrarlanır.
+- **Bellek ölçümü:** oyun mantığı uzun süre çalıştırıldığında yığın büyümemelidir. 4. fazda 20 dakikalık simülasyonda 10,4–11,0 MB arasında kaldı; 5a'da iki taraf geçici rakip kuralıyla savaşırken 45 dakikada 11,4 MB civarında düzleşti; 5b'de iki Normal yapay zekâ 40 dakikada 12,4 MB civarında düzleşti; 6a'da av hayvanlarıyla 13,4 MB civarında düzleşti; 6b'de nehir ve geçitlerle 40 dakikada 13,1 MB civarında düzleşti; köprü yol ölçümü eklenince (yapay zekânın uzaklık haritaları, her biri 64 KB) 35. dakikadan sonra 14,1 MB civarında düzleşti ve 60 dakikaya kadar öyle kaldı; 6c-1'de köylerle iki Normal yapay zekâ 13,3–13,9 MB arasında kaldı (köyler maçı 35–41. dakikada bitirdiği için ölçüm maç sonuna kadar sürdü). Büyük bir değişiklikten sonra bu ölçüm tekrarlanır.
 
 ## Girdi düzeni: fare ve dokunmatik
 

@@ -36,6 +36,8 @@ export interface ZorlukAyarı {
   köprüKurar: boolean;
   /** Oyuncu ortadaki geçidi kuleyle tutuyorsa yan köprüden saldırır mı? */
   yandanSaldırır: boolean;
+  /** Tarafsız köylere hediye götürür, oyuncunun köylerine saldırır mı? */
+  köyleİlgilenir: boolean;
   /** Aynı anda en fazla temel sayısı. */
   temelSınırı: number;
   /** Bütün toplamaya uygulanan çarpan (hile). */
@@ -62,6 +64,7 @@ export const ZORLUK_AYARLARI: Record<Zorluk, ZorlukAyarı> = {
     yeniObaSayısı: 0,
     köprüKurar: false,
     yandanSaldırır: false,
+    köyleİlgilenir: false,
     temelSınırı: 1,
     toplamaHilesi: 1,
     başlangıçEki: {},
@@ -83,6 +86,7 @@ export const ZORLUK_AYARLARI: Record<Zorluk, ZorlukAyarı> = {
     yeniObaSayısı: 1,
     köprüKurar: true,
     yandanSaldırır: false,
+    köyleİlgilenir: true,
     temelSınırı: 2,
     toplamaHilesi: 1,
     başlangıçEki: {},
@@ -104,6 +108,7 @@ export const ZORLUK_AYARLARI: Record<Zorluk, ZorlukAyarı> = {
     yeniObaSayısı: 2,
     köprüKurar: true,
     yandanSaldırır: true,
+    köyleİlgilenir: true,
     temelSınırı: 2,
     toplamaHilesi: 1.15,
     başlangıçEki: { yiyecek: 200, odun: 200 },

@@ -3,6 +3,7 @@ import { BİRİM_YARIÇAPI, type Birim, type DünyaNoktası } from "../birimler/
 import { hasarHesapla } from "../birimler/birimBilgisi";
 import { Geçit } from "../dünya/geçit";
 import type { Harita } from "../dünya/harita";
+import { Köy } from "../köyler/köy";
 import { yolBul, yolBulEnYakına, yolBütçesiVarMı } from "../yolBulma/aYıldız";
 
 /** Boştaki askerin ve hedefi ölen birimin düşman aradığı yarıçap (karo). */
@@ -16,10 +17,13 @@ const YOL_YENİLEME = 0.6;
 /** Hedef, yolun gittiği karodan bu kadar uzaklaşınca yol yeniden aranır (karo). */
 const HEDEF_KAYMASI = 1.5;
 
-/** Vuran taraf: asker ya da ok atan bina. */
-export type Saldıran = Birim | Bina;
-/** Saldırılabilen şey: düşman birimi, düşman binası ya da rakibin kurduğu ahşap köprü. */
-export type SaldırıHedefi = Birim | Bina | Geçit;
+/** Vuran taraf: asker, ok atan bina ya da köyün kulesi. */
+export type Saldıran = Birim | Bina | Köy;
+/**
+ * Saldırılabilen şey: düşman birimi, düşman binası, rakibin kurduğu ahşap
+ * köprü ya da kendi tarafının olmayan köy.
+ */
+export type SaldırıHedefi = Birim | Bina | Geçit | Köy;
 
 export interface SaldırıGörevi {
   tür: "saldırı";
@@ -44,6 +48,7 @@ export interface SavaşOrtamı {
   birimeHasar(saldıran: Saldıran, hedef: Birim, miktar: number): void;
   binayaHasar(saldıran: Birim, hedef: Bina, miktar: number): void;
   köprüyeHasar(saldıran: Birim, hedef: Geçit, miktar: number): void;
+  köyeHasar(saldıran: Birim, hedef: Köy, miktar: number): void;
   /** Görünüm için bir ok ya da mancınık taşı uçuşu. */
   atışEkle(x1: number, z1: number, x2: number, z2: number, taş: boolean): void;
 }
@@ -54,6 +59,7 @@ export function birimMi(hedef: SaldırıHedefi): hedef is Birim {
 
 export function hedefAyaktaMı(hedef: SaldırıHedefi): boolean {
   if (birimMi(hedef)) return hedef.canlı;
+  if (hedef instanceof Köy) return !hedef.teslim;
   return hedef instanceof Geçit ? hedef.yıkılabilir : !hedef.kaldırıldı;
 }
 
@@ -67,7 +73,7 @@ export function hedefeUzaklık(birim: Birim, hedef: SaldırıHedefi): number {
 
 /**
  * Birimi bir düşmana saldırtır. Hedef kendi tarafındansa ya da ayakta değilse
- * `false` döner. Köprüye yalnızca askerler saldırır.
+ * `false` döner. Köprüye ve köye yalnızca askerler saldırır.
  */
 export function saldırıyaBaşlat(
   birim: Birim,
@@ -75,7 +81,7 @@ export function saldırıyaBaşlat(
   kendiliğinden = false,
 ): boolean {
   if (hedef.takım === birim.takım || !hedefAyaktaMı(hedef) || hedef === birim) return false;
-  if (hedef instanceof Geçit && birim.tür === "köylü") return false;
+  if ((hedef instanceof Geçit || hedef instanceof Köy) && birim.tür === "köylü") return false;
   const önceki = birim.görev?.tür === "saldırı" ? birim.görev : null;
   birim.dur();
   birim.görev = {
@@ -150,6 +156,7 @@ export function saldırıGüncelle(ortam: SavaşOrtamı, birim: Birim, dt: numbe
     }
     if (birimMi(hedef)) ortam.birimeHasar(birim, hedef, hasarHesapla(bilgi, hedef.bilgi));
     else if (hedef instanceof Geçit) ortam.köprüyeHasar(birim, hedef, bilgi.binaya);
+    else if (hedef instanceof Köy) ortam.köyeHasar(birim, hedef, bilgi.binaya);
     else ortam.binayaHasar(birim, hedef, bilgi.binaya);
     return;
   }
