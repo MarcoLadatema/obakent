@@ -3,12 +3,22 @@
  * (`araçlar/modelleriHazırla.mjs`) hem oyun bu listeyi okur: betik her modeli
  * buradaki adla tek bir `.glb` dosyasına yazar, oyun da aynı adla bulur.
  *
- * Kaynak: Quaternius, "Ultimate Fantasy RTS" (CC0). Bkz. Documentation/Varlıklar.md.
+ * Kaynaklar (hepsi CC0, bkz. Documentation/Varlıklar.md):
+ * - `rts`: Quaternius, "Ultimate Fantasy RTS"
+ * - `karakter`: Quaternius, "RPG Character Pack"
+ * - `hayvan`: Quaternius, "Ultimate Animated Animal Pack"
+ * - `kale`: Kenney, "Castle Kit" (GLB biçimi)
  *
- * Adlandırma: `tür.dönem` ya da `tür.dönem.çeşit`. Dönem 0 Taş ve Tunç
- * Çağları, dönem 1 Demir ve Orta Çağlar içindir.
+ * Sabit modellerde adlandırma: `tür.dönem` ya da `tür.dönem.çeşit`. Dönem 0
+ * Taş ve Tunç Çağları, dönem 1 Demir ve Orta Çağlar içindir.
  */
+
+/** Paketler klasöründeki alt klasörün adı. */
+export type Paket = "rts" | "karakter" | "hayvan" | "kale";
+
 export interface ModelKaynağı {
+  /** Varsayılan `rts`. */
+  paket?: Paket;
   /** Paketteki dosyanın adı, uzantısız. */
   dosya: string;
   /**
@@ -62,9 +72,100 @@ export const MODEL_KAYNAKLARI = {
   "köy.ev.1": { dosya: "Houses_FirstAge_2_Level3", genişlik: 1.3 },
   "köy.ev.2": { dosya: "Houses_FirstAge_3_Level3", genişlik: 1.25 },
   "köy.kule": { dosya: "WatchTower_FirstAge_Level3", genişlik: 0.8 },
+  mancınık: { paket: "kale", dosya: "siege-catapult", genişlik: 0.95 },
 } as const satisfies Record<string, ModelKaynağı>;
 
 export type ModelAdı = keyof typeof MODEL_KAYNAKLARI;
 
 /** Modellerin malzemelerinden takım rengine boyananın adı (çatılar, sancaklar). */
 export const TAKIM_MALZEMESİ = "Main";
+
+/** Canlı modellerin oyunda kullanılan animasyonları. */
+export type KlipAdı = "dur" | "yürü" | "koş" | "çalış" | "saldır" | "öl";
+
+/**
+ * İskeletli ve animasyonlu model: birimler ve hayvanlar. Betik bütün
+ * parçaları tek bir derili ağda toplar, dokuyu üçgen başına renge çevirir ve
+ * yalnızca burada adı geçen animasyonları `ad:klip` adıyla saklar.
+ */
+export interface CanlıKaynağı {
+  paket: Paket;
+  dosya: string;
+  /** Modelin ayakta boyu (karo). Model ortalanır, tabanı y = 0'a oturtulur. */
+  boy: number;
+  /**
+   * Renk çarpanı. Karakter paketi ışıksız çizilmek üzere boyanmıştır; oyunun
+   * ışığı altında koyu kalmasın diye renkleri açılır. Varsayılan 1.
+   */
+  parlaklık?: number;
+  /**
+   * Oyunun klibi → paketteki animasyonun adı. Birimler saniyede iki karodan
+   * hızlı gittiği için karakterlerin `yürü` klibi koşma animasyonudur.
+   */
+  klipler: Partial<Record<KlipAdı, string>>;
+}
+
+export const CANLI_KAYNAKLARI = {
+  köylü: {
+    paket: "karakter",
+    dosya: "Monk",
+    parlaklık: 1.7,
+    boy: 0.62,
+    klipler: { dur: "Idle", yürü: "Run", çalış: "Attack", saldır: "Attack2", öl: "Death" },
+  },
+  mızraklı: {
+    paket: "karakter",
+    dosya: "Cleric",
+    parlaklık: 1.7,
+    boy: 0.68,
+    klipler: { dur: "Idle_Weapon", yürü: "Run", saldır: "Staff_Attack", öl: "Death" },
+  },
+  okçu: {
+    paket: "karakter",
+    dosya: "Ranger",
+    parlaklık: 1.7,
+    boy: 0.66,
+    klipler: { dur: "Idle_Weapon", yürü: "Run", saldır: "Bow_Shoot", öl: "Death" },
+  },
+  kılıçlı: {
+    paket: "karakter",
+    dosya: "Warrior",
+    parlaklık: 1.7,
+    boy: 0.68,
+    klipler: { dur: "Idle_Weapon", yürü: "Run_Weapon", saldır: "Sword_Attack", öl: "Death" },
+  },
+  /** Atlının binicisi; şövalyenin binicisi kılıçlıdır. */
+  binici: {
+    paket: "karakter",
+    dosya: "Rogue",
+    parlaklık: 1.7,
+    boy: 0.64,
+    klipler: { dur: "Idle", saldır: "Dagger_Attack", öl: "Death" },
+  },
+  at: {
+    paket: "hayvan",
+    dosya: "Horse",
+    boy: 0.82,
+    klipler: { dur: "Idle", yürü: "Walk", koş: "Gallop", saldır: "Attack_Kick", öl: "Death" },
+  },
+  akAt: {
+    paket: "hayvan",
+    dosya: "Horse_White",
+    boy: 0.82,
+    klipler: { dur: "Idle", yürü: "Walk", koş: "Gallop", saldır: "Attack_Kick", öl: "Death" },
+  },
+  eşek: {
+    paket: "hayvan",
+    dosya: "Donkey",
+    boy: 0.58,
+    klipler: { dur: "Idle", yürü: "Walk", öl: "Death" },
+  },
+  geyik: {
+    paket: "hayvan",
+    dosya: "Deer",
+    boy: 0.66,
+    klipler: { dur: "Idle", yürü: "Walk", koş: "Gallop", çalış: "Eating", öl: "Death" },
+  },
+} as const satisfies Record<string, CanlıKaynağı>;
+
+export type CanlıAdı = keyof typeof CANLI_KAYNAKLARI;

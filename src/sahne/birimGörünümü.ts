@@ -11,13 +11,16 @@ import {
   OctahedronGeometry,
   RingGeometry,
   TorusGeometry,
+  Bone,
   type BufferGeometry,
   type Material,
+  type Object3D,
 } from "three";
 import type { Birim, BirimTürü, Takım } from "../birimler/birim";
 import type { Harita } from "../dünya/harita";
 import { KAYNAK_CİNSLERİ, type KaynakCinsi } from "../ekonomi/kaynak";
 import { CanÇubuğu, ÇUBUK_GÖRÜNME_SÜRESİ } from "./canÇubuğu";
+import { canlıKopyası, canlıyıSıfırla, klibeGeç, modelKopyası, type CanlıÖrneği } from "./modeller";
 
 export const TAKIM_RENKLERİ: Record<Takım, string> = {
   0: "#3d7be0",
@@ -95,6 +98,23 @@ const TÜR_ÖLÇÜLERİ: Record<BirimTürü, { halka: number; çubukY: number }>
   mancınık: { halka: 1.6, çubukY: 1.0 },
 };
 
+/** Modelli birimin ayağının altındaki ince takım halkası; modelin rengi takımı göstermez. */
+const takımHalkasıGeometrisi = new RingGeometry(0.19, 0.25, 24).rotateX(-Math.PI / 2);
+const takımHalkasıMalzemeleri: Record<Takım, MeshBasicMaterial> = {
+  0: new MeshBasicMaterial({
+    color: TAKIM_RENKLERİ[0],
+    transparent: true,
+    opacity: 0.85,
+    depthWrite: false,
+  }),
+  1: new MeshBasicMaterial({
+    color: TAKIM_RENKLERİ[1],
+    transparent: true,
+    opacity: 0.85,
+    depthWrite: false,
+  }),
+};
+
 const seçimMalzemesi = new MeshBasicMaterial({
   color: "#b8ff6a",
   transparent: true,
@@ -149,12 +169,20 @@ interface BirimModeli {
   kare: number;
   /** Ölüm animasyonunda geçen süre. */
   ölüm: number;
+  /** Modelli birimde canlının kopyası (atlıda at); yedek şekilde `null`. */
+  canlı: CanlıÖrneği | null;
+  /** Atlının ve şövalyenin binicisi. */
+  binici: CanlıÖrneği | null;
+  /** Modelli birimin takım halkası. */
+  takımHalkası: Mesh | null;
 }
 
 /** Ölüm animasyonunun süreleri (saniye): önce devrilir, sonra toprağa gömülür. */
 const DEVRİLME_SÜRESİ = 0.35;
 const GÖMÜLME_BAŞI = 0.7;
-const ÖLÜM_SÜRESİ = 1.5;
+/** Canlı modelin ölüm klipleri 1 ile 1,7 saniye arasıdır; gömülme hepsinden sonra başlar. */
+const CANLI_GÖMÜLME_BAŞI = 1.9;
+const GÖMÜLME_SÜRESİ = 0.8;
 /** Gömülürken modelin ineceği derinlik; karo bloğunun içinde kalır, görünmez. */
 const GÖMÜLME_DERİNLİĞİ = 0.5;
 
@@ -191,9 +219,11 @@ export class BirimGörünümü {
       const zemin = this.harita.zeminYüksekliği(birim.x, birim.z);
       model.y += (zemin - model.y) * Math.min(1, dt * 12);
 
-      const sallanma = birim.hareketEdiyorMu
-        ? Math.abs(Math.sin(zaman * 11 + model.evre)) * 0.06
-        : 0;
+      // Canlı modelin adımı animasyondadır; yedek şekil yürürken zıplar.
+      const sallanma =
+        birim.hareketEdiyorMu && !model.canlı
+          ? Math.abs(Math.sin(zaman * 11 + model.evre)) * 0.06
+          : 0;
       model.kök.position.set(birim.x, model.y + sallanma, birim.z);
       model.kök.rotation.y = açıYaklaştır(model.kök.rotation.y, birim.yön, dt * 14);
       const seçili = seçililer.has(birim);
@@ -206,11 +236,27 @@ export class BirimGörünümü {
       // Halka zıplamaz; hep zeminde kalır.
       model.halka.position.y = 0.02 - sallanma;
 
-      // Çalışırken köylü ritmik biçimde öne eğilir: balta sallar, taş kırar, meyve toplar, çakar.
       const aşama = birim.görev?.aşama;
-      const çalışıyor = aşama === "topluyor" || aşama === "kuruyor" || aşama === "vuruyor";
-      const hedefEğim = çalışıyor ? Math.max(0, Math.sin(zaman * 7 + model.evre)) * 0.35 : 0;
-      model.beden.rotation.x += (hedefEğim - model.beden.rotation.x) * Math.min(1, dt * 18);
+      const vuruyor = aşama === "vuruyor";
+      const çalışıyor = aşama === "topluyor" || aşama === "kuruyor";
+      if (model.canlı) {
+        if (model.binici) {
+          klibeGeç(model.canlı, birim.hareketEdiyorMu ? "koş" : "dur");
+          klibeGeç(model.binici, vuruyor ? "saldır" : "dur");
+          model.binici.karıştırıcı.update(dt);
+        } else {
+          klibeGeç(
+            model.canlı,
+            birim.hareketEdiyorMu ? "yürü" : vuruyor ? "saldır" : çalışıyor ? "çalış" : "dur",
+          );
+        }
+        model.canlı.karıştırıcı.update(dt);
+      } else {
+        // Çalışırken köylü ritmik biçimde öne eğilir: balta sallar, taş kırar, meyve toplar, çakar.
+        const eğilir = çalışıyor || vuruyor;
+        const hedefEğim = eğilir ? Math.max(0, Math.sin(zaman * 7 + model.evre)) * 0.35 : 0;
+        model.beden.rotation.x += (hedefEğim - model.beden.rotation.x) * Math.min(1, dt * 18);
+      }
 
       if (model.yükler) {
         for (const cins of KAYNAK_CİNSLERİ) {
@@ -227,7 +273,10 @@ export class BirimGörünümü {
         model.ölüm = 0;
         model.halka.visible = false;
         model.çubuk.grup.visible = false;
+        if (model.takımHalkası) model.takımHalkası.visible = false;
         if (model.yükler) for (const cins of KAYNAK_CİNSLERİ) model.yükler[cins].visible = false;
+        if (model.canlı) klibeGeç(model.canlı, "öl", 0.1);
+        if (model.binici) klibeGeç(model.binici, "öl", 0.1);
         this.ölenler.push(model);
       }
     }
@@ -239,12 +288,21 @@ export class BirimGörünümü {
     for (let i = this.ölenler.length - 1; i >= 0; i--) {
       const model = this.ölenler[i]!;
       model.ölüm += dt;
-      const devrilme = Math.min(1, model.ölüm / DEVRİLME_SÜRESİ);
-      // Yavaş başlayıp hızlanan bir düşüş.
-      model.beden.rotation.z = (Math.PI / 2) * devrilme * devrilme;
-      const gömülme = Math.max(0, (model.ölüm - GÖMÜLME_BAŞI) / (ÖLÜM_SÜRESİ - GÖMÜLME_BAŞI));
+      let başı = GÖMÜLME_BAŞI;
+      if (model.canlı) {
+        // Canlı model ölüm klibiyle yere düşer; gömülme klip bitince başlar.
+        model.canlı.karıştırıcı.update(dt);
+        model.binici?.karıştırıcı.update(dt);
+        başı = CANLI_GÖMÜLME_BAŞI;
+      } else {
+        const devrilme = Math.min(1, model.ölüm / DEVRİLME_SÜRESİ);
+        // Yavaş başlayıp hızlanan bir düşüş.
+        model.beden.rotation.z = (Math.PI / 2) * devrilme * devrilme;
+      }
+      const son = başı + GÖMÜLME_SÜRESİ;
+      const gömülme = Math.max(0, (model.ölüm - başı) / GÖMÜLME_SÜRESİ);
       model.kök.position.y = model.y - GÖMÜLME_DERİNLİĞİ * Math.min(1, gömülme);
-      if (model.ölüm < ÖLÜM_SÜRESİ) continue;
+      if (model.ölüm < son) continue;
       model.kök.visible = false;
       this.ölenler.splice(i, 1);
       const liste = this.havuz.get(model.anahtar) ?? [];
@@ -259,6 +317,9 @@ export class BirimGörünümü {
     if (!model) return this.modelKur(birim);
     model.kök.visible = true;
     model.beden.rotation.set(0, 0, 0);
+    if (model.canlı) canlıyıSıfırla(model.canlı);
+    if (model.binici) canlıyıSıfırla(model.binici);
+    if (model.takımHalkası) model.takımHalkası.visible = true;
     model.y = this.harita.zeminYüksekliği(birim.x, birim.z);
     model.kök.position.set(birim.x, model.y, birim.z);
     model.evre = birim.kimlik * 1.7;
@@ -268,8 +329,16 @@ export class BirimGörünümü {
 
   private modelKur(birim: Birim): BirimModeli {
     const kök = new Group();
-    const { beden, yükler } = birimBedeniKur(birim.tür, birim.takım);
+    const modelli = modelliBedenKur(birim);
+    const { beden, yükler } = modelli ?? birimBedeniKur(birim.tür, birim.takım);
     const ölçü = TÜR_ÖLÇÜLERİ[birim.tür];
+    let takımHalkası: Mesh | null = null;
+    if (modelli) {
+      takımHalkası = new Mesh(takımHalkasıGeometrisi, takımHalkasıMalzemeleri[birim.takım]);
+      takımHalkası.position.y = 0.015;
+      takımHalkası.scale.setScalar(ölçü.halka);
+      kök.add(takımHalkası);
+    }
 
     const halka = new Mesh(halkaGeometrisi, seçimMalzemesi);
     halka.visible = false;
@@ -292,6 +361,9 @@ export class BirimGörünümü {
       takım: birim.takım,
       kare: 0,
       ölüm: 0,
+      canlı: modelli?.canlı ?? null,
+      binici: modelli?.binici ?? null,
+      takımHalkası,
     };
     this.modeller.set(birim.kimlik, model);
     return model;
@@ -335,6 +407,118 @@ function at(malzeme: Material): Group {
   return g;
 }
 
+/** Kervanın takım renginde örtülü yük arabası; çeken hayvanın arkasında durur. */
+function arabaEkle(beden: Group, takım: Takım): void {
+  const kasa = parça(parçalar.kasa, ahşap, 0, 0, -0.32);
+  kasa.scale.set(0.9, 1, 0.6);
+  const örtü = parça(parçalar.örtü, takımMalzemeleri[takım], 0, 0.04, -0.32);
+  örtü.scale.set(1.3, 1.3, 0.9);
+  beden.add(kasa, örtü);
+  for (const x of [-0.24, 0.24]) beden.add(parça(parçalar.tekerlek, koyuAhşap, x, 0.13, -0.32));
+}
+
+/** Köylünün sırtındaki yük modelleri; hepsi gizli başlar. */
+function yükleriKur(beden: Group, y: number, z: number): Record<KaynakCinsi, Mesh> {
+  const yükler = {} as Record<KaynakCinsi, Mesh>;
+  for (const cins of Object.keys(yükModelleri) as KaynakCinsi[]) {
+    const { geometri, malzeme } = yükModelleri[cins];
+    const yük = parça(geometri, malzeme, 0, y, z);
+    yük.visible = false;
+    yükler[cins] = yük;
+    beden.add(yük);
+  }
+  return yükler;
+}
+
+/** Binicinin kliplerinden çıkarılan ve gizlenen kemikler: bacaklar atın gövdesine girmesin. */
+const BİNİCİ_BACAKLARI = /^(UpperLeg|Foot)[LR](_\d+)?$/;
+/** Binicinin ayaklarının atın sırtına göre yeri; bacaklar gizlenince kalçası eyere oturur. */
+const EYER = { y: 0.3, z: -0.04 };
+
+/** Binicinin bacak kemiklerini sıfıra yakın küçültür; altındaki köşeler kalçada toplanır. */
+function bacaklarıGizle(kök: Object3D): void {
+  kök.traverse((nesne) => {
+    if (nesne instanceof Bone && BİNİCİ_BACAKLARI.test(nesne.name)) nesne.scale.setScalar(0.001);
+  });
+}
+
+/**
+ * Biniciyi atın sırt kemiğine bağlar; at dörtnala kalktıkça binici de onunla
+ * sallanır. Bağlama dinlenme duruşunda yapılır, konum korunur.
+ */
+function eyereOtur(at: CanlıÖrneği, binici: CanlıÖrneği): void {
+  binici.kök.position.set(0, EYER.y, EYER.z);
+  at.kök.add(binici.kök);
+  at.kök.updateMatrixWorld(true);
+  let sırt: Object3D | null = null;
+  at.kök.traverse((nesne) => {
+    if (!sırt && nesne instanceof Bone && /^Back(_\d+)?$/.test(nesne.name)) sırt = nesne;
+  });
+  if (sırt) (sırt as Object3D).attach(binici.kök);
+}
+
+/**
+ * Paketteki modellerden birimin bedeni. Kişiler ve hayvanlar iskeletli,
+ * animasyonludur; mancınık sabit modeldir. Model yoksa `null` döner ve yedek
+ * şekil kurulur.
+ */
+function modelliBedenKur(birim: Birim): {
+  beden: Group;
+  yükler: Record<KaynakCinsi, Mesh> | null;
+  canlı: CanlıÖrneği | null;
+  binici: CanlıÖrneği | null;
+} | null {
+  const { tür, takım } = birim;
+  const beden = new Group();
+  switch (tür) {
+    case "köylü":
+    case "mızraklı":
+    case "okçu":
+    case "kılıçlı": {
+      const canlı = canlıKopyası(tür);
+      if (!canlı) return null;
+      beden.add(canlı.kök);
+      saldırıHızınıAyarla(canlı, birim);
+      const yükler = tür === "köylü" ? yükleriKur(beden, 0.36, -0.13) : null;
+      return { beden, yükler, canlı, binici: null };
+    }
+    case "atlı":
+    case "şövalye": {
+      const şövalye = tür === "şövalye";
+      const at = canlıKopyası(şövalye ? "akAt" : "at");
+      const binici = canlıKopyası(şövalye ? "kılıçlı" : "binici", BİNİCİ_BACAKLARI);
+      if (!at || !binici) return null;
+      bacaklarıGizle(binici.kök);
+      eyereOtur(at, binici);
+      saldırıHızınıAyarla(binici, birim);
+      beden.add(at.kök);
+      return { beden, yükler: null, canlı: at, binici };
+    }
+    case "kervan": {
+      const eşek = canlıKopyası("eşek");
+      if (!eşek) return null;
+      eşek.kök.position.z = 0.3;
+      beden.add(eşek.kök);
+      arabaEkle(beden, takım);
+      return { beden, yükler: null, canlı: eşek, binici: null };
+    }
+    case "mancınık": {
+      const model = modelKopyası("mancınık", takım);
+      if (!model) return null;
+      beden.add(model);
+      return { beden, yükler: null, canlı: null, binici: null };
+    }
+  }
+}
+
+/** Saldırı klibi iki darbe arasındaki süreye yayılır: her darbede bir kez savrulur. */
+function saldırıHızınıAyarla(canlı: CanlıÖrneği, birim: Birim): void {
+  const saldır = canlı.eylemler.saldır;
+  if (!saldır) return;
+  const süre = saldır.getClip().duration;
+  saldır.timeScale = Math.min(2, Math.max(0.5, süre / birim.bilgi.aralık));
+}
+
 /** Bir birim türünün bedeni (hareket eden kısmı); köylüde sırttaki yükler de. */
 function birimBedeniKur(
   tür: BirimTürü,
@@ -348,16 +532,8 @@ function birimBedeniKur(
         parça(şapkaKenarı, şapkaMalzemesi),
         parça(şapkaTepesi, şapkaMalzemesi),
       );
-      const yükler = {} as Record<KaynakCinsi, Mesh>;
-      for (const cins of Object.keys(yükModelleri) as KaynakCinsi[]) {
-        const { geometri, malzeme } = yükModelleri[cins];
-        // Sırtta, omuz hizasında taşınır.
-        const yük = parça(geometri, malzeme, 0, 0.3, -0.2);
-        yük.visible = false;
-        yükler[cins] = yük;
-        beden.add(yük);
-      }
-      return { beden, yükler };
+      // Sırtta, omuz hizasında taşınır.
+      return { beden, yükler: yükleriKur(beden, 0.3, -0.2) };
     }
     case "mızraklı":
       beden.add(
@@ -403,12 +579,7 @@ function birimBedeniKur(
       çeken.position.z = 0.32;
       çeken.scale.setScalar(0.85);
       beden.add(çeken);
-      const kasa = parça(parçalar.kasa, ahşap, 0, 0, -0.32);
-      kasa.scale.set(0.9, 1, 0.6);
-      const örtü = parça(parçalar.örtü, takımMalzemeleri[takım], 0, 0.04, -0.32);
-      örtü.scale.set(1.3, 1.3, 0.9);
-      beden.add(kasa, örtü);
-      for (const x of [-0.24, 0.24]) beden.add(parça(parçalar.tekerlek, koyuAhşap, x, 0.13, -0.32));
+      arabaEkle(beden, takım);
       break;
     }
     case "mancınık": {

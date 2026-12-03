@@ -299,6 +299,7 @@ async function başlat(): Promise<void> {
         yerleştirme,
         rakip: () => rakip,
         binaGörünümü,
+        birimGörünümü,
       },
     });
   }

@@ -12,6 +12,7 @@ import {
 import type { Hayvan, HayvanTürü } from "../doğa/hayvan";
 import type { Harita } from "../dünya/harita";
 import { CanÇubuğu, ÇUBUK_GÖRÜNME_SÜRESİ } from "./canÇubuğu";
+import { canlıKopyası, canlıyıSıfırla, klibeGeç, type CanlıÖrneği } from "./modeller";
 
 function düzMalzeme(renk: string): MeshStandardMaterial {
   return new MeshStandardMaterial({ color: renk, roughness: 0.85, flatShading: true });
@@ -60,6 +61,8 @@ interface HayvanModeli {
   y: number;
   evre: number;
   kare: number;
+  /** Paketteki iskeletli model; yedek şekilde (ve domuzda) `null`. */
+  canlı: CanlıÖrneği | null;
 }
 
 /** Devrilme süresi (saniye). */
@@ -95,28 +98,53 @@ export class HayvanGörünümü {
       const zemin = this.harita.zeminYüksekliği(h.x, h.z);
       model.y += (zemin - model.y) * Math.min(1, dt * 12);
       const koşuyor = h.hareketEdiyorMu && h.hız > 1;
-      const sallanma = h.hareketEdiyorMu
-        ? Math.abs(Math.sin(zaman * (koşuyor ? 14 : 7) + model.evre)) * (koşuyor ? 0.06 : 0.025)
-        : 0;
+      const sallanma =
+        h.hareketEdiyorMu && !model.canlı
+          ? Math.abs(Math.sin(zaman * (koşuyor ? 14 : 7) + model.evre)) * (koşuyor ? 0.06 : 0.025)
+          : 0;
       model.kök.position.set(h.x, model.y + sallanma, h.z);
       model.kök.rotation.y = açıYaklaştır(model.kök.rotation.y, h.yön, dt * 10);
       model.halka.visible = seçili === h;
       model.halka.position.y = 0.02 - sallanma;
 
-      if (h.canlı) {
-        // Otlarken arada başını eğer.
+      if (model.canlı) {
+        // Otlarken arada başını eğip otlar, arada başını kaldırıp bakınır.
         const otluyor = !h.hareketEdiyorMu && h.durum === "otluyor";
-        const eğim = otluyor ? Math.max(0, Math.sin(zaman * 0.9 + model.evre)) * 0.9 : 0;
-        model.baş.rotation.x += (eğim - model.baş.rotation.x) * Math.min(1, dt * 6);
+        const yiyor = otluyor && Math.sin(zaman * 0.35 + model.evre) > -0.2;
+        klibeGeç(
+          model.canlı,
+          !h.canlı
+            ? "öl"
+            : h.hareketEdiyorMu
+              ? koşuyor
+                ? "koş"
+                : "yürü"
+              : yiyor
+                ? "çalış"
+                : "dur",
+          h.canlı ? 0.25 : 0.1,
+        );
+        model.canlı.karıştırıcı.update(dt);
+      }
+      if (h.canlı) {
+        if (!model.canlı) {
+          // Otlarken arada başını eğer.
+          const otluyor = !h.hareketEdiyorMu && h.durum === "otluyor";
+          const eğim = otluyor ? Math.max(0, Math.sin(zaman * 0.9 + model.evre)) * 0.9 : 0;
+          model.baş.rotation.x += (eğim - model.baş.rotation.x) * Math.min(1, dt * 6);
+        }
         model.beden.rotation.z = 0;
         model.beden.scale.setScalar(1);
         const yaralı = h.can < h.bilgi.can && oyunZamanı - h.sonHasar < ÇUBUK_GÖRÜNME_SÜRESİ;
         model.çubuk.grup.visible = yaralı || (seçili === h && h.can < h.bilgi.can);
         if (model.çubuk.grup.visible) model.çubuk.ayarla(h.can / h.bilgi.can);
       } else {
-        const devrilme = Math.min(1, (oyunZamanı - h.ölümZamanı) / DEVRİLME_SÜRESİ);
-        model.baş.rotation.x = 0;
-        model.beden.rotation.z = (Math.PI / 2) * devrilme * devrilme;
+        // Canlı model ölüm klibiyle yere düşer; yedek şekil yana devrilir.
+        if (!model.canlı) {
+          const devrilme = Math.min(1, (oyunZamanı - h.ölümZamanı) / DEVRİLME_SÜRESİ);
+          model.baş.rotation.x = 0;
+          model.beden.rotation.z = (Math.PI / 2) * devrilme * devrilme;
+        }
         const oran = h.kalanYiyecek / h.bilgi.yiyecek;
         model.beden.scale.setScalar(EN_KÜÇÜK_LEŞ + (1 - EN_KÜÇÜK_LEŞ) * oran);
         model.çubuk.grup.visible = false;
@@ -139,6 +167,7 @@ export class HayvanGörünümü {
     model.beden.rotation.set(0, 0, 0);
     model.baş.rotation.set(0, 0, 0);
     model.beden.scale.setScalar(1);
+    if (model.canlı) canlıyıSıfırla(model.canlı);
     model.y = this.harita.zeminYüksekliği(h.x, h.z);
     model.kök.position.set(h.x, model.y, h.z);
     model.kök.rotation.y = h.yön;
@@ -149,7 +178,12 @@ export class HayvanGörünümü {
 
   private modelKur(tür: HayvanTürü): HayvanModeli {
     const kök = new Group();
-    const { beden, baş } = tür === "geyik" ? geyik() : domuz();
+    const canlı = tür === "geyik" ? canlıKopyası("geyik") : null;
+    const { beden, baş } = canlı
+      ? { beden: new Group().add(canlı.kök), baş: new Group() }
+      : tür === "geyik"
+        ? geyik()
+        : domuz();
     const halka = new Mesh(halkaGeometrisi, seçimMalzemesi);
     halka.visible = false;
     halka.renderOrder = 1;
@@ -158,7 +192,7 @@ export class HayvanGörünümü {
     çubuk.grup.position.y = tür === "geyik" ? 0.85 : 0.65;
     kök.add(halka, beden, çubuk.grup);
     this.grup.add(kök);
-    return { kök, beden, baş, halka, çubuk, tür, y: 0, evre: 0, kare: 0 };
+    return { kök, beden, baş, halka, çubuk, tür, y: 0, evre: 0, kare: 0, canlı };
   }
 }
 

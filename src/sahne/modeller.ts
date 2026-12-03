@@ -1,18 +1,32 @@
 import {
+  AnimationMixer,
   BufferAttribute,
   Color,
   Group,
+  LoopOnce,
   Mesh,
   MeshStandardMaterial,
   PropertyBinding,
+  SkinnedMesh,
+  type AnimationAction,
+  type AnimationClip,
   type BufferGeometry,
   type Material,
+  type Object3D,
 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
+import { clone as iskeletliKopya } from "three/examples/jsm/utils/SkeletonUtils.js";
 import type { Takım } from "../birimler/birim";
 import { TAKIM_RENKLERİ } from "./birimGörünümü";
-import { MODEL_KAYNAKLARI, TAKIM_MALZEMESİ, type ModelAdı } from "./modelListesi";
+import {
+  CANLI_KAYNAKLARI,
+  MODEL_KAYNAKLARI,
+  TAKIM_MALZEMESİ,
+  type CanlıAdı,
+  type KlipAdı,
+  type ModelAdı,
+} from "./modelListesi";
 import modelAdresi from "./varlıklar/modeller.glb?url";
 
 /** Bir modelin tek malzemeli parçası; dönüşümü geometriye işlenmiştir. */
@@ -28,6 +42,21 @@ const TARAFSIZ_RENK = "#9b5a3c";
 
 let parçalar: Map<ModelAdı, ModelParçası[]> | null = null;
 const takımMalzemeleri = new Map<Takım | null, MeshStandardMaterial>();
+
+/** İskeletli bir modelin kopyalanacak kalıbı ve klipleri. */
+interface CanlıKalıbı {
+  kök: Object3D;
+  klipler: Map<KlipAdı, AnimationClip>;
+}
+let canlılar: Map<CanlıAdı, CanlıKalıbı> | null = null;
+
+/** Bütün canlıların ortak malzemesi: renk köşelerdedir. */
+const canlıMalzemesi = new MeshStandardMaterial({
+  vertexColors: true,
+  roughness: 0.9,
+  metalness: 0,
+  flatShading: true,
+});
 
 /**
  * Modelleri bir kez yükler. Yükleme başarısız olursa oyun kodla üretilen
@@ -71,6 +100,114 @@ export async function modelleriYükle(): Promise<void> {
   }
   if (sonuç.size === 0) throw new Error("Model dosyasında tanınan model yok");
   parçalar = sonuç;
+
+  const kalıplar = new Map<CanlıAdı, CanlıKalıbı>();
+  for (const ad of Object.keys(CANLI_KAYNAKLARI) as CanlıAdı[]) {
+    const kök = gltf.scene.getObjectByName(PropertyBinding.sanitizeNodeName(ad));
+    if (!kök) continue;
+    kök.traverse((nesne) => {
+      if (!(nesne instanceof SkinnedMesh)) return;
+      nesne.material = canlıMalzemesi;
+      nesne.castShadow = true;
+      nesne.receiveShadow = true;
+    });
+    const klipler = new Map<KlipAdı, AnimationClip>();
+    for (const klip of gltf.animations) {
+      const [sahibi, klipAdı] = klip.name.split(":");
+      if (sahibi === ad) klipler.set(klipAdı as KlipAdı, klip);
+    }
+    kalıplar.set(ad, { kök, klipler });
+  }
+  canlılar = kalıplar;
+}
+
+/** Bir canlının sahnedeki kopyası; kendi iskeleti ve animasyon karıştırıcısı vardır. */
+export interface CanlıÖrneği {
+  /** Kopyanın kökü; birimin konumu ve yönü bu gruba verilir. */
+  kök: Group;
+  karıştırıcı: AnimationMixer;
+  eylemler: Partial<Record<KlipAdı, AnimationAction>>;
+  /** Oynayan klip; ilk klip `dur`. */
+  oynayan: KlipAdı | null;
+}
+
+/** Canlının modeli yüklü mü? Yüklü değilse görünümler yedek şekle düşer. */
+export function canlıVarMı(ad: CanlıAdı): boolean {
+  return canlılar?.has(ad) ?? false;
+}
+
+/** Canlının klibinin süresi (saniye); klip yoksa 0. */
+export function klipSüresi(ad: CanlıAdı, klip: KlipAdı): number {
+  return canlılar?.get(ad)?.klipler.get(klip)?.duration ?? 0;
+}
+
+/**
+ * Canlının yeni bir kopyası. Geometri ve malzeme paylaşılır; iskelet ve
+ * karıştırıcı kopyanındır. `ayıkla` verilirse adı ona uyan kemiklerin izleri
+ * kliplerden çıkarılır (binicinin bacakları). Model yoksa `null`.
+ */
+export function canlıKopyası(ad: CanlıAdı, ayıkla?: RegExp): CanlıÖrneği | null {
+  const kalıp = canlılar?.get(ad);
+  if (!kalıp) return null;
+  const kök = new Group();
+  kök.add(iskeletliKopya(kalıp.kök));
+  const karıştırıcı = new AnimationMixer(kök);
+  const eylemler: Partial<Record<KlipAdı, AnimationAction>> = {};
+  for (const [adı, klip] of kalıp.klipler) {
+    const kullanılan = ayıkla ? ayıklanmışKlip(klip, ayıkla) : klip;
+    const eylem = karıştırıcı.clipAction(kullanılan);
+    if (adı === "öl") {
+      eylem.setLoop(LoopOnce, 1);
+      eylem.clampWhenFinished = true;
+    }
+    eylemler[adı] = eylem;
+  }
+  const örnek: CanlıÖrneği = { kök, karıştırıcı, eylemler, oynayan: null };
+  klibeGeç(örnek, "dur", 0);
+  return örnek;
+}
+
+/** Ayıklanmış klipler kopyalar arasında paylaşılır; karıştırıcı aynı klibi bir kez bağlar. */
+const ayıklananlar = new Map<AnimationClip, Map<string, AnimationClip>>();
+
+function ayıklanmışKlip(klip: AnimationClip, ayıkla: RegExp): AnimationClip {
+  let liste = ayıklananlar.get(klip);
+  if (!liste) ayıklananlar.set(klip, (liste = new Map()));
+  let sonuç = liste.get(ayıkla.source);
+  if (!sonuç) {
+    sonuç = klip.clone();
+    sonuç.tracks = sonuç.tracks.filter((iz) => !ayıkla.test(iz.name.split(".")[0]!));
+    liste.set(ayıkla.source, sonuç);
+  }
+  return sonuç;
+}
+
+/**
+ * Oynayan klibi yumuşak bir geçişle değiştirir. Klip yoksa `dur` oynar.
+ * Aynı klip zaten oynuyorsa bir şey yapmaz; her karede çağrılabilir.
+ */
+export function klibeGeç(örnek: CanlıÖrneği, klip: KlipAdı, geçiş = 0.18): void {
+  const hedef = örnek.eylemler[klip] ? klip : "dur";
+  if (örnek.oynayan === hedef) return;
+  const eski = örnek.oynayan ? örnek.eylemler[örnek.oynayan] : undefined;
+  const yeni = örnek.eylemler[hedef];
+  örnek.oynayan = hedef;
+  if (!yeni) return;
+  yeni.reset();
+  if (geçiş > 0 && eski) {
+    yeni.play();
+    yeni.crossFadeFrom(eski, geçiş, false);
+  } else {
+    eski?.stop();
+    yeni.play();
+  }
+}
+
+/** Havuzdan dönen kopyayı baştan başlatır: bütün klipler durur, `dur` oynar. */
+export function canlıyıSıfırla(örnek: CanlıÖrneği): void {
+  örnek.karıştırıcı.stopAllAction();
+  örnek.oynayan = null;
+  klibeGeç(örnek, "dur", 0);
 }
 
 /**

@@ -349,9 +349,11 @@ Kolay ve Normal hiç hile yapmaz; aradaki fark kararların sıklığı, ekonomin
 
 ## Görsel ve ses
 
-- **Modeller:** CC0 lisanslı low poly paketler. Binalar, köyler ve kaynaklar (ağaç, taş, altın) Quaternius'un "Ultimate Fantasy RTS" paketinden gelir (7a). Birimler ve hayvanlar 7b'ye kadar kodla üretilen basit şekillerdir.
+- **Modeller:** CC0 lisanslı low poly paketler. Binalar, köyler ve kaynaklar (ağaç, taş, altın) Quaternius'un "Ultimate Fantasy RTS" paketinden gelir (7a). Kişiler Quaternius'un "RPG Character Pack", atlar, eşek ve geyik "Ultimate Animated Animal Pack" paketinden gelir; mancınık Kenney'nin "Castle Kit" paketindendir (7b). Yaban domuzu, çalılar ve kervanın arabası kodla üretilen basit şekillerdir.
+- **Animasyon:** Kişiler ve hayvanlar iskeletlidir. Birim durur, koşar, çalışır (köylü toplarken ve kurarken), saldırır ve ölür; saldırı klibi iki darbe arasındaki süreye yayılır. Ölen birim ölüm klibiyle yere düşer, sonra toprağa gömülür. Geyik otlarken arada başını kaldırıp bakınır.
+- **Atlı:** Binici atın sırtına bağlıdır, at dörtnala kalktıkça onunla sallanır. Binicinin bacakları gizlenir. Atlının binicisi hançerli, şövalyeninki kılıçlı askerdir; şövalyenin atı beyazdır.
 - **İki dönem:** Taş ve Tunç Çağlarında binalar ahşap modellerle çizilir. Taraf Demir Çağı'na geçince bütün binaları taş ve kiremitli modellere döner. Yalnızca o çağda açılan binaların (demirci, gözcü kulesi, kale) tek modeli vardır.
-- **Takım rengi:** Modellerin çatı ve sancak rengi tarafın rengine boyanır; bu rengi taşımayan modellerin köşesine taraf bayrağı dikilir. Köy binaları tarafsız bir kiremit rengindedir.
+- **Takım rengi:** Modellerin çatı ve sancak rengi tarafın rengine boyanır; bu rengi taşımayan modellerin köşesine taraf bayrağı dikilir. Köy binaları tarafsız bir kiremit rengindedir. Kişilerin ve atlıların rengi tarafı göstermez; ayaklarının altında tarafın renginde ince bir halka durur. Kervanın arabasının örtüsü ve mancınığın boyalı parçaları tarafın rengindedir.
 - **Çeşit:** Çadırın üç modeli vardır; yan yana kurulan çadırlar birbirinden ayrılsın diye her biri kimliğine göre birini alır. Ağaç, taş ve altın karoları da birkaç model arasından seçilir, boyları ve yönleri hafifçe oynar.
 - **Yedek şekiller:** Model dosyası yüklenemezse oyun kodla üretilen eski şekillerle sürer. Testler de bu şekilleri kullanır.
 - **Ses efektleri ve müzik:** CC0 ya da telifsiz kaynaklar.
@@ -399,6 +401,6 @@ Oyun kendi deposunda yaşar. Kişisel site (`MarcoLadatema.github.io`) yalnızca
 | 6c-1      | Tarafsız köyler: yer, ele geçirme (askerle, hediyeyle), kazanç         | ✅    |
 | 6c-2      | Köylerle ticaret: takas ve kervan                                      | ✅    |
 | 7a        | Bina, köy ve kaynak modelleri, iki dönem                               | ✅    |
-| 7b        | Birim ve hayvan modelleri                                              |       |
+| 7b        | Birim ve hayvan modelleri, animasyonlar                                | ✅    |
 | 7c        | Ses efektleri ve müzik                                                 |       |
 | 8         | Ana menü, sitedeki "Oyna" düğmesi ve çerçeve sayfası                   |       |
