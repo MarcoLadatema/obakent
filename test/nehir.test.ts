@@ -220,6 +220,14 @@ describe("Nehir: köprü yıkma", () => {
     expect(oyun.köprüKur(köylüler, köprüYeri, 0)).toBe("tamam");
   });
 
+  it("köprüye çapraz yaklaşan yakın dövüş askeri de köprüye vurur", () => {
+    const { oyun, köprüYeri } = rakipKöprüsü();
+    const asker = oyun.birimYöneticisi.ekle("kılıçlı", 0, { x: 15.5, z: 5.5 });
+    expect(oyun.saldırtGönder([asker], köprüYeri)).toBe(1);
+    ilerlet(oyun, 30);
+    expect(köprüYeri.can).toBeLessThan(KÖPRÜ_CANI);
+  });
+
   it("köylü köprüye saldırmaz; kendi köprüsüne ve taş köprüye saldırılmaz", () => {
     const { oyun, harita, köprüYeri } = rakipKöprüsü();
     const [köylü] = oyun.birimYöneticisi.kümeHalindeEkle("köylü", 0, { x: 14, z: 8 }, 1);

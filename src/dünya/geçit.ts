@@ -83,12 +83,21 @@ export class Geçit {
     return Math.hypot(dx, dz);
   }
 
-  /** Köprüye vurmak için durulabilecek uç karoları, noktaya yakından uzağa. */
+  /**
+   * Köprüye vurmak için durulabilecek uç karoları, noktaya yakından uzağa.
+   * Köşedeki uç karolar dışarıda kalır: merkezleri köprüye yakın dövüş
+   * menzilinden uzaktır, oraya duran asker vuramaz.
+   */
   çevreKaroları(harita: Harita, yakınlık: { x: number; z: number }): KaroKonumu[] {
     const uzaklık = (k: KaroKonumu) => Math.hypot(k.x + 0.5 - yakınlık.x, k.z + 0.5 - yakınlık.z);
     return this.uçKaroları()
-      .filter((k) => harita.geçilebilirMi(k.x, k.z))
+      .filter((k) => !this.köşeMi(k) && harita.geçilebilirMi(k.x, k.z))
       .sort((a, b) => uzaklık(a) - uzaklık(b));
+  }
+
+  /** Uç karo, geçidin enine genişliğinin dışına taşan köşe karosu mu? */
+  private köşeMi(k: KaroKonumu): boolean {
+    return this.eksen === "x" ? k.z < this.z0 || k.z > this.z1 : k.x < this.x0 || k.x > this.x1;
   }
 
   /**
