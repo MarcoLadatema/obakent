@@ -10,17 +10,47 @@ import {
   MeshBasicMaterial,
   MeshStandardMaterial,
   RingGeometry,
+  Box3,
   ShapeGeometry,
   Shape,
   type BufferGeometry,
   Vector3,
   type Material,
 } from "three";
-import type { Bina, BinaTürü } from "../binalar/bina";
+import { BİNA_BİLGİSİ, type Bina, type BinaTürü } from "../binalar/bina";
 import type { Takım } from "../birimler/birim";
 import type { Harita } from "../dünya/harita";
 import { TAKIM_RENKLERİ } from "./birimGörünümü";
 import { CanÇubuğu, ÇUBUK_GÖRÜNME_SÜRESİ } from "./canÇubuğu";
+import { MODEL_KAYNAKLARI, type ModelAdı } from "./modelListesi";
+import { modelKopyası, modelParçaları } from "./modeller";
+
+/**
+ * Binanın görünüş dönemi: 0 Taş ve Tunç Çağları, 1 Demir ve Orta Çağ.
+ * Taraf Demir Çağı'na geçince binaları ikinci dönemin modeline döner.
+ */
+export type Dönem = 0 | 1;
+
+/** Birden çok modeli olan binalar; hangisinin çizileceği kimliğe göre seçilir. */
+const ÇEŞİT_SAYISI: Partial<Record<BinaTürü, number>> = { çadır: 3 };
+
+/** Binanın çeşidi: aynı türden yan yana binalar birbirinden ayrılsın diye. */
+function binaÇeşidi(bina: Bina): number {
+  const adet = ÇEŞİT_SAYISI[bina.tür];
+  // Yedek şekillerin tek çeşidi vardır; havuz da çeşide bölünmez.
+  if (!adet || !modelParçaları(`${bina.tür}.0.0` as ModelAdı)) return 0;
+  return bina.kimlik % adet;
+}
+
+/** Binanın paket modelinin adı; dönemin modeli yoksa öbür dönemin. Model yoksa `null`. */
+function binaModelAdı(tür: BinaTürü, dönem: Dönem, çeşit: number): ModelAdı | null {
+  for (const d of [dönem, 1 - dönem]) {
+    for (const ad of [`${tür}.${d}.${çeşit}`, `${tür}.${d}`]) {
+      if (ad in MODEL_KAYNAKLARI && modelParçaları(ad as ModelAdı)) return ad as ModelAdı;
+    }
+  }
+  return null;
+}
 
 function malzeme(renk: string, ek: Partial<MeshStandardMaterial> = {}): MeshStandardMaterial {
   return Object.assign(
@@ -204,8 +234,48 @@ export interface BinaGövdesi {
   pervane: Group | null;
 }
 
-/** Binanın modelini kurar; merkezi orijinde, kapısı +z yönüne bakar. */
-export function binaGövdesiKur(tür: BinaTürü, takım: Takım): BinaGövdesi {
+/**
+ * Paketteki modelden bina gövdesi. Takım rengi modelin vurgu malzemesindedir;
+ * vurgusu olmayan modele köşesine takım bayrağı dikilir. Model yoksa `null`.
+ */
+function modelliGövde(
+  tür: BinaTürü,
+  takım: Takım,
+  dönem: Dönem,
+  çeşit: number,
+): BinaGövdesi | null {
+  const kök = new Group();
+  if (tür === "tarla") {
+    const toprak = modelKopyası("tarla.toprak", takım);
+    const ekin = modelKopyası("tarla.ekin", takım);
+    if (!toprak || !ekin) return null;
+    toprak.traverse((nesne) => (nesne.castShadow = false));
+    kök.add(toprak, ekin);
+    return { kök, alev: null, ekin, pervane: null };
+  }
+  const ad = binaModelAdı(tür, dönem, çeşit);
+  const model = ad && modelKopyası(ad, takım);
+  if (!ad || !model) return null;
+  kök.add(model);
+  if (!modelParçaları(ad)!.some((p) => p.takımRengi)) {
+    const köşe = BİNA_BİLGİSİ[tür].boyut / 2 - 0.2;
+    kök.add(bayrakKur(takım, köşe, köşe));
+  }
+  return { kök, alev: null, ekin: null, pervane: null };
+}
+
+/**
+ * Binanın modelini kurar; merkezi orijinde, kapısı +z yönüne bakar. Paket
+ * modeli yüklüyse o, değilse kodla üretilen yedek şekil kullanılır.
+ */
+export function binaGövdesiKur(
+  tür: BinaTürü,
+  takım: Takım,
+  dönem: Dönem = 0,
+  çeşit = 0,
+): BinaGövdesi {
+  const modelli = modelliGövde(tür, takım, dönem, çeşit);
+  if (modelli) return modelli;
   const kök = new Group();
   switch (tür) {
     case "oba": {
@@ -524,8 +594,10 @@ interface BinaModeli {
   halka: Mesh;
   toplanmaBayrağı: Group;
   çubuk: CanÇubuğu;
-  /** Havuz anahtarı: aynı tür ve takımın modelleri birbirinin yerine kullanılır. */
+  /** Havuz anahtarı: aynı tür, takım, dönem ve çeşidin modelleri birbirinin yerine kullanılır. */
   anahtar: string;
+  /** Modelin dönemi; taraf çağ atlayınca model değişir. */
+  dönem: Dönem;
   /** Modelin en son hangi karede bir binaya eşlendiği; eşlenmeyen model yıkılmış binanındır. */
   kare: number;
   /** Yıkılma animasyonunda geçen süre. */
@@ -592,10 +664,18 @@ export class BinaGörünümü {
     zaman: number,
     dt: number,
     oyunZamanı = 0,
+    dönem: (takım: Takım) => Dönem = () => 0,
   ): void {
     const kare = ++this.kareNo;
     for (const bina of binalar) {
-      const model = this.modeller.get(bina.kimlik) ?? this.modelAl(bina);
+      const istenen = dönem(bina.takım);
+      let model = this.modeller.get(bina.kimlik);
+      if (model && model.dönem !== istenen) {
+        // Taraf çağ atladı: bina yeni dönemin modeline geçer, eskisi havuza döner.
+        this.havuzaKoy(model);
+        model = undefined;
+      }
+      model ??= this.modelAl(bina, istenen);
       model.kare = kare;
       if (model.alev) {
         // Ateş titrer; her obanın ateşi farklı evrede yanar.
@@ -674,12 +754,19 @@ export class BinaGörünümü {
         model.yer.z + Math.cos(model.yıkım * 39) * sarsıntı,
       );
       if (t < 1) continue;
-      model.kök.visible = false;
       this.yıkılanlar.splice(i, 1);
-      const liste = this.havuz.get(model.anahtar) ?? [];
-      liste.push(model);
-      this.havuz.set(model.anahtar, liste);
+      this.havuzaKoy(model);
     }
+  }
+
+  /** Modeli gizler ve türünün havuzuna koyar. */
+  private havuzaKoy(model: BinaModeli): void {
+    model.kök.visible = false;
+    model.halka.visible = false;
+    model.toplanmaBayrağı.visible = false;
+    const liste = this.havuz.get(model.anahtar) ?? [];
+    liste.push(model);
+    this.havuz.set(model.anahtar, liste);
   }
 
   /** Bina alanının çevresinden yükselip dağılan toz; parçalar havuzdan alınır. */
@@ -717,8 +804,8 @@ export class BinaGörünümü {
   }
 
   /** Binaya model verir: önce havuzdan, havuz boşsa yeni kurar. */
-  private modelAl(bina: Bina): BinaModeli {
-    const model = this.havuz.get(havuzAnahtarı(bina))?.pop() ?? this.modelKur(bina);
+  private modelAl(bina: Bina, dönem: Dönem): BinaModeli {
+    const model = this.havuz.get(havuzAnahtarı(bina, dönem))?.pop() ?? this.modelKur(bina, dönem);
     const { x, z } = bina.merkez;
     model.yer.set(x, this.harita.zeminYüksekliği(x, z), z);
     model.kök.position.copy(model.yer);
@@ -729,16 +816,24 @@ export class BinaGörünümü {
     return model;
   }
 
-  private modelKur(bina: Bina): BinaModeli {
+  private modelKur(bina: Bina, dönem: Dönem): BinaModeli {
     const kök = new Group();
-    const { kök: gövde, alev, ekin, pervane } = binaGövdesiKur(bina.tür, bina.takım);
+    const {
+      kök: gövde,
+      alev,
+      ekin,
+      pervane,
+    } = binaGövdesiKur(bina.tür, bina.takım, dönem, binaÇeşidi(bina));
     const temel = temelKur(bina.boyut);
     const halka = new Mesh(halkaGeometrisi(bina.boyut), seçimMalzemesi);
     halka.position.y = 0.08;
     halka.visible = false;
     halka.renderOrder = 1;
     const çubuk = new CanÇubuğu(bina.takım, Math.min(1.6, 0.5 + bina.boyut * 0.3));
-    çubuk.grup.position.y = ÇUBUK_YÜKSEKLİKLERİ[bina.tür];
+    // Paket modellerinin boyu türden türe değişir; çubuk modelin tepesine oturur.
+    çubuk.grup.position.y = modelParçaları("oba.0")
+      ? new Box3().setFromObject(gövde).max.y + 0.35
+      : ÇUBUK_YÜKSEKLİKLERİ[bina.tür];
     kök.add(gövde, temel, halka, çubuk.grup);
     this.grup.add(kök);
 
@@ -760,7 +855,8 @@ export class BinaGörünümü {
       halka,
       toplanmaBayrağı,
       çubuk,
-      anahtar: havuzAnahtarı(bina),
+      anahtar: havuzAnahtarı(bina, dönem),
+      dönem,
       kare: 0,
       yıkım: 0,
       yıkımBoyu: 0,
@@ -770,8 +866,8 @@ export class BinaGörünümü {
   }
 }
 
-function havuzAnahtarı(bina: Bina): string {
-  return `${bina.tür}:${bina.takım}`;
+function havuzAnahtarı(bina: Bina, dönem: Dönem): string {
+  return `${bina.tür}:${bina.takım}:${dönem}:${binaÇeşidi(bina)}`;
 }
 
 /** Binaların kapısı harita ortasına, yani karşı tarafa bakar. */

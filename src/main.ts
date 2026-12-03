@@ -27,6 +27,8 @@ import { HedefİşaretiGösterici } from "./sahne/hedefİşareti";
 import { KaynakHalkası } from "./sahne/kaynakHalkası";
 import { gölgeyiOdağaTaşı, sahneKur } from "./sahne/sahneKurulumu";
 import { YerleştirmeHayaleti } from "./sahne/yerleştirmeHayaleti";
+import { modelleriYükle } from "./sahne/modeller";
+import type { Dönem } from "./sahne/binaGörünümü";
 import { YapayZekâ } from "./yapayZekâ/yapayZekâ";
 
 /** Başlangıçta her tarafın sahip olduğu köylü sayısı. */
@@ -36,7 +38,7 @@ const EN_UZUN_KARE = 0.05;
 /** Yıkma onayı için ikinci basışın beklendiği süre (ms). */
 const YIKMA_ONAY_SÜRESİ = 3000;
 
-function başlat(): void {
+async function başlat(): Promise<void> {
   const çevirmen = new Çevirmen(dilBelirle());
   çevirmen.sayfayıÇevir();
 
@@ -49,6 +51,15 @@ function başlat(): void {
     kap.classList.add("hata");
     return;
   }
+
+  // Paket modelleri yüklenemezse oyun kodla üretilen yedek şekillerle açılır.
+  kap.textContent = çevirmen.metin("açılış.yükleniyor");
+  try {
+    await modelleriYükle();
+  } catch (hata) {
+    console.warn("Modeller yüklenemedi, yedek şekiller kullanılıyor.", hata);
+  }
+  kap.textContent = "";
 
   const harita = haritaÜret(adrestekiTohum() ?? yeniTohum());
   const oyun = new Oyun(harita);
@@ -64,6 +75,8 @@ function başlat(): void {
   const { çizici, sahne, kamera, güneş } = sahneKur(kap, harita);
   const haritaGörünümü = new HaritaGörünümü(harita);
   const binaGörünümü = new BinaGörünümü(harita);
+  /** Demir Çağı'ndan sonra taraf binaları ikinci dönemin modeliyle çizilir. */
+  const dönem = (takım: Takım): Dönem => (oyun.çağ(takım) >= 2 ? 1 : 0);
   const birimGörünümü = new BirimGörünümü(harita);
   const hayvanGörünümü = new HayvanGörünümü(harita);
   const geçitGörünümü = new GeçitGörünümü(harita);
@@ -277,7 +290,16 @@ function başlat(): void {
   // Üretim derlemesinde bu blok tamamen silinir.
   if (import.meta.env.DEV) {
     Object.assign(window, {
-      obakent: { oyun, kamera, seçim, harita, kameraDenetleyici, yerleştirme, rakip: () => rakip },
+      obakent: {
+        oyun,
+        kamera,
+        seçim,
+        harita,
+        kameraDenetleyici,
+        yerleştirme,
+        rakip: () => rakip,
+        binaGörünümü,
+      },
     });
   }
 
@@ -304,7 +326,7 @@ function başlat(): void {
     işaret.güncelle(dt);
     yerleştirme.güncelle();
     bölgeGörünümü.güncelle(oyun.bölgeSahipleri());
-    binaGörünümü.güncelle(oyun.binalar, seçim.seçim.bina, zaman, dt, oyun.zaman);
+    binaGörünümü.güncelle(oyun.binalar, seçim.seçim.bina, zaman, dt, oyun.zaman, dönem);
     kaynakHalkası.güncelle(seçim.seçim.kaynak);
     birimGörünümü.güncelle(oyun.birimler, seçim.seçim.birimler, dt, zaman, oyun.zaman);
     hayvanGörünümü.güncelle(oyun.hayvanlar, seçim.seçim.hayvan, dt, zaman, oyun.zaman);
@@ -347,4 +369,4 @@ function webglVarMı(): boolean {
   }
 }
 
-başlat();
+void başlat();

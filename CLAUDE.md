@@ -23,6 +23,7 @@ Tasarımın tek kaynağı `Documentation/OyunTasarımı.md`'dir. Kapsam dışı 
 - **Arayüz metni HTML'e ya da koda gömülmez.** Her metin `src/arayüz/diller/tr.json` ve `en.json` içindedir; iki dosyanın anahtarları derleme anında karşılaştırılır.
 - **Varlık yolları `base: "/obakent/"` ile çalışmalıdır.** Kök-göreli mutlak yol (`/model.glb`) yazılmaz; Vite'ın `import` ya da `import.meta.env.BASE_URL` yolu kullanılır.
 - **Dış varlıklar** yalnızca CC0 ya da eşdeğer lisanslıdır ve `Documentation/Varlıklar.md`'ye kaynağıyla yazılır.
+- **Modeller tek dosyadadır:** `src/sahne/varlıklar/modeller.glb`, `node araçlar/modelleriHazırla.mjs <glTF klasörü>` ile `modelListesi.ts`'ten üretilir; paket depoya girmez. Oyun modeli adıyla bulur, yoksa kodla üretilen yedek şekle düşer (testler hep yedeği kullanır). Yükleyici düğüm adlarındaki noktayı siler; ad aranırken `PropertyBinding.sanitizeNodeName` kullanılır.
 - **Arayüz yazımı sade olur.** Oyunda görünen hiçbir metinde uzun tire (—) ya da yarım tire (–) kullanılmaz; yerine iki nokta, virgül ya da ayrı satır gelir. Süslü, abartılı ya da "yapay zekâ yazmış" hissi veren ifadelerden kaçınılır: kısa, düz, bilgi veren cümleler.
 - **Özgünlük:** Tür bilinen RTS oyunlarından esinlenir ama başka bir oyunun adlarını, arayüzünü, görsellerini ya da müziğini kullanmaz.
 

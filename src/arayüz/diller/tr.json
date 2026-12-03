@@ -101,6 +101,7 @@
   "mobil.yerleştirme": "Konumu önizlemek için dokun, sonra Kur’a bas.",
   "mobil.rehber": "Kamerayı taşımak için tek parmakla sürükle veya küçük haritaya dokun. Yakınlaştırmak için iki parmağını aç ya da kapat, açıyı değiştirmek için iki parmağını döndür. Birden fazla birim seçmek için basılı tut, kutu görünce sürükle ve bırak. Emir ver’e basıp hedefe dokun.",
   "hata.webgl": "Tarayıcın 3D çizimi (WebGL) desteklemiyor, bu yüzden oyun açılamadı.",
+  "açılış.yükleniyor": "Yükleniyor",
   "çağ.tunçÇağı": "Tunç Çağı",
   "çağ.demirÇağı": "Demir Çağı",
   "çağ.ortaÇağ": "Orta Çağ",
