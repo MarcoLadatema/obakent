@@ -11,7 +11,9 @@ const ARAZİ_RENKLERİ: Record<Arazi, [number, number, number]> = {
   çimen: [140, 207, 101],
   kum: [241, 220, 156],
   su: [91, 159, 194],
+  sığ: [150, 205, 222],
 };
+const KÖPRÜ_RENGİ: [number, number, number] = [150, 105, 65];
 const KAYNAK_RENKLERİ: Record<KaynakTürü, [number, number, number]> = {
   ağaç: [47, 122, 58],
   taş: [150, 150, 160],
@@ -54,6 +56,7 @@ export class KüçükHarita {
   private readonly zemin: HTMLCanvasElement;
   private zeminEskidi = true;
   private sonBölgeSahipleri: readonly (Takım | null)[] | null = null;
+  private sonGeçitSürümü = -1;
   /** Dönüşüm matrisi; yalnızca kamera dönünce yeniden hesaplanır. */
   private matrisÖnbelleği: DOMMatrix | null = null;
   private matrisAçısı = NaN;
@@ -118,11 +121,15 @@ export class KüçükHarita {
       this.sonBölgeSahipleri = sahipler;
       this.zeminEskidi = true;
     }
+    if (this.oyun.harita.geçitSürümü !== this.sonGeçitSürümü) {
+      this.sonGeçitSürümü = this.oyun.harita.geçitSürümü;
+      this.zeminEskidi = true;
+    }
     if (this.zeminEskidi) this.zeminiBoya();
     this.çiz();
   }
 
-  /** Arazi, kaynaklar ve sahipli bölgelerin hafif renk tonu. */
+  /** Arazi, kaynaklar, köprüler ve sahipli bölgelerin hafif renk tonu. */
   private zeminiBoya(): void {
     this.zeminEskidi = false;
     const { harita } = this.oyun;
@@ -131,7 +138,11 @@ export class KüçükHarita {
     for (let z = 0; z < harita.derinlik; z++) {
       for (let x = 0; x < harita.genişlik; x++) {
         const kaynak = harita.kaynak(x, z);
-        let [r, g, b] = kaynak ? KAYNAK_RENKLERİ[kaynak] : ARAZİ_RENKLERİ[harita.arazi(x, z)];
+        let [r, g, b] = kaynak
+          ? KAYNAK_RENKLERİ[kaynak]
+          : harita.köprülüMü(x, z)
+            ? KÖPRÜ_RENGİ
+            : ARAZİ_RENKLERİ[harita.arazi(x, z)];
         const bölge = harita.bölge(x, z);
         const sahip = bölge === null ? null : (sahipler[bölge] ?? null);
         if (sahip !== null && !kaynak) {

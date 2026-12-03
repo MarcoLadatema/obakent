@@ -232,7 +232,15 @@ Tek bir koşul vardır, rakibi yok etmek: bütün binaları (temeller dahil) yı
 - 128 × 128 karo. İki başlangıç haritanın karşılıklı köşelerine yakındır; aralarında yaklaşık 125 karo vardır (yürüyerek bir dakika kadar).
 - Göl ve koylar, ormanlar, taş yatakları, meyve çalıları ve altın madenleri gürültüyle dağıtılır. Her başlangıcın çevresi aynı kaynak setiyle, ayna simetrisiyle donatılır.
 - **Küçük harita** sağ üst köşededir: araziyi, kaynakları, binaları, birimleri ve kameranın gördüğü alanı gösterir. Sol tık ya da sürükleme kamerayı oraya götürür; sağ tık seçili birimleri oraya yürütür.
-- Av hayvanları (6a) Ekonomi bölümünde anlatılır. Sonra eklenecekler: nehirler, hazır geçitler ve kurulan köprüler (6b); hem ele geçirilen hem ticaret yapılan tarafsız köyler (6c).
+- Av hayvanları (6a) Ekonomi bölümünde anlatılır. Sonra eklenecek: hem ele geçirilen hem ticaret yapılan tarafsız köyler (6c).
+
+### Nehir ve geçitler
+
+- **Nehir:** her haritada bir nehir, iki başlangıcın arasından geçerek haritayı çaprazlama ikiye böler. Kıvrımlıdır, 3–4 karo genişliktedir, kıyıları kumdur ve haritanın merkezine göre ayna simetriklidir; iki başlangıç nehre eşit uzaktır. Nehir suyuna basılamaz. Bölgeler nehri aşmaz: her kara karosu kendi yakasındaki en yakın bölge merkezine düşer.
+- **Hazır geçitler:** ortada bir taş köprü (2 karo genişlik) ve iki yanında birer sığ geçit (3 karo genişlik). Sığ geçitte birimler %60 hızla yürür. Taş köprü ve sığ geçit maç başından açıktır, kimsenin değildir ve yıkılmaz.
+- **Köprü yerleri:** nehir boyunca, hazır geçitlerin arasında dört köprü yeri vardır (ayna simetrili iki çift). İki kıyısındaki ahşap kazıklardan tanınır. Geçitlerin çevresinde göl, ağaç ve kaynak olmaz.
+- **Köprü kurma:** köylü seçiliyken köprü yerine sağ tıklamak (dokunmatikte Emir ver ile dokunmak) köprüyü başlatır. Bedeli 150 odun, tek köylüyle 40 saniyedir; her ek köylü binalardaki gibi tek köylünün %60'ı kadar hız katar. Köylüler iki kıyıdan çalışır. Yarım köprüye yalnızca onu başlatan taraf devam eder; köprü bitince herkesindir ve yıkılmaz. Başlanan köprü iptal edilmez.
+- Köprü yerine, köprüye ya da sığ geçide sol tıklamak panelde ne olduğunu, bedelini ve kurma ilerlemesini gösterir. Küçük harita köprüleri kahverengi, sığ geçitleri açık mavi gösterir.
 
 ## Yapay zekâ
 
@@ -270,6 +278,7 @@ Kolay ve Normal hiç hile yapmaz; aradaki fark kararların sıklığı, ekonomin
 - Nüfus sınırına 3 kalınca çadır kurar. Aynı anda en fazla iki temeli olur (Kolay bir).
 - **Bina yeri:** bina yalnızca çevresindeki bir karoluk halka tamamen açıksa ve köylülerin varabileceği bir yerdeyse kurulur; böylece rakip kendi geçidini kapatmaz. Ulaşılamaz kalan temel iptal edilir.
 - Hasarlı bitmiş binasını, 8 karo yakınında düşman yoksa iki köylüyle onarır.
+- **Köprü (Normal ve Zor):** Tunç Çağı'ndan sonra, odunu 300'ü geçince, obalarından birine 25 karodan yakın ve o obanın en yakın açık geçidinden en az 5 karo daha yakın bir köprü yeri varsa onu iki köylüyle kurar. Ana obalar nehre uzak olduğundan bu çoğunlukla nehir kıyısına kurulan yeni obalar için olur. Yarım kalan köprüsünde çalışan yoksa yeniden iki köylü yollar. Kolay köprü kurmaz. Geçitleri ayrıca bilmesi gerekmez: yol bulma onları kullanır.
 
 ### Gelişme
 
@@ -329,7 +338,7 @@ Oyun kendi deposunda yaşar. Kişisel site (`MarcoLadatema.github.io`) yalnızca
 | 4         | Çağ atlama, tarla, değirmen, demirci, geliştirmeler                    | ✅    |
 | 5a        | Savaş: askerî binalar ve birimler, saldırı, binaların ok atması, zafer | ✅    |
 | 5b        | Yapay zekâ rakip, zorluk seviyeleri                                    | ✅    |
-| 6a        | Av hayvanları: geyik ve yaban domuzu                                   |       |
+| 6a        | Av hayvanları: geyik ve yaban domuzu                                   | ✅    |
 | 6b        | Nehirler, hazır geçitler, köprü kurma                                  |       |
 | 6c        | Tarafsız köyler: ele geçirme ve ticaret                                |       |
 | 7         | CC0 modeller, ses efektleri, müzik                                     |       |

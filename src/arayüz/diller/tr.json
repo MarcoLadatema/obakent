@@ -212,5 +212,19 @@
   "hayvanPaneli.domuzNotu": "Vurulunca saldırır. Üç dört köylüyle avla.",
   "hayvanPaneli.leşNotu": "Toplamak için köylü seç ve buraya sağ tıkla",
   "hayvanPaneli.avlayan": "{adet} köylün avlıyor",
-  "durum.avlanıyor": "Avlanıyor"
+  "durum.avlanıyor": "Avlanıyor",
+  "durum.köprüyeGidiyor": "Köprü kurmaya gidiyor",
+  "durum.köprüKuruyor": "Köprü kuruyor",
+  "geçit.taşKöprü": "Taş köprü",
+  "geçit.sığ": "Sığ geçit",
+  "geçit.köprüYeri": "Köprü yeri",
+  "geçit.ahşapKöprü": "Ahşap köprü",
+  "geçit.köprüNotu": "Herkes geçebilir. Yıkılmaz.",
+  "geçit.sığNotu": "Herkes geçebilir. Birimler suda yavaş yürür.",
+  "geçit.boş": "Henüz köprü yok",
+  "geçit.kurmaNotu": "Kurmak için köylü seç ve buraya sağ tıkla. Biten köprüyü herkes kullanır.",
+  "geçit.kuranYok": "Kuran yok. Köylü seç ve köprü yerine sağ tıkla.",
+  "geçit.rakipKuruyor": "Bu köprüyü rakip kuruyor.",
+  "uyarı.köprü.kaynakYetersiz": "Köprü için yeterli odun yok",
+  "uyarı.köprü.başkasının": "Bu köprüyü rakip kuruyor"
 }

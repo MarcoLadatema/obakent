@@ -2,9 +2,13 @@ import { Plane, Raycaster, Vector2, Vector3, type PerspectiveCamera } from "thre
 import type { Bina } from "../binalar/bina";
 import { hasarlıMı } from "../binalar/kurma";
 import type { Birim } from "../birimler/birim";
+import type { Geçit } from "../dünya/geçit";
 import type { KaroKonumu } from "../dünya/harita";
 import type { Hayvan } from "../doğa/hayvan";
-import type { Oyun } from "../oyun/oyun";
+import type { KöprüSonucu, Oyun } from "../oyun/oyun";
+
+/** Oyuncuya söylenen köprü sorunları; öbür sonuçlar komutu sessizce geçersiz kılar. */
+export type KöprüUyarısı = Extract<KöprüSonucu, "kaynakYetersiz" | "başkasının">;
 import type { HedefİşaretiGösterici } from "../sahne/hedefİşareti";
 
 /** Fare bu kadar pikselden az kıpırdarsa tıklama sayılır, sürükleme değil. */
@@ -24,7 +28,7 @@ const KAYNAK_TIKLAMA_YARIÇAPI = 30;
 
 /**
  * Oyuncunun o an seçtiği şey: bir grup birim, tek bir bina ya da incelenen
- * tek bir kaynak ya da hayvan. Aynı anda yalnızca biri doludur.
+ * tek bir kaynak, hayvan ya da geçit. Aynı anda yalnızca biri doludur.
  */
 export interface Seçim {
   readonly birimler: ReadonlySet<Birim>;
@@ -32,6 +36,8 @@ export interface Seçim {
   readonly kaynak: KaroKonumu | null;
   /** İncelenen av hayvanı ya da leş. */
   readonly hayvan: Hayvan | null;
+  /** İncelenen köprü yeri, köprü ya da sığ geçit. */
+  readonly geçit: Geçit | null;
 }
 
 /**
@@ -47,12 +53,14 @@ export class SeçimDenetleyici {
   private seçiliBina: Bina | null = null;
   private seçiliKaynak: KaroKonumu | null = null;
   private seçiliHayvan: Hayvan | null = null;
+  private seçiliGeçit: Geçit | null = null;
   private readonly seçimNesnesi: {
     birimler: ReadonlySet<Birim>;
     bina: Bina | null;
     kaynak: KaroKonumu | null;
     hayvan: Hayvan | null;
-  } = { birimler: this.seçiliBirimler, bina: null, kaynak: null, hayvan: null };
+    geçit: Geçit | null;
+  } = { birimler: this.seçiliBirimler, bina: null, kaynak: null, hayvan: null, geçit: null };
   private başlangıç: { x: number; y: number } | null = null;
   private sürükleniyor = false;
   private sonTıklama = { zaman: 0, birim: null as Birim | null };
@@ -66,6 +74,8 @@ export class SeçimDenetleyici {
     private readonly oyun: Oyun,
     private readonly işaret: HedefİşaretiGösterici,
     private readonly kutu: HTMLElement,
+    /** Köprü komutu yerine getirilemeyince oyuncuya söylenecek neden. */
+    private readonly köprüUyarısı: (sonuç: KöprüUyarısı) => void = () => {},
   ) {
     tuval.addEventListener("pointerdown", (o) => this.basıldı(o));
     tuval.addEventListener("pointermove", (o) => this.kıpırdadı(o));
@@ -86,6 +96,7 @@ export class SeçimDenetleyici {
     this.seçimNesnesi.bina = this.seçiliBina;
     this.seçimNesnesi.kaynak = this.seçiliKaynak;
     this.seçimNesnesi.hayvan = this.seçiliHayvan;
+    this.seçimNesnesi.geçit = this.seçiliGeçit;
     return this.seçimNesnesi;
   }
 
@@ -94,6 +105,7 @@ export class SeçimDenetleyici {
     this.seçiliBina = null;
     this.seçiliKaynak = null;
     this.seçiliHayvan = null;
+    this.seçiliGeçit = null;
     for (const b of birimler) this.seçiliBirimler.add(b);
   }
 
@@ -101,6 +113,7 @@ export class SeçimDenetleyici {
     this.seçiliBirimler.clear();
     this.seçiliKaynak = null;
     this.seçiliHayvan = null;
+    this.seçiliGeçit = null;
     this.seçiliBina = bina;
   }
 
@@ -108,6 +121,7 @@ export class SeçimDenetleyici {
     this.seçiliBirimler.clear();
     this.seçiliBina = null;
     this.seçiliHayvan = null;
+    this.seçiliGeçit = null;
     this.seçiliKaynak = { ...karo };
   }
 
@@ -115,7 +129,16 @@ export class SeçimDenetleyici {
     this.seçiliBirimler.clear();
     this.seçiliBina = null;
     this.seçiliKaynak = null;
+    this.seçiliGeçit = null;
     this.seçiliHayvan = hayvan;
+  }
+
+  geçitSeç(geçit: Geçit): void {
+    this.seçiliBirimler.clear();
+    this.seçiliBina = null;
+    this.seçiliKaynak = null;
+    this.seçiliHayvan = null;
+    this.seçiliGeçit = geçit;
   }
 
   temizle(): void {
@@ -201,6 +224,12 @@ export class SeçimDenetleyici {
       this.kaynakSeç(kaynak);
       return;
     }
+    const nokta = this.zemindekiNokta(ekranX, ekranY);
+    const geçit = nokta ? this.yakındakiGeçit(nokta.x, nokta.z) : null;
+    if (geçit) {
+      this.geçitSeç(geçit);
+      return;
+    }
     if (!ekle) this.temizle();
   }
 
@@ -264,6 +293,17 @@ export class SeçimDenetleyici {
     // Küçük haritadan komutta hayvan zemin noktasının yakınında aranır.
     const hayvan = this.yakındakiHayvan(nokta.x, nokta.z);
     if (hayvan && this.avla(hayvan)) return;
+
+    // Kurulmamış köprü yeri: seçimdeki köylüler köprüyü kurar.
+    const geçit = this.yakındakiGeçit(nokta.x, nokta.z);
+    if (geçit && !geçit.açık && birimler.some((b) => b.tür === "köylü")) {
+      const sonuç = this.oyun.köprüKur(birimler, geçit, 0);
+      if (sonuç === "tamam") {
+        const m = geçit.merkez;
+        this.işaret.göster(m.x, harita.zeminYüksekliği(m.x, m.z), m.z, İŞ_RENGİ);
+      } else if (sonuç === "kaynakYetersiz" || sonuç === "başkasının") this.köprüUyarısı(sonuç);
+      return;
+    }
 
     if (harita.kaynak(karo.x, karo.z) !== null) {
       if (this.oyun.toplamayaGönder(birimler, karo) > 0) {
@@ -341,6 +381,19 @@ export class SeçimDenetleyici {
       }
     }
     return enYakın;
+  }
+
+  /**
+   * Noktanın altındaki ya da hemen yanındaki geçit. Köprü yeri suyun
+   * üstünde olduğu için tıklama payı geçidin bir karo çevresini de kapsar.
+   */
+  private yakındakiGeçit(x: number, z: number): Geçit | null {
+    for (const g of this.oyun.geçitler) {
+      const dx = Math.max(g.x0 - x, 0, x - (g.x1 + 1));
+      const dz = Math.max(g.z0 - z, 0, z - (g.z1 + 1));
+      if (Math.hypot(dx, dz) <= 0.25) return g;
+    }
+    return null;
   }
 
   /** Ekranda tıklanan hayvan ya da leş. */

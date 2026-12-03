@@ -212,5 +212,19 @@
   "hayvanPaneli.domuzNotu": "Fights back when hit. Hunt it with three or four villagers.",
   "hayvanPaneli.leşNotu": "Select villagers and right click here to gather",
   "hayvanPaneli.avlayan": "{adet} of your villagers hunting",
-  "durum.avlanıyor": "Hunting"
+  "durum.avlanıyor": "Hunting",
+  "durum.köprüyeGidiyor": "Going to build a bridge",
+  "durum.köprüKuruyor": "Building a bridge",
+  "geçit.taşKöprü": "Stone bridge",
+  "geçit.sığ": "Ford",
+  "geçit.köprüYeri": "Bridge site",
+  "geçit.ahşapKöprü": "Wooden bridge",
+  "geçit.köprüNotu": "Anyone can cross. Cannot be destroyed.",
+  "geçit.sığNotu": "Anyone can cross. Units walk slowly in the water.",
+  "geçit.boş": "No bridge yet",
+  "geçit.kurmaNotu": "Select villagers and right click here to build. Anyone can use the finished bridge.",
+  "geçit.kuranYok": "No builders. Select villagers and right click the bridge site.",
+  "geçit.rakipKuruyor": "Your opponent is building this bridge.",
+  "uyarı.köprü.kaynakYetersiz": "Not enough wood for the bridge",
+  "uyarı.köprü.başkasının": "Your opponent is building this bridge"
 }

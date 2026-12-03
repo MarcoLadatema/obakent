@@ -31,6 +31,7 @@ const ARAZİ_RENKLERİ: Record<Arazi, string> = {
   çimen: "#8ccf65",
   kum: "#f1dc9c",
   su: "#5b9fc2",
+  sığ: "#b9c9a0",
 };
 
 /** Bir kaynak karosunu oluşturan tek bir örnek (ağacın tacı, kayalardan biri, bir meyve). */

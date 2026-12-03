@@ -4,6 +4,7 @@ import type { Birim, BirimTürü, Takım } from "../birimler/birim";
 import { BİRİM_BİLGİSİ, type BirimSınıfı } from "../birimler/birimBilgisi";
 import { ÇAĞ_ATLAMA, sonrakiÇağ, type Çağ } from "../çağlar/çağ";
 import { GELİŞTİRME_BİLGİSİ, GELİŞTİRMELER } from "../çağlar/geliştirme";
+import { KÖPRÜ_BEDELİ, type Geçit } from "../dünya/geçit";
 import type { KaroKonumu } from "../dünya/harita";
 import { KAYNAĞIN_CİNSİ, KAYNAK_CİNSLERİ, type KaynakCinsi, type Maliyet } from "../ekonomi/kaynak";
 import { tarladakiKöylü, toplamaGörevi } from "../ekonomi/toplama";
@@ -79,6 +80,14 @@ const ATLI_KAYGISI = 0.3;
 const KARŞI_AĞIRLIK = 2;
 /** Köylü hedefine varılana kadar ordu, köylü sayısının bu oranıyla sınırlıdır. */
 const KÖYLÜ_BAŞINA_ASKER = 0.5;
+/** Köprü, odun bu kadarı geçince kurulur. */
+const KÖPRÜ_ODUNU = 300;
+/** Köprü yeri obaya en yakın açık geçitten en az bu kadar yakınsa kurulur (karo). */
+const KÖPRÜ_KAZANCI = 5;
+/** Yalnızca bir obaya bundan yakın köprü yeri kurulur (karo). */
+const KÖPRÜ_YAKINLIĞI = 25;
+/** Bir köprüde aynı anda çalışan köylü. */
+const KÖPRÜCÜ_SAYISI = 2;
 /** Kaleden üretilecek en fazla mancınık. */
 const MANCINIK_SINIRI = 2;
 
@@ -131,6 +140,7 @@ export class YapayZekâ {
   /** Bir süre seçilmeyecek kaynak karoları (harita indeksi → bitiş zamanı). */
   private readonly kötüKaynaklar = new Map<number, number>();
   private erişimSürümü = -1;
+  private erişimGeçitSürümü = -1;
 
   constructor(
     private readonly oyun: Oyun,
@@ -159,6 +169,7 @@ export class YapayZekâ {
     this.orduÜret(d);
     this.saldır(d);
     this.onar(d);
+    this.köprüKur(d);
   }
 
   private durumuTopla(): Durum {
@@ -310,10 +321,15 @@ export class YapayZekâ {
   private erişimiGüncelle(d: Durum): void {
     const { oyun } = this;
     const { harita } = oyun;
-    if (oyun.binaSürümü === this.erişimSürümü && oyun.zaman - this.erişimZamanı < ERİŞİM_YENİLEME) {
+    if (
+      oyun.binaSürümü === this.erişimSürümü &&
+      harita.geçitSürümü === this.erişimGeçitSürümü &&
+      oyun.zaman - this.erişimZamanı < ERİŞİM_YENİLEME
+    ) {
       return;
     }
     this.erişimSürümü = oyun.binaSürümü;
+    this.erişimGeçitSürümü = harita.geçitSürümü;
     this.erişimZamanı = oyun.zaman;
     const boyut = harita.genişlik * harita.derinlik;
     if (this.erişim.length !== boyut) {
@@ -775,6 +791,50 @@ export class YapayZekâ {
     }
   }
 
+  /**
+   * Tunç Çağı'ndan sonra, obalarından birine yakın ve o obanın en yakın açık
+   * geçidinden belirgin biçimde yakın bir köprü yeri varsa köprüyü kurar;
+   * yarım köprüsünü bitirir.
+   */
+  private köprüKur(d: Durum): void {
+    const { oyun, takım } = this;
+    if (!this.ayar.köprüKurar || oyun.çağ(takım) < 1) return;
+    for (const g of oyun.geçitler) {
+      if (g.durum !== "kuruluyor" || g.takım !== takım) continue;
+      let çalışan = 0;
+      for (const k of d.köylüler) if (k.görev?.tür === "köprü" && k.görev.geçit === g) çalışan++;
+      if (çalışan < KÖPRÜCÜ_SAYISI) {
+        const köylüler = this.yakınKöylüler(d, g.merkez, KÖPRÜCÜ_SAYISI - çalışan);
+        if (köylüler.length > 0) oyun.köprüKur(köylüler, g, takım);
+      }
+      return;
+    }
+    if (!this.karşılar({ odun: Math.max(KÖPRÜ_ODUNU, KÖPRÜ_BEDELİ) })) return;
+    let aday: Geçit | null = null;
+    for (const oba of d.obalar) {
+      const m = oba.merkez;
+      const uzaklık = (g: Geçit) => Math.hypot(g.merkez.x - m.x, g.merkez.z - m.z);
+      let açıkUzaklık = Infinity;
+      let yakın: Geçit | null = null;
+      for (const g of oyun.geçitler) {
+        if (g.açık) açıkUzaklık = Math.min(açıkUzaklık, uzaklık(g));
+        else if (g.durum === "boş" && (!yakın || uzaklık(g) < uzaklık(yakın))) yakın = g;
+      }
+      if (!yakın || uzaklık(yakın) > KÖPRÜ_YAKINLIĞI) continue;
+      if (uzaklık(yakın) > açıkUzaklık - KÖPRÜ_KAZANCI) continue;
+      aday = yakın;
+      break;
+    }
+    if (!aday) return;
+    const { harita } = oyun;
+    const varılır = aday
+      .uçKaroları()
+      .some((k) => harita.içindeMi(k.x, k.z) && this.erişim[harita.indeks(k.x, k.z)]);
+    if (!varılır) return;
+    const köylüler = this.yakınKöylüler(d, aday.merkez, KÖPRÜCÜ_SAYISI);
+    if (köylüler.length > 0) oyun.köprüKur(köylüler, aday, takım);
+  }
+
   // ---------------------------------------------------------------- yardımcılar
 
   /**
@@ -849,7 +909,7 @@ export class YapayZekâ {
   /** Noktaya en yakın, kurmayan ve kaçmayan köylüler. */
   private yakınKöylüler(d: Durum, nokta: { x: number; z: number }, adet: number): Birim[] {
     return d.köylüler
-      .filter((k) => !k.kaçış && k.görev?.tür !== "kurma")
+      .filter((k) => !k.kaçış && k.görev?.tür !== "kurma" && k.görev?.tür !== "köprü")
       .sort(
         (a, b) =>
           Math.hypot(a.x - nokta.x, a.z - nokta.z) - Math.hypot(b.x - nokta.x, b.z - nokta.z),

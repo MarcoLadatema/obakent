@@ -77,12 +77,7 @@ export function toplanmaAlanıBul(harita: Harita, oba: Bina): KaroKonumu[] {
 
 /** Karo boş, kuru ve yürünebilir mi (birimlere bakılmaz)? */
 function açıkMı(harita: Harita, x: number, z: number): boolean {
-  return (
-    harita.içindeMi(x, z) &&
-    harita.arazi(x, z) !== "su" &&
-    harita.kaynak(x, z) === null &&
-    harita.binaKimliği(x, z) === 0
-  );
+  return harita.karaMı(x, z) && harita.kaynak(x, z) === null && harita.binaKimliği(x, z) === 0;
 }
 
 function alanUygunMu(

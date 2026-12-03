@@ -1,5 +1,10 @@
-/** Bir karonun zemin türü. */
-export type Arazi = "çimen" | "kum" | "su";
+import type { Geçit } from "./geçit";
+
+/** Bir karonun zemin türü. `sığ`, nehrin yürünebilen sığ geçididir. */
+export type Arazi = "çimen" | "kum" | "su" | "sığ";
+
+/** Köprü tabliyesinin yüksekliği; köprüdeki birimler bunun üstünde yürür. */
+export const KÖPRÜ_YÜKSEKLİĞİ = 0.06;
 
 /** Bir karonun üzerinde duran kaynak. Kaynak bulunan karodan geçilemez. */
 export type KaynakTürü = "ağaç" | "taş" | "çalı" | "altın";
@@ -25,7 +30,7 @@ export interface HayvanYeri {
   adet: number;
 }
 
-/** Hiçbir bölgeye ait olmayan karo (su). */
+/** Hiçbir bölgeye ait olmayan karo (su ya da sığ geçit). */
 export const BÖLGE_YOK = 255;
 
 /** Bir karodaki kaynak miktarı değişince çağrılır; `kalan` 0 ise kaynak tükenmiştir. */
@@ -53,6 +58,14 @@ export class Harita {
   readonly başlangıçNoktaları: KaroKonumu[] = [];
   /** Av hayvanlarının maç başındaki yerleri; oyun bunlardan hayvanları kurar. */
   readonly hayvanYerleri: HayvanYeri[] = [];
+  /** Nehrin geçitleri: taş köprü, sığ geçitler ve köprü yerleri. */
+  readonly geçitler: Geçit[] = [];
+  /** Karo açık bir köprünün altındaysa 1; su olsa da yürünebilir. */
+  readonly köprülü: Uint8Array;
+  /** Karonun nehrin hangi yakasında olduğu (0 ya da 1); nehirsiz haritada hep 0. */
+  readonly yakalar: Uint8Array;
+  /** Bir köprü açıldıkça artar; yürünebilirlikten türeyen bilgiler buna bakar. */
+  geçitSürümü = 0;
   private readonly kaynakDinleyicileri: KaynakDinleyicisi[] = [];
 
   constructor(
@@ -67,6 +80,29 @@ export class Harita {
     this.binaKimlikleri = new Int32Array(adet);
     this.yükseklikler = new Float32Array(adet);
     this.bölgeler = new Uint8Array(adet).fill(BÖLGE_YOK);
+    this.köprülü = new Uint8Array(adet);
+    this.yakalar = new Uint8Array(adet);
+  }
+
+  /** Karo kuru toprak mı (çimen ya da kum)? Bina ve bölge yalnızca burada olur. */
+  karaMı(x: number, z: number): boolean {
+    if (!this.içindeMi(x, z)) return false;
+    const a = this.araziler[this.indeks(x, z)];
+    return a === "çimen" || a === "kum";
+  }
+
+  köprülüMü(x: number, z: number): boolean {
+    return this.içindeMi(x, z) && this.köprülü[this.indeks(x, z)] === 1;
+  }
+
+  /** Biten köprünün sudaki karolarını yürünebilir yapar. */
+  köprüyüAç(geçit: Geçit): void {
+    for (let z = geçit.z0; z <= geçit.z1; z++) {
+      for (let x = geçit.x0; x <= geçit.x1; x++) {
+        if (this.arazi(x, z) === "su") this.köprülü[this.indeks(x, z)] = 1;
+      }
+    }
+    this.geçitSürümü++;
   }
 
   get bölgeSayısı(): number {
@@ -159,7 +195,11 @@ export class Harita {
   geçilebilirMi(x: number, z: number): boolean {
     if (!this.içindeMi(x, z)) return false;
     const i = this.indeks(x, z);
-    return this.araziler[i] !== "su" && this.kaynaklar[i] === null && this.binaKimlikleri[i] === 0;
+    return (
+      (this.araziler[i] !== "su" || this.köprülü[i] === 1) &&
+      this.kaynaklar[i] === null &&
+      this.binaKimlikleri[i] === 0
+    );
   }
 
   /** Dünya koordinatındaki bir noktanın bulunduğu karo. */
@@ -171,6 +211,7 @@ export class Harita {
   zeminYüksekliği(dünyaX: number, dünyaZ: number): number {
     const { x, z } = this.karoBul(dünyaX, dünyaZ);
     if (!this.içindeMi(x, z)) return 0;
+    if (this.köprülü[this.indeks(x, z)] === 1) return KÖPRÜ_YÜKSEKLİĞİ;
     return this.yükseklik(x, z);
   }
 }
