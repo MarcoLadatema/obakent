@@ -250,7 +250,9 @@ function modelliGövde(
     const ekin = modelKopyası("tarla.ekin", takım);
     if (!toprak || !ekin) return null;
     toprak.traverse((nesne) => (nesne.castShadow = false));
-    kök.add(toprak, ekin);
+    const köşe = BİNA_BİLGİSİ.tarla.boyut / 2 - 0.2;
+    // Toprakta da buğdayda da takım rengi yoktur; tarlanın sahibini bayrak gösterir.
+    kök.add(toprak, ekin, bayrakKur(takım, köşe, köşe));
     return { kök, alev: null, ekin, pervane: null };
   }
   const ad = binaModelAdı(tür, dönem, çeşit);
