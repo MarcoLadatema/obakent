@@ -32,6 +32,8 @@ export interface BirimBilgisi {
   üstünlük: Partial<Record<BirimSınıfı, number>>;
   /** Binaya verdiği sabit hasar. */
   binaya: number;
+  /** Hiç saldırmaz (kervan): darbe alınca köylü gibi kaçar. */
+  saldırmaz?: boolean;
 }
 
 /** Yakın dövüşte gövdeler arasında kalabilecek boşluk (karo). */
@@ -53,6 +55,23 @@ export const BİRİM_BİLGİSİ: Record<BirimTürü, BirimBilgisi> = {
     hız: 2.4,
     üstünlük: {},
     binaya: 2,
+  },
+  kervan: {
+    maliyet: { yiyecek: 80, odun: 60 },
+    süre: 30,
+    bina: "oba",
+    çağ: 1,
+    sınıf: "köylü",
+    can: 60,
+    saldırı: 0,
+    saldırıTürü: "yakın",
+    aralık: 1,
+    menzil: YAKIN_MENZİL,
+    zırh: { yakın: 0, ok: 2 },
+    hız: 2.4,
+    üstünlük: {},
+    binaya: 0,
+    saldırmaz: true,
   },
   mızraklı: {
     maliyet: { yiyecek: 35, odun: 20 },
@@ -153,6 +172,11 @@ export const BİRİM_BİLGİSİ: Record<BirimTürü, BirimBilgisi> = {
 };
 
 export const BİRİM_TÜRLERİ = Object.keys(BİRİM_BİLGİSİ) as BirimTürü[];
+
+/** Savaşan birim mi? Köylü ve kervan değildir. */
+export function savaşçıMı(tür: BirimTürü): boolean {
+  return tür !== "köylü" && !BİRİM_BİLGİSİ[tür].saldırmaz;
+}
 
 /** Bir binanın ürettiği birimler, tablo sırasıyla. */
 export function binanınBirimleri(bina: BinaTürü): BirimTürü[] {

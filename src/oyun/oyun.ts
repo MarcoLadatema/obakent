@@ -53,7 +53,9 @@ import { hedefleriDağıt, yolBul, yolBütçesiniYenile, yolBütçesiVarMı } fr
 import { toplanmaAlanıBul } from "./toplanmaAlanı";
 import type { Hayvan } from "../doğa/hayvan";
 import { elçiGönder, elçiGüncelle, type ElçiOrtamı } from "../köyler/elçi";
-import { Köy, KÖY_BOYUTU, KÖY_KİMLİK_TABANI, KÖY_NÜFUSU } from "../köyler/köy";
+import { kervanGönder, kervanGüncelle, type KervanOrtamı } from "../köyler/kervan";
+import { al, sat, type TakasSonucu } from "../köyler/takas";
+import { Köy, KÖY_BOYUTU, KÖY_KİMLİK_TABANI, KÖY_NÜFUSU, type TakasCinsi } from "../köyler/köy";
 import { hediyeVer, köyeHasar, köyGüncelle, type KöyOrtamı } from "../köyler/köyYönetimi";
 import { HayvanYöneticisi, type DoğaOrtamı } from "../doğa/hayvanYöneticisi";
 
@@ -124,7 +126,9 @@ export type GeliştirmeSonucu =
  * Oyun dünyasının tamamı: harita, birimler, binalar ve hazineler.
  * Çizimden ve girdiden habersizdir; arayüz yalnızca buradaki komutları çağırır.
  */
-export class Oyun implements KurmaOrtamı, SavaşOrtamı, DoğaOrtamı, ElçiOrtamı, KöyOrtamı {
+export class Oyun
+  implements KurmaOrtamı, SavaşOrtamı, DoğaOrtamı, ElçiOrtamı, KöyOrtamı, KervanOrtamı
+{
   readonly birimYöneticisi: BirimYöneticisi;
   readonly hayvanYöneticisi: HayvanYöneticisi;
   readonly binalar: Bina[] = [];
@@ -200,6 +204,20 @@ export class Oyun implements KurmaOrtamı, SavaşOrtamı, DoğaOrtamı, ElçiOrt
     let başlayan = 0;
     for (const b of birimler) if (elçiGönder(b, köy)) başlayan++;
     return başlayan;
+  }
+
+  /** Kervanları köyle obaları arasında ticarete yollar; başlayan sayısını döndürür. */
+  kervanGönder(birimler: readonly Birim[], köy: Köy): number {
+    this.komutVerildi(birimler);
+    let başlayan = 0;
+    for (const b of birimler) if (kervanGönder(b, köy)) başlayan++;
+    return başlayan;
+  }
+
+  /** Köye 100 kaynak satar ya da köyden 100 kaynak alır; karşılığı altındır. */
+  takasYap(köy: Köy, takım: Takım, cins: TakasCinsi, yön: "sat" | "al"): TakasSonucu {
+    const hazine = this.hazine(takım);
+    return yön === "sat" ? sat(köy, takım, cins, hazine) : al(köy, takım, cins, hazine);
   }
 
   hediyeVer(köy: Köy, takım: Takım): boolean {
@@ -690,9 +708,10 @@ export class Oyun implements KurmaOrtamı, SavaşOrtamı, DoğaOrtamı, ElçiOrt
       return;
     }
     const saldıranBirim = "canlı" in saldıran ? saldıran : null;
-    if (hedef.tür === "köylü") {
+    if (hedef.tür === "köylü" || hedef.bilgi.saldırmaz) {
       // Köylüden darbe alan köylü karşılık verir; asker ya da ok gelince kaçar.
-      if (saldıranBirim?.tür === "köylü") {
+      // Kervan hiç karşılık vermez, kaçar.
+      if (hedef.tür === "köylü" && saldıranBirim?.tür === "köylü") {
         if (hedef.görev?.tür !== "saldırı") saldırıyaBaşlat(hedef, saldıranBirim, true);
       } else {
         this.kaç(hedef, saldıran);
@@ -833,6 +852,7 @@ export class Oyun implements KurmaOrtamı, SavaşOrtamı, DoğaOrtamı, ElçiOrt
       kurmaGüncelle(this, birim, dt);
       köprüGüncelle(this, birim, dt);
       elçiGüncelle(this, birim, dt);
+      kervanGüncelle(this, birim, dt);
       saldırıGüncelle(this, birim, dt);
       nöbetGüncelle(this, birim, dt);
       this.kaçışGüncelle(birim, dt);
@@ -1025,7 +1045,8 @@ export class Oyun implements KurmaOrtamı, SavaşOrtamı, DoğaOrtamı, ElçiOrt
 
   /**
    * Yeni kapanan alanın içinde kalan birimleri en yakın boş karoya çıkarır;
-   * yolu oradan geçen birimlere yeni yol bulur.
+   * yolu oradan geçen birimlere yeni yol bulur (bütçe yettiğince; kalanlar
+   * sonraki karelerde).
    */
   private engelDeğişti(alan: { içerirMi(x: number, z: number): boolean }): void {
     const { harita } = this;
@@ -1041,6 +1062,13 @@ export class Oyun implements KurmaOrtamı, SavaşOrtamı, DoğaOrtamı, ElçiOrt
       if (!birim.hareketEdiyorMu || !birim.yoluKesildiMi(harita)) continue;
       const varış = birim.varışNoktası!;
       const varışKarosu = harita.karoBul(varış.x, varış.z);
+      // Bina bir ordunun yoluna düşerse her asker için uzun bir arama gerekir;
+      // bütçe bitince kalanların yolu sonraki karelerde aranır.
+      if (!yolBütçesiVarMı()) {
+        birim.dur();
+        if (harita.geçilebilirMi(varışKarosu.x, varışKarosu.z)) birim.bekleyenVarış = varışKarosu;
+        continue;
+      }
       const yol = harita.geçilebilirMi(varışKarosu.x, varışKarosu.z)
         ? yolBul(harita, birim.karo, varışKarosu)
         : null;
@@ -1085,6 +1113,9 @@ export class Oyun implements KurmaOrtamı, SavaşOrtamı, DoğaOrtamı, ElçiOrt
       this.toplamayaGönder([birim], hedef);
       return;
     }
+    // Toplanma noktası bir köydeyse yeni kervan oraya ticarete gider.
+    const köy = this.köyBul(this.harita.binaKimliği(hedef.x, hedef.z));
+    if (köy && kervanGönder(birim, köy)) return;
     // Toplanma noktası kendi yarım temelindeyse yeni köylü kurmaya katılır,
     // kendi tarlasındaysa tarlada (doluysa yakındaki boş tarlada) çalışır.
     const hedefBina = this.binaBul(this.harita.binaKimliği(hedef.x, hedef.z));

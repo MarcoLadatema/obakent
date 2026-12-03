@@ -1,7 +1,7 @@
 import { BİNA_BİLGİSİ, type Bina, type BinaTürü } from "../binalar/bina";
 import { hasarlıMı, kuranSayısı } from "../binalar/kurma";
 import type { Birim, BirimTürü, Takım } from "../birimler/birim";
-import { BİRİM_BİLGİSİ, type BirimSınıfı } from "../birimler/birimBilgisi";
+import { BİRİM_BİLGİSİ, savaşçıMı, type BirimSınıfı } from "../birimler/birimBilgisi";
 import { ÇAĞ_ATLAMA, sonrakiÇağ, type Çağ } from "../çağlar/çağ";
 import { GELİŞTİRME_BİLGİSİ, GELİŞTİRMELER } from "../çağlar/geliştirme";
 import { KÖPRÜ_BEDELİ, type Geçit } from "../dünya/geçit";
@@ -10,7 +10,8 @@ import { KAYNAĞIN_CİNSİ, KAYNAK_CİNSLERİ, type KaynakCinsi, type Maliyet } 
 import { tarladakiKöylü, toplamaGörevi } from "../ekonomi/toplama";
 import type { Oyun } from "../oyun/oyun";
 import type { Hayvan } from "../doğa/hayvan";
-import { ELE_GEÇİRME_YARIÇAPI, type Köy } from "../köyler/köy";
+import { ELE_GEÇİRME_YARIÇAPI, TAKAS_CİNSLERİ, type Köy } from "../köyler/köy";
+import { alışBedeli, satışGeliri, takasYaparMı } from "../köyler/takas";
 import { KöprüÖlçümü, type UzaklıkAlanı } from "./köprüÖlçümü";
 import { ZORLUK_AYARLARI, type Zorluk, type ZorlukAyarı } from "./zorluk";
 
@@ -101,6 +102,13 @@ const TOPLAMA_HÜCRESİ = 6;
 /** Elçi yollamak için hazinede bundan fazlası olmalı. */
 const ELÇİ_YİYECEĞİ = 400;
 const ELÇİ_ALTINI = 150;
+/** Takasta satılmak için kaynak, birikim sınırını bu kadar aşmalı. */
+const SATIŞ_FAZLASI = 200;
+/** Satış geliri bundan azsa (fiyat çok düşmüşse) satılmaz; alış bedeli bundan çoksa alınmaz. */
+const EN_AZ_SATIŞ = 60;
+const EN_ÇOK_ALIŞ = 130;
+/** Alış için hazinede bedelden bu kadar fazla altın kalmalı. */
+const ALIŞ_PAYI = 300;
 /** Kendi teslim olmuş köyünü kurtarmaya giden en fazla asker. */
 const KÖY_KURTARICI = 6;
 /** Kaleden üretilecek en fazla mancınık. */
@@ -113,9 +121,11 @@ interface Durum {
   obalar: Bina[];
   köylüler: Birim[];
   askerler: Birim[];
+  kervanlar: Birim[];
   /** Sırada bekleyen köylü ve asker sayısı. */
   sıradakiKöylü: number;
   sıradakiAsker: number;
+  sıradakiKervan: number;
   temeller: number;
   /** Rakip tarafın askerleri ve saldıran köylüleri. */
   düşmanlar: Birim[];
@@ -202,8 +212,10 @@ export class YapayZekâ {
       obalar: [],
       köylüler: [],
       askerler: [],
+      kervanlar: [],
       sıradakiKöylü: 0,
       sıradakiAsker: 0,
+      sıradakiKervan: 0,
       temeller: 0,
       düşmanlar: [],
       düşmanBinaları: [],
@@ -223,16 +235,19 @@ export class YapayZekâ {
       else if (b.tür === "oba") d.obalar.push(b);
       for (const ü of b.kuyruk) {
         if (ü.tür === "köylü") d.sıradakiKöylü++;
+        else if (ü.tür === "kervan") d.sıradakiKervan++;
         else if (ü.tür in BİRİM_BİLGİSİ) d.sıradakiAsker++;
       }
     }
     d.obalar.sort((a, b) => a.kimlik - b.kimlik);
     for (const b of oyun.birimler) {
       if (b.takım === takım) {
-        (b.tür === "köylü" ? d.köylüler : d.askerler).push(b);
+        if (b.tür === "köylü") d.köylüler.push(b);
+        else if (b.tür === "kervan") d.kervanlar.push(b);
+        else d.askerler.push(b);
         continue;
       }
-      if (b.tür !== "köylü" || b.görev?.tür === "saldırı") d.düşmanlar.push(b);
+      if (savaşçıMı(b.tür) || b.görev?.tür === "saldırı") d.düşmanlar.push(b);
     }
     const köylerimiz = oyun.köyler.filter((k) => k.sahip === takım && !k.teslim);
     for (const düşman of d.düşmanlar) {
@@ -823,8 +838,15 @@ export class YapayZekâ {
    * gönderir.
    */
   private köyleriYönet(d: Durum): void {
+    this.köyÇekişmesi(d);
     if (!this.ayar.köyleİlgilenir) return;
     this.köyüKurtar(d);
+    this.ticaret(d);
+    this.elçiYolla(d);
+  }
+
+  /** Tunç Çağı'ndan sonra, kaynak bolsa kendi yakasındaki tarafsız bir köye tek elçi yollar. */
+  private elçiYolla(d: Durum): void {
     const { oyun, takım } = this;
     const ana = d.obalar[0];
     if (!ana || oyun.çağ(takım) < 1) return;
@@ -847,6 +869,73 @@ export class YapayZekâ {
     if (elçi) oyun.elçiGönder([elçi], hedef);
   }
 
+  /**
+   * Kervan üretir ve boştaki kervanları ticarete yollar; birikmiş kaynağı
+   * altına çevirir, biriktirilen kaynak eksikse altınla alır. Her kararda en
+   * fazla bir takas.
+   */
+  private ticaret(d: Durum): void {
+    const { oyun, takım } = this;
+    const ana = d.obalar[0];
+    if (!ana || oyun.çağ(takım) < 1 || this.ayar.kervanHedefi === 0) return;
+    const köy = this.ticaretKöyü(ana);
+    if (!köy) return;
+
+    for (const k of d.kervanlar) {
+      if (k.görev === null && !k.kaçış && !k.hareketEdiyorMu) oyun.kervanGönder([k], köy);
+    }
+    if (
+      d.kervanlar.length + d.sıradakiKervan < this.ayar.kervanHedefi &&
+      d.köylüler.length >= this.ayar.köylüHedefi / 2 &&
+      ana.kuyruk.length < SIRA_PAYI &&
+      !this.nüfusDolu(d) &&
+      this.karşılar(BİRİM_BİLGİSİ.kervan.maliyet)
+    ) {
+      oyun.üretimeEkle(ana, "kervan");
+    }
+
+    const hazine = oyun.hazine(takım);
+    for (const cins of TAKAS_CİNSLERİ) {
+      const fazla = hazine.miktar(cins) - BİRİKİM_SINIRI[cins] - (this.biriktir[cins] ?? 0);
+      if (
+        fazla >= SATIŞ_FAZLASI &&
+        hazine.miktar("altın") < BİRİKİM_SINIRI.altın &&
+        satışGeliri(köy, takım, cins) >= EN_AZ_SATIŞ
+      ) {
+        oyun.takasYap(köy, takım, cins, "sat");
+        return;
+      }
+    }
+    for (const cins of TAKAS_CİNSLERİ) {
+      const bedel = alışBedeli(köy, cins);
+      if (
+        hazine.miktar(cins) < (this.biriktir[cins] ?? 0) &&
+        bedel <= EN_ÇOK_ALIŞ &&
+        hazine.miktar("altın") - (this.biriktir.altın ?? 0) >= bedel + ALIŞ_PAYI
+      ) {
+        oyun.takasYap(köy, takım, cins, "al");
+        return;
+      }
+    }
+  }
+
+  /** Ticaret yapılacak köy: ana obaya en yakın kendi köyü, yoksa kendi yakasındaki tarafsız köy. */
+  private ticaretKöyü(ana: Bina): Köy | null {
+    const { oyun, takım } = this;
+    const yaka = this.ölçüm.yaka(ana.merkez);
+    let kendi: Köy | null = null;
+    let tarafsız: Köy | null = null;
+    for (const k of oyun.köyler) {
+      if (!takasYaparMı(k, takım)) continue;
+      if (k.sahip === takım) {
+        if (!kendi || k.uzaklık(ana.merkez) < kendi.uzaklık(ana.merkez)) kendi = k;
+      } else if (this.ölçüm.yaka(k.merkez) === yaka) {
+        if (!tarafsız || k.uzaklık(ana.merkez) < tarafsız.uzaklık(ana.merkez)) tarafsız = k;
+      }
+    }
+    return kendi ?? tarafsız;
+  }
+
   /** Teslim olmuş kendi köyünü rakip almadan önce evdeki askerlerle geri alır. */
   private köyüKurtar(d: Durum): void {
     const { oyun, takım } = this;
@@ -861,6 +950,33 @@ export class YapayZekâ {
       if (evdekiler.length === 0) continue;
       const [yer] = k.çevreKaroları(oyun.harita, evdekiler[0]!);
       if (yer) oyun.yürüt(evdekiler, yer);
+    }
+  }
+
+  /**
+   * Teslim olmuş köyün çevresinde iki tarafın askeri varsa ele geçirme durur.
+   * Köyün öbür yanındaki düşman görüş mesafesinin dışında kalabildiği için
+   * oradaki boştaki askerlerimiz çevredeki en yakın düşman askerine saldırır.
+   */
+  private köyÇekişmesi(d: Durum): void {
+    for (const k of this.oyun.köyler) {
+      if (!k.teslim) continue;
+      let düşman: Birim | null = null;
+      let enYakın = Infinity;
+      for (const b of d.düşmanlar) {
+        if (!savaşçıMı(b.tür)) continue;
+        const u = k.uzaklık(b);
+        if (u <= ELE_GEÇİRME_YARIÇAPI && u < enYakın) {
+          düşman = b;
+          enYakın = u;
+        }
+      }
+      if (!düşman) continue;
+      for (const a of d.askerler) {
+        if (a.görev !== null || a.hareketEdiyorMu) continue;
+        if (k.uzaklık(a) > ELE_GEÇİRME_YARIÇAPI) continue;
+        this.oyun.saldırtGönder([a], düşman);
+      }
     }
   }
 
@@ -897,7 +1013,7 @@ export class YapayZekâ {
     const ortaZ = ordu.reduce((t, b) => t + b.z, 0) / ordu.length;
     let yakındaki = 0;
     for (const b of d.düşmanlar) {
-      if (b.tür !== "köylü" && Math.hypot(b.x - ortaX, b.z - ortaZ) <= 10) yakındaki++;
+      if (savaşçıMı(b.tür) && Math.hypot(b.x - ortaX, b.z - ortaZ) <= 10) yakındaki++;
     }
     return yakındaki > ordu.length * 2;
   }

@@ -186,10 +186,12 @@ Boşta kalan köylüler olduğu yerde durmaz; kendi bölgesindeki obanın yakın
 | Kılıçlı  | Demir | Kışla      | 60 yiyecek, 25 altın  | 20 sn | 70  | 8       | 1,5 sn | Yakın  | 1/1             | 2,4 |             | 8      |
 | Şövalye  | Orta  | Ahır       | 100 yiyecek, 80 altın | 30 sn | 130 | 10      | 1,8 sn | Yakın  | 2/3             | 3,4 | Okçuya +8   | 10     |
 | Mancınık | Orta  | Kale       | 200 odun, 150 altın   | 40 sn | 60  | 14      | 5 sn   | 9      | 0/6             | 1,2 |             | 120    |
+| Kervan   | Tunç  | Oba        | 80 yiyecek, 60 odun   | 30 sn | 60  | 0       |        |        | 0/2             | 2,4 |             | 0      |
 
 - **Hasar** = saldırı + üstünlük − hedefin o saldırı türüne zırhı; en az 1. Okçu ve mancınık uzaktan (ok) vurur, ötekiler yakından.
 - **Üstünlük üçgeni:** mızraklı atlıyı, atlı okçuyu, okçu piyadeyi (mızraklı ve kılıçlı) yener. Atlı ve şövalye "atlı" sayılır. Kılıçlı genel piyadedir, mancınık bina yıkar.
 - Binaya verilen hasar tablonun son sütunundaki sabit değerdir; zırh uygulanmaz.
+- Kervan saldırmaz (bkz. Ticaret).
 - Her birim 1 nüfus tutar. Üretim binasının sırası köylü üretimiyle aynı kurallara uyar.
 
 ### Askerî binalar
@@ -282,7 +284,7 @@ Tarafsız köyün kulesi yalnızca köye saldıran askerlere ok atar.
 ### Ticaret (6c-2)
 
 - **Takas:** tarafsız köy ve kendi köyün takas yapar; rakibin köyü ve teslim olmuş köy yapmaz. Köy seçiliyken panelde yiyecek, odun ve taş için "100 sat" ve "100 al" düğmeleri vardır; karşılığı altındır. Köyün her kaynak için ayrı bir fiyatı vardır, birim başına 1 altından başlar. Satarken fiyatın %75'i (kendi köyünde %85'i), alırken fiyatın tamamı ödenir. Her satış o kaynağın fiyatını %4 düşürür, her alış %4 artırır; fiyat 0,3 ile 3 arasında kalır ve her 10 saniyede 1'e olan farkının %5'i kadar geri döner. Takas için köyün yanında birim gerekmez.
-- **Kervan:** Tunç Çağı'ndan sonra obada üretilir: 80 yiyecek, 60 odun, 30 sn, 1 nüfus, can 60, hız 2,4, saldırmaz. Kervan seçiliyken tarafsız köye ya da kendi köyüne sağ tıklamak (dokunmatikte Emir ver ile dokunmak) onu ticarete yollar: en yakın obasıyla köy arasında gidip gelir ve her dönüşte yolun uzunluğunun yarısı kadar altın getirir (kendi köyünde %20 fazla). Rakibin köyüne kervan gönderilemez; köy rakibe geçer ya da teslim olursa kervan boşa çıkar.
+- **Kervan:** Tunç Çağı'ndan sonra obada üretilir: 80 yiyecek, 60 odun, 30 sn, 1 nüfus, can 60, hız 2,4, saldırmaz. Kervan seçiliyken tarafsız köye ya da kendi köyüne sağ tıklamak (dokunmatikte Emir ver ile dokunmak) onu ticarete yollar: en yakın obasıyla köy arasında gidip gelir ve her dönüşte yolun uzunluğunun yarısı kadar altın getirir (kendi köyünde %20 fazla). Rakibin köyüne kervan gönderilemez; köy rakibe geçer ya da teslim olursa kervan taşıdığı altını obaya getirir ve boşa çıkar. Başka köye yollanan kervan taşıdığını kaybetmez. Toplanma noktası bir köyün üstündeyse yeni kervan oraya gider. Darbe alan kervan köylü gibi kaçar; köye saldıramaz, köy ele geçirirken asker sayılmaz.
 
 ## Yapay zekâ
 
@@ -307,6 +309,7 @@ Zorluk maç başında seçilir. Ana menü 8. fazda gelene kadar oyun açılınca
 | Yeni bölgeye oba | Kurmaz                   | 1             | 2                                       |
 | Köprü            | Kurmaz, yıkmaz           | Kurar, yıkar  | Kurar, yıkar, yandan saldırır           |
 | Köyler           | İlgilenmez               | Hediye, alır  | Hediye, alır                            |
+| Ticaret          | Yapmaz                   | 2 kervan      | 3 kervan                                |
 | Hile             | Yok                      | Yok           | Toplama %15 hızlı, +200 yiyecek ve odun |
 
 Kolay ve Normal hiç hile yapmaz; aradaki fark kararların sıklığı, ekonominin büyüklüğü ve saldırganlıktır.
@@ -326,7 +329,8 @@ Kolay ve Normal hiç hile yapmaz; aradaki fark kararların sıklığı, ekonomin
 - **Köprü yıkma (Normal ve Zor):** oyuncunun kurduğu bitmiş bir köprü, oyuncunun obasından rakibin bir obasına giden yolu öbür açık geçitlere göre en az 15 karo kısaltıyorsa rakip evdeki boştaki askerlerinden en fazla dördünü köprüyü yıkmaya gönderir. Savunma başlarsa bu askerler de savunmaya döner.
 - **Yandan saldırı (Zor):** ana obasından oyuncunun en yakın obasına giden en kısa yolun geçtiği geçidin 10 karo çevresinde oyuncunun bitmiş bir gözcü kulesi ya da kalesi varsa o geçit tutulmuş sayılır. Zor o zaman tutulmamış köprü yerlerinden yolu en kısa olanı seçer, boşsa kazanç şartı aramadan köprüyü kurar. Köprü bitmişse saldırı dalgası önce köprünün öbür ucuna yürür, karşı yakaya geçince saldırır.
 
-- **Köyler (Normal ve Zor):** Tunç Çağı'ndan sonra kendi yakasındaki tarafsız bir köye, yiyeceği 400'ü ve altını 150'yi geçince bir elçi köylü yollar; aynı anda tek köye elçi yollar. Saldırı dalgası oyuncunun köylerini de hedefler; en yakın hedef bir köyse oraya gider. Teslim olmuş köyün 6 karo çevresindeki askerleri köy ele geçirilene kadar orada kalır. Kendi köyü teslim olmuşsa evdeki askerleri oraya yollar.
+- **Köyler (Normal ve Zor):** Tunç Çağı'ndan sonra kendi yakasındaki tarafsız bir köye, yiyeceği 400'ü ve altını 150'yi geçince bir elçi köylü yollar; aynı anda tek köye elçi yollar. Saldırı dalgası oyuncunun köylerini de hedefler; en yakın hedef bir köyse oraya gider. Teslim olmuş köyün 6 karo çevresindeki askerleri köy ele geçirilene kadar orada kalır. Kendi köyü teslim olmuşsa evdeki askerleri oraya yollar. Teslim olmuş köyün çevresinde düşman askeri de varsa (Kolay dahil) oradaki boştaki askerleri ona saldırır; köyün öbür yanındaki düşman görüş mesafesinin dışında kalabilir ve iki taraf yoksa sonsuza dek bekler.
+- **Ticaret (Normal ve Zor):** Tunç Çağı'ndan sonra ana obasına en yakın kendi köyüyle, yoksa kendi yakasındaki tarafsız köyle ticaret yapar. Köylü sayısı hedefin yarısını geçince kervan hedefine (Normal 2, Zor 3) kadar kervan üretir ve boştaki kervanları köye yollar. Kararda en fazla bir takas yapar: altını 800'ün altındayken birikim sınırını (bkz. Ekonomi) ve çağ için biriktirdiğini 200 aşan kaynağı, en az 60 altın getiriyorsa satar; çağ ya da bina için biriktirdiği bir kaynak eksikse ve bedeli en çok 130 altınsa, altını bedelin 300 fazlasına yetiyorsa alır.
 
 ### Gelişme
 
@@ -388,7 +392,7 @@ Oyun kendi deposunda yaşar. Kişisel site (`MarcoLadatema.github.io`) yalnızca
 | 5b        | Yapay zekâ rakip, zorluk seviyeleri                                    | ✅    |
 | 6a        | Av hayvanları: geyik ve yaban domuzu                                   | ✅    |
 | 6b        | Nehirler, hazır geçitler, köprü kurma                                  | ✅    |
-| 6c-1      | Tarafsız köyler: yer, ele geçirme (askerle, hediyeyle), kazanç         |       |
-| 6c-2      | Köylerle ticaret: takas ve kervan                                      |       |
+| 6c-1      | Tarafsız köyler: yer, ele geçirme (askerle, hediyeyle), kazanç         | ✅    |
+| 6c-2      | Köylerle ticaret: takas ve kervan                                      | ✅    |
 | 7         | CC0 modeller, ses efektleri, müzik                                     |       |
 | 8         | Ana menü, sitedeki "Oyna" düğmesi ve çerçeve sayfası                   |       |

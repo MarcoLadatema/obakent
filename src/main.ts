@@ -120,6 +120,10 @@ function başlat(): void {
 
   let boştakiSırası = 0;
   const eylemler: HudEylemleri = {
+    takasYap: (köy, cins, yön) => {
+      const sonuç = oyun.takasYap(köy, 0, cins, yön);
+      if (sonuç === "kaynakYetersiz") hud.uyar("uyarı.takas.kaynakYetersiz");
+    },
     boştakiniSeç: () => {
       const boştakiler = oyun.boştakiKöylüler(0);
       if (boştakiler.length === 0) {

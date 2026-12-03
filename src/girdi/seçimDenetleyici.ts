@@ -2,6 +2,7 @@ import { Plane, Raycaster, Vector2, Vector3, type PerspectiveCamera } from "thre
 import type { Bina } from "../binalar/bina";
 import { hasarlıMı } from "../binalar/kurma";
 import type { Birim } from "../birimler/birim";
+import { savaşçıMı } from "../birimler/birimBilgisi";
 import type { Geçit } from "../dünya/geçit";
 import type { KaroKonumu } from "../dünya/harita";
 import type { Hayvan } from "../doğa/hayvan";
@@ -332,7 +333,7 @@ export class SeçimDenetleyici {
     const geçit = this.yakındakiGeçit(nokta.x, nokta.z);
     // Rakibin kurduğu ahşap köprü: seçimdeki askerler köprüyü yıkar.
     if (geçit?.yıkılabilir && geçit.takım !== 0) {
-      const askerler = birimler.filter((b) => b.tür !== "köylü");
+      const askerler = birimler.filter((b) => savaşçıMı(b.tür));
       if (askerler.length > 0) {
         if (this.oyun.saldırtGönder(askerler, geçit) > 0) {
           const m = geçit.merkez;
@@ -386,7 +387,7 @@ export class SeçimDenetleyici {
 
   /**
    * Köye sağ tık: askerler kendi tarafının olmayan köye saldırır, köylüler
-   * tarafsız köye elçi olarak gider. Teslim olmuş köye gidenler yanına yürür.
+   * tarafsız köye elçi olarak gider, kervanlar köyle ticarete başlar.
    */
   private köyKomutu(birimler: Birim[], köy: Köy): boolean {
     const { harita } = this.oyun;
@@ -394,7 +395,7 @@ export class SeçimDenetleyici {
     const y = harita.zeminYüksekliği(m.x, m.z);
     let verildi = false;
     if (köy.sahip !== 0 && !köy.teslim) {
-      const askerler = birimler.filter((b) => b.tür !== "köylü");
+      const askerler = birimler.filter((b) => savaşçıMı(b.tür));
       if (askerler.length > 0 && this.oyun.saldırtGönder(askerler, köy) > 0) {
         this.işaret.göster(m.x, y, m.z, SALDIRI_RENGİ);
         verildi = true;
@@ -406,6 +407,11 @@ export class SeçimDenetleyici {
         if (!verildi) this.işaret.göster(m.x, y, m.z, İŞ_RENGİ);
         verildi = true;
       }
+    }
+    const kervanlar = birimler.filter((b) => b.tür === "kervan");
+    if (kervanlar.length > 0 && this.oyun.kervanGönder(kervanlar, köy) > 0) {
+      if (!verildi) this.işaret.göster(m.x, y, m.z, İŞ_RENGİ);
+      verildi = true;
     }
     return verildi;
   }

@@ -5,10 +5,12 @@ import type { KöprüGörevi } from "../binalar/köprüKurma";
 import type { ToplamaGörevi } from "../ekonomi/toplama";
 import type { BeklemeGörevi } from "../oyun/toplanmaAlanı";
 import type { ElçiGörevi } from "../köyler/elçi";
+import type { KervanGörevi } from "../köyler/kervan";
 import type { SaldırıGörevi } from "../savaş/savaş";
 import { BİRİM_BİLGİSİ, type BirimBilgisi } from "./birimBilgisi";
 
-export type BirimTürü = "köylü" | "mızraklı" | "okçu" | "atlı" | "kılıçlı" | "şövalye" | "mancınık";
+export type BirimTürü =
+  "köylü" | "kervan" | "mızraklı" | "okçu" | "atlı" | "kılıçlı" | "şövalye" | "mancınık";
 
 /** 0: oyuncu, 1: rakip. */
 export type Takım = 0 | 1;
@@ -20,7 +22,13 @@ export interface DünyaNoktası {
 
 /** Bir birimin süren işi. */
 export type Görev =
-  ToplamaGörevi | KurmaGörevi | KöprüGörevi | BeklemeGörevi | SaldırıGörevi | ElçiGörevi;
+  | ToplamaGörevi
+  | KurmaGörevi
+  | KöprüGörevi
+  | BeklemeGörevi
+  | SaldırıGörevi
+  | ElçiGörevi
+  | KervanGörevi;
 
 /** Askerden darbe alan köylünün kaçışı; süre dolunca eski işine döner. */
 export interface Kaçış {

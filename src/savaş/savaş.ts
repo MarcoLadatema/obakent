@@ -1,6 +1,6 @@
 import type { Bina } from "../binalar/bina";
 import { BİRİM_YARIÇAPI, type Birim, type DünyaNoktası } from "../birimler/birim";
-import { hasarHesapla } from "../birimler/birimBilgisi";
+import { hasarHesapla, savaşçıMı } from "../birimler/birimBilgisi";
 import { Geçit } from "../dünya/geçit";
 import type { Harita } from "../dünya/harita";
 import { Köy } from "../köyler/köy";
@@ -81,6 +81,7 @@ export function saldırıyaBaşlat(
   kendiliğinden = false,
 ): boolean {
   if (hedef.takım === birim.takım || !hedefAyaktaMı(hedef) || hedef === birim) return false;
+  if (birim.bilgi.saldırmaz) return false;
   if ((hedef instanceof Geçit || hedef instanceof Köy) && birim.tür === "köylü") return false;
   const önceki = birim.görev?.tür === "saldırı" ? birim.görev : null;
   birim.dur();
@@ -226,7 +227,7 @@ function yerineDön(ortam: SavaşOrtamı, birim: Birim, yer: DünyaNoktası): vo
 
 /** Boştaki asker çevresinde düşman görürse kendiliğinden saldırır. Köylüler bakmaz. */
 export function nöbetGüncelle(ortam: SavaşOrtamı, birim: Birim, dt: number): void {
-  if (birim.tür === "köylü" || birim.görev !== null || birim.hareketEdiyorMu) return;
+  if (!savaşçıMı(birim.tür) || birim.görev !== null || birim.hareketEdiyorMu) return;
   birim.taramaSayacı -= dt;
   if (birim.taramaSayacı > 0) return;
   birim.taramaSayacı = TARAMA_ARALIĞI;

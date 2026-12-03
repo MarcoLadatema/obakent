@@ -38,6 +38,8 @@ export interface ZorlukAyarı {
   yandanSaldırır: boolean;
   /** Tarafsız köylere hediye götürür, oyuncunun köylerine saldırır mı? */
   köyleİlgilenir: boolean;
+  /** Köyle ticaret yapan en fazla kervan; 0 ise takas da yapmaz. */
+  kervanHedefi: number;
   /** Aynı anda en fazla temel sayısı. */
   temelSınırı: number;
   /** Bütün toplamaya uygulanan çarpan (hile). */
@@ -65,6 +67,7 @@ export const ZORLUK_AYARLARI: Record<Zorluk, ZorlukAyarı> = {
     köprüKurar: false,
     yandanSaldırır: false,
     köyleİlgilenir: false,
+    kervanHedefi: 0,
     temelSınırı: 1,
     toplamaHilesi: 1,
     başlangıçEki: {},
@@ -87,6 +90,7 @@ export const ZORLUK_AYARLARI: Record<Zorluk, ZorlukAyarı> = {
     köprüKurar: true,
     yandanSaldırır: false,
     köyleİlgilenir: true,
+    kervanHedefi: 2,
     temelSınırı: 2,
     toplamaHilesi: 1,
     başlangıçEki: {},
@@ -109,6 +113,7 @@ export const ZORLUK_AYARLARI: Record<Zorluk, ZorlukAyarı> = {
     köprüKurar: true,
     yandanSaldırır: true,
     köyleİlgilenir: true,
+    kervanHedefi: 3,
     temelSınırı: 2,
     toplamaHilesi: 1.15,
     başlangıçEki: { yiyecek: 200, odun: 200 },
