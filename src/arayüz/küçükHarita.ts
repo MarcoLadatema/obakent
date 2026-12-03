@@ -24,6 +24,9 @@ const TAKIM_RENKLERİ: Record<Takım, [number, number, number]> = {
   0: [61, 123, 224],
   1: [224, 80, 61],
 };
+/** Tarafsız ve teslim olmuş köyün rengi; sahibi olan köy takım rengiyle, kenarlı çizilir. */
+const KÖY_RENGİ = "rgb(236 236 228)";
+const KÖY_KENARI = "rgb(60 50 40)";
 /** Çizimde kullanılan renk yazıları bir kez oluşturulur, her karede yeniden yazılmaz. */
 const TAKIM_STİLLERİ: Record<Takım, { tam: string; yarım: string }> = {
   0: { tam: "rgb(61 123 224)", yarım: "rgb(61 123 224 / 0.5)" },
@@ -175,6 +178,13 @@ export class KüçükHarita {
       const stil = TAKIM_STİLLERİ[bina.takım];
       ç.fillStyle = bina.tamamlandı ? stil.tam : stil.yarım;
       ç.fillRect(bina.x - 0.5, bina.z - 0.5, bina.boyut + 1, bina.boyut + 1);
+    }
+    // Köyler binalardan ayrılsın diye koyu bir kenarla çizilir.
+    for (const köy of this.oyun.köyler) {
+      ç.fillStyle = KÖY_KENARI;
+      ç.fillRect(köy.x - 1, köy.z - 1, köy.boyut + 2, köy.boyut + 2);
+      ç.fillStyle = köy.sahip === null || köy.teslim ? KÖY_RENGİ : TAKIM_STİLLERİ[köy.sahip].tam;
+      ç.fillRect(köy.x, köy.z, köy.boyut, köy.boyut);
     }
     // Av hayvanları birimlerin altında kalır; yaşayanlar ve leşler aynı renktedir.
     ç.fillStyle = HAYVAN_RENGİ;

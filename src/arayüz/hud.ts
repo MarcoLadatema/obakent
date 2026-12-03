@@ -18,6 +18,17 @@ import { KAYNAK_MİKTARI, type KaroKonumu } from "../dünya/harita";
 import { KAYNAĞIN_CİNSİ, KAYNAK_CİNSLERİ, type KaynakCinsi, type Maliyet } from "../ekonomi/kaynak";
 import { tarladakiKöylü } from "../ekonomi/toplama";
 import type { Hayvan } from "../doğa/hayvan";
+import { elçiSayısı } from "../köyler/elçi";
+import {
+  ELE_GEÇİRME_SÜRESİ,
+  ELE_GEÇİRME_YARIÇAPI,
+  GELİR_ARALIĞI,
+  HEDİYE_BEDELİ,
+  KÖY_DİRENİŞİ,
+  KÖY_GELİRİ,
+  KÖY_NÜFUSU,
+  type Köy,
+} from "../köyler/köy";
 import type { Seçim } from "../girdi/seçimDenetleyici";
 import type { Oyun } from "../oyun/oyun";
 import type { Zorluk } from "../yapayZekâ/zorluk";
@@ -31,6 +42,7 @@ import {
   KAYNAK_SİMGELERİ,
   KÖYLÜ_SİMGESİ,
   KÖPRÜ_SİMGESİ,
+  KÖY_SİMGESİ,
   NÜFUS_SİMGESİ,
 } from "./simgeler";
 
@@ -108,7 +120,8 @@ type KöylüDurumu =
   | "onarmayaGidiyor"
   | "onarıyor"
   | "köprüyeGidiyor"
-  | "köprüKuruyor";
+  | "köprüKuruyor"
+  | "elçi";
 
 type SayaçAdı = KaynakCinsi | "nüfus" | "bölge";
 
@@ -140,9 +153,10 @@ export class Hud {
     kaynak: KaroKonumu | null;
     hayvan: Hayvan | null;
     geçit: Geçit | null;
+    köy: Köy | null;
     boyut: number;
     yer: BinaTürü | null;
-  } = { bina: null, kaynak: null, hayvan: null, geçit: null, boyut: -1, yer: null };
+  } = { bina: null, kaynak: null, hayvan: null, geçit: null, köy: null, boyut: -1, yer: null };
 
   constructor(
     private readonly çevirmen: Çevirmen,
@@ -294,6 +308,7 @@ export class Hud {
       iz.kaynak !== seçim.kaynak ||
       iz.hayvan !== seçim.hayvan ||
       iz.geçit !== seçim.geçit ||
+      iz.köy !== seçim.köy ||
       iz.boyut !== seçim.birimler.size ||
       iz.yer !== yerleştirilen;
     const şimdi = performance.now();
@@ -302,6 +317,7 @@ export class Hud {
       iz.kaynak = seçim.kaynak;
       iz.hayvan = seçim.hayvan;
       iz.geçit = seçim.geçit;
+      iz.köy = seçim.köy;
       iz.boyut = seçim.birimler.size;
       iz.yer = yerleştirilen;
       this.sonPanelDenetimi = şimdi;
@@ -333,6 +349,10 @@ export class Hud {
     if (!this.ilerlemeÇubuğu) return;
     if (seçim.geçit) {
       this.oranıYaz(seçim.geçit.ilerleme);
+      return;
+    }
+    if (seçim.köy) {
+      this.oranıYaz(seçim.köy.eleGeçirme);
       return;
     }
     if (!bina) return;
@@ -386,6 +406,12 @@ export class Hud {
 
   /** Panelin görünen içeriğini belirleyen her şey; değişmedikçe panel yeniden kurulmaz. */
   private imza(seçim: Seçim): string {
+    if (seçim.köy) {
+      const k = seçim.köy;
+      const elçi = elçiSayısı(this.oyun.birimler, k, 0);
+      const bağlılık = `${Math.round(k.bağlılık[0] * 100)},${Math.round(k.bağlılık[1] * 100)}`;
+      return `köy:${k.kimlik}:${k.sahip}:${k.teslim}:${Math.ceil(k.direniş)}:${bağlılık}:${k.eleGeçiren}:${this.köyÇekişmeliMi(k)}:${elçi}:${this.elçiKaynakYok(k)}:${this.karşılarMı(HEDİYE_BEDELİ)}`;
+    }
     if (seçim.geçit) {
       const g = seçim.geçit;
       const kuran = köprüKuranSayısı(this.oyun.birimler, g);
@@ -432,6 +458,7 @@ export class Hud {
 
   private panelİçeriği(seçim: Seçim): Node[] {
     if (seçim.geçit) return this.geçitPaneli(seçim.geçit);
+    if (seçim.köy) return this.köyPaneli(seçim.köy);
     if (seçim.hayvan) return this.hayvanPaneli(seçim.hayvan);
     if (seçim.kaynak) return this.kaynakPaneli(seçim.kaynak);
     if (seçim.bina) {
@@ -559,6 +586,7 @@ export class Hud {
       onarıyor: "durum.onarıyor",
       köprüyeGidiyor: "durum.köprüyeGidiyor",
       köprüKuruyor: "durum.köprüKuruyor",
+      elçi: "durum.elçi",
     };
     const satır = yap("div", "panel-satır");
     satır.append(yap("span", "panel-durum", this.çevirmen.cümle(metinler[durum], değişkenler)));
@@ -815,6 +843,106 @@ export class Hud {
           ? yap("p", "panel-not", this.çevirmen.metin("temel.kuran", { adet: kuran }))
           : yap("p", "panel-not uyarı-notu", this.çevirmen.metin("geçit.kuranYok"));
     return [başlık, satır, not];
+  }
+
+  /**
+   * Seçilen köy: kimin olduğu, direnişi, hediyelerle kazanılan bağlılık,
+   * teslim olmuşsa ele geçirme ilerlemesi ve ne kazandırdığı.
+   */
+  private köyPaneli(k: Köy): Node[] {
+    const m = (anahtar: MetinAnahtarı, değişkenler?: Record<string, string | number>) =>
+      this.çevirmen.metin(anahtar, değişkenler);
+    const ad = k.sahip === null ? "köy.tarafsız" : k.sahip === 0 ? "köy.senin" : "köy.rakibin";
+    const başlık = this.başlık(KÖY_SİMGESİ, m(ad));
+    const satır = yap("div", "panel-satır");
+    const kazanç = yap(
+      "p",
+      "panel-not",
+      m("köy.kazançNotu", {
+        süre: GELİR_ARALIĞI,
+        yiyecek: KÖY_GELİRİ.yiyecek ?? 0,
+        altın: KÖY_GELİRİ.altın ?? 0,
+        nüfus: KÖY_NÜFUSU,
+      }),
+    );
+
+    if (k.teslim) {
+      const çubukKabı = yap("span", "temel-ilerleme");
+      const çubuk = yap("span", "ilerleme");
+      çubukKabı.append(çubuk);
+      this.ilerlemeÇubuğu = çubuk;
+      const yüzde = yap("span", "yüzde", `%${Math.floor(k.eleGeçirme * 100)}`);
+      this.yüzdeYazısı = yüzde;
+      const durum = this.köyÇekişmeliMi(k)
+        ? "köy.çekişmeli"
+        : k.eleGeçiren === 0
+          ? "köy.eleGeçiriyorsun"
+          : k.eleGeçiren === 1
+            ? "köy.rakipEleGeçiriyor"
+            : "köy.teslim";
+      satır.append(yap("span", "panel-durum", m(durum)), çubukKabı, yüzde);
+      return [
+        başlık,
+        satır,
+        yap("p", "panel-not", m("köy.teslimNotu", { süre: ELE_GEÇİRME_SÜRESİ })),
+      ];
+    }
+
+    satır.append(
+      this.rozet("", m("köy.direniş", { can: Math.ceil(k.direniş), toplam: KÖY_DİRENİŞİ })),
+    );
+    if (k.sahip !== null) {
+      const not = k.sahip === 1 ? [yap("p", "panel-not", m("köy.rakibinNotu"))] : [];
+      return [başlık, satır, kazanç, ...not];
+    }
+
+    satır.append(this.rozet("", m("köy.bağlılık", { oran: Math.round(k.bağlılık[0] * 100) })));
+    if (k.bağlılık[1] > 0) {
+      satır.append(
+        this.rozet("", m("köy.rakipBağlılığı", { oran: Math.round(k.bağlılık[1] * 100) })),
+      );
+    }
+    const hediye = yap("div", "panel-satır");
+    hediye.append(yap("span", "panel-durum", m("köy.hediye")));
+    for (const cins of KAYNAK_CİNSLERİ) {
+      const miktar = HEDİYE_BEDELİ[cins];
+      if (miktar) {
+        hediye.append(this.rozet(KAYNAK_SİMGELERİ[cins], String(miktar), m(`kaynak.${cins}`)));
+      }
+    }
+    const elçi = elçiSayısı(this.oyun.birimler, k, 0);
+    const notlar: Node[] = [];
+    if (elçi > 0) {
+      notlar.push(
+        this.elçiKaynakYok(k)
+          ? yap("p", "panel-not uyarı-notu", m("köy.kaynakYok"))
+          : yap("p", "panel-not", m("köy.elçi", { adet: elçi })),
+      );
+    } else notlar.push(yap("p", "panel-not", m("köy.tarafsızNotu")));
+    return [başlık, satır, hediye, ...notlar, kazanç];
+  }
+
+  /** Teslim olmuş köyün çevresinde iki tarafın da askeri var mı? */
+  private köyÇekişmeliMi(k: Köy): boolean {
+    if (!k.teslim) return false;
+    let birinci = false;
+    let ikinci = false;
+    for (const b of this.oyun.birimler) {
+      if (b.tür === "köylü" || k.uzaklık(b) > ELE_GEÇİRME_YARIÇAPI) continue;
+      if (b.takım === 0) birinci = true;
+      else ikinci = true;
+    }
+    return birinci && ikinci;
+  }
+
+  /** Oyuncunun bu köydeki elçilerinden biri hazine yetmediği için bekliyor mu? */
+  private elçiKaynakYok(k: Köy): boolean {
+    for (const b of this.oyun.birimler) {
+      if (b.takım === 0 && b.görev?.tür === "elçi" && b.görev.köy === k && b.görev.kaynakYok) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /** Seçilen hayvan: canı ya da leşte kalan yiyecek ve onu avlayan köylü sayısı. */
@@ -1156,6 +1284,7 @@ function köylüDurumu(b: Birim): KöylüDurumu {
   if (b.görev?.tür === "köprü") {
     return b.görev.aşama === "kuruyor" ? "köprüKuruyor" : "köprüyeGidiyor";
   }
+  if (b.görev?.tür === "elçi") return "elçi";
   if (b.görev) {
     if (b.görev.aşama === "topluyor") return "topluyor";
     if (b.görev.aşama === "bırakmayaGidiyor") return "taşıyor";
@@ -1169,6 +1298,7 @@ function görevAdı(b: Birim): string {
   if (b.görev?.tür === "toplama") return b.görev.cins;
   if (b.görev?.tür === "kurma") return `${b.görev.bina.tür}${b.görev.bina.kimlik}`;
   if (b.görev?.tür === "köprü") return `köprü${b.görev.geçit.kimlik}`;
+  if (b.görev?.tür === "elçi") return `köy${b.görev.köy.kimlik}`;
   if (b.görev?.tür === "saldırı") return b.görev.aşama;
   return b.görev?.tür ?? "";
 }

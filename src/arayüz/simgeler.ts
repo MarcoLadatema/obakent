@@ -207,3 +207,13 @@ export const KÖPRÜ_SİMGESİ = çerçeve(
    <path d="M1.5 8.5h17v3.2h-2.3a6.2 4.2 0 0 0-12.4 0H1.5Z" fill="#9a6440"/>
    <rect x="1.5" y="6.5" width="17" height="1.6" rx=".8" fill="#c48a5c"/>`,
 );
+
+/** Tarafsız köy: iki ev ve bir bayrak. */
+export const KÖY_SİMGESİ = çerçeve(
+  `<path d="M1.5 12 6 8l4.5 4v5.5h-9Z" fill="#c9a46a"/>
+   <path d="M1 12.4 6 7.6l5 4.8" stroke="#9a4b32" stroke-width="1.6" fill="none"/>
+   <path d="M9.5 14 13.5 10.5 17.5 14v3.5h-8Z" fill="#d8b77e"/>
+   <path d="M9 14.4l4.5-4.2 4.5 4.2" stroke="#9a4b32" stroke-width="1.6" fill="none"/>
+   <rect x="15.2" y="2" width="1.2" height="8" fill="#6b4a32"/>
+   <path d="M16.4 2.5h3l-1 1.6 1 1.6h-3Z" fill="#f2f2f2"/>`,
+);

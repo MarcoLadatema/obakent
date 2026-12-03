@@ -2,6 +2,7 @@ import { Gürültü } from "../çekirdek/gürültü";
 import { Rastgele } from "../çekirdek/rastgele";
 import { bölgeleriÜret } from "./bölgeÜreteci";
 import { Harita, type KaroKonumu, type KaynakTürü } from "./harita";
+import { köyleriYerleştir, köylerUlaşılabilirMi } from "./köyÜreteci";
 import { geçitlerUlaşılabilirMi, nehriÜret } from "./nehirÜreteci";
 
 export interface HaritaAyarları {
@@ -31,15 +32,23 @@ const ÇİMEN_BASAMAĞI = 0.08;
  * Tohumdan oynanabilir bir harita üretir.
  *
  * Aynı tohum her zaman aynı haritayı verir. Üretilen harita iki başlangıç
- * noktası arasında yürünebilir bir yol taşımıyorsa ya da bir geçidin ucu
- * kapalı kalıyorsa sonraki tohum denenir; döndürülen haritanın `tohum`
+ * noktası arasında yürünebilir bir yol taşımıyorsa, bir geçidin ucu
+ * kapalı kalıyorsa ya da dört köy konamıyorsa sonraki tohum denenir; döndürülen haritanın `tohum`
  * alanı fiilen kullanılan tohumdur.
  */
 export function haritaÜret(tohum: number, ayarlar: HaritaAyarları = VARSAYILAN_AYARLAR): Harita {
   for (let deneme = 0; deneme < EN_FAZLA_DENEME; deneme++) {
     const harita = tekHaritaÜret(tohum + deneme, ayarlar);
     const [a, b] = harita.başlangıçNoktaları;
-    if (a && b && ulaşılabilirMi(harita, a, b) && geçitlerUlaşılabilirMi(harita, a)) return harita;
+    if (
+      a &&
+      b &&
+      ulaşılabilirMi(harita, a, b) &&
+      geçitlerUlaşılabilirMi(harita, a) &&
+      köylerUlaşılabilirMi(harita, a)
+    ) {
+      return harita;
+    }
   }
   throw new Error(`${tohum} tohumundan oynanabilir harita üretilemedi.`);
 }
@@ -126,6 +135,9 @@ function tekHaritaÜret(tohum: number, { genişlik, derinlik }: HaritaAyarları)
     kaynakKoy(harita, b.x - dx, b.z - dz, tür);
   }
 
+  // 3b) Tarafsız köyler; kendi rastgele üretecini kullanır.
+  köyleriYerleştir(harita, tohum);
+
   // 4) Bölgeler.
   bölgeleriÜret(harita);
 
@@ -151,6 +163,8 @@ function hayvanlarıYerleştir(harita: Harita, rastgele: Rastgele): void {
     }
     if (açık < 7) return false;
     for (const y of harita.hayvanYerleri) if (uzaklık(y, k) < 6) return false;
+    // Köyün içinde ve dibinde hayvan otlamaz.
+    for (const y of harita.köyYerleri) if (uzaklık({ x: y.x + 2, z: y.z + 2 }, k) < 7) return false;
     return true;
   };
   const çiftKoy = (tür: "geyik" | "domuz", adet: number, aday: () => KaroKonumu | null): void => {

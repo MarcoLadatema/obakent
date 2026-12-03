@@ -5,6 +5,7 @@ import type { Birim } from "../birimler/birim";
 import type { Geçit } from "../dünya/geçit";
 import type { KaroKonumu } from "../dünya/harita";
 import type { Hayvan } from "../doğa/hayvan";
+import type { Köy } from "../köyler/köy";
 import type { KöprüSonucu, Oyun } from "../oyun/oyun";
 
 /** Oyuncuya söylenen köprü sorunları; öbür sonuçlar komutu sessizce geçersiz kılar. */
@@ -28,7 +29,7 @@ const KAYNAK_TIKLAMA_YARIÇAPI = 30;
 
 /**
  * Oyuncunun o an seçtiği şey: bir grup birim, tek bir bina ya da incelenen
- * tek bir kaynak, hayvan ya da geçit. Aynı anda yalnızca biri doludur.
+ * tek bir kaynak, hayvan, geçit ya da köy. Aynı anda yalnızca biri doludur.
  */
 export interface Seçim {
   readonly birimler: ReadonlySet<Birim>;
@@ -38,6 +39,8 @@ export interface Seçim {
   readonly hayvan: Hayvan | null;
   /** İncelenen köprü yeri, köprü ya da sığ geçit. */
   readonly geçit: Geçit | null;
+  /** İncelenen tarafsız ya da ele geçirilmiş köy. */
+  readonly köy: Köy | null;
 }
 
 /**
@@ -54,13 +57,22 @@ export class SeçimDenetleyici {
   private seçiliKaynak: KaroKonumu | null = null;
   private seçiliHayvan: Hayvan | null = null;
   private seçiliGeçit: Geçit | null = null;
+  private seçiliKöy: Köy | null = null;
   private readonly seçimNesnesi: {
     birimler: ReadonlySet<Birim>;
     bina: Bina | null;
     kaynak: KaroKonumu | null;
     hayvan: Hayvan | null;
     geçit: Geçit | null;
-  } = { birimler: this.seçiliBirimler, bina: null, kaynak: null, hayvan: null, geçit: null };
+    köy: Köy | null;
+  } = {
+    birimler: this.seçiliBirimler,
+    bina: null,
+    kaynak: null,
+    hayvan: null,
+    geçit: null,
+    köy: null,
+  };
   private başlangıç: { x: number; y: number } | null = null;
   private sürükleniyor = false;
   private sonTıklama = { zaman: 0, birim: null as Birim | null };
@@ -97,6 +109,7 @@ export class SeçimDenetleyici {
     this.seçimNesnesi.kaynak = this.seçiliKaynak;
     this.seçimNesnesi.hayvan = this.seçiliHayvan;
     this.seçimNesnesi.geçit = this.seçiliGeçit;
+    this.seçimNesnesi.köy = this.seçiliKöy;
     return this.seçimNesnesi;
   }
 
@@ -106,6 +119,7 @@ export class SeçimDenetleyici {
     this.seçiliKaynak = null;
     this.seçiliHayvan = null;
     this.seçiliGeçit = null;
+    this.seçiliKöy = null;
     for (const b of birimler) this.seçiliBirimler.add(b);
   }
 
@@ -114,6 +128,7 @@ export class SeçimDenetleyici {
     this.seçiliKaynak = null;
     this.seçiliHayvan = null;
     this.seçiliGeçit = null;
+    this.seçiliKöy = null;
     this.seçiliBina = bina;
   }
 
@@ -122,6 +137,7 @@ export class SeçimDenetleyici {
     this.seçiliBina = null;
     this.seçiliHayvan = null;
     this.seçiliGeçit = null;
+    this.seçiliKöy = null;
     this.seçiliKaynak = { ...karo };
   }
 
@@ -130,6 +146,7 @@ export class SeçimDenetleyici {
     this.seçiliBina = null;
     this.seçiliKaynak = null;
     this.seçiliGeçit = null;
+    this.seçiliKöy = null;
     this.seçiliHayvan = hayvan;
   }
 
@@ -138,7 +155,17 @@ export class SeçimDenetleyici {
     this.seçiliBina = null;
     this.seçiliKaynak = null;
     this.seçiliHayvan = null;
+    this.seçiliKöy = null;
     this.seçiliGeçit = geçit;
+  }
+
+  köySeç(köy: Köy): void {
+    this.seçiliBirimler.clear();
+    this.seçiliBina = null;
+    this.seçiliKaynak = null;
+    this.seçiliHayvan = null;
+    this.seçiliGeçit = null;
+    this.seçiliKöy = köy;
   }
 
   temizle(): void {
@@ -219,6 +246,11 @@ export class SeçimDenetleyici {
       this.binaSeç(bina);
       return;
     }
+    const köy = this.tıklananKöy(ekranX, ekranY);
+    if (köy) {
+      this.köySeç(köy);
+      return;
+    }
     const kaynak = this.tıklananKaynak(ekranX, ekranY);
     if (kaynak) {
       this.kaynakSeç(kaynak);
@@ -290,6 +322,9 @@ export class SeçimDenetleyici {
       return;
     }
 
+    const köy = this.oyun.köyBul(harita.binaKimliği(karo.x, karo.z));
+    if (köy && this.köyKomutu(birimler, köy)) return;
+
     // Küçük haritadan komutta hayvan zemin noktasının yakınında aranır.
     const hayvan = this.yakındakiHayvan(nokta.x, nokta.z);
     if (hayvan && this.avla(hayvan)) return;
@@ -347,6 +382,32 @@ export class SeçimDenetleyici {
       }
     }
     if (this.oyun.yürüt(birimler, karo) > 0) this.işaret.göster(nokta.x, y, nokta.z, YÜRÜ_RENGİ);
+  }
+
+  /**
+   * Köye sağ tık: askerler kendi tarafının olmayan köye saldırır, köylüler
+   * tarafsız köye elçi olarak gider. Teslim olmuş köye gidenler yanına yürür.
+   */
+  private köyKomutu(birimler: Birim[], köy: Köy): boolean {
+    const { harita } = this.oyun;
+    const m = köy.merkez;
+    const y = harita.zeminYüksekliği(m.x, m.z);
+    let verildi = false;
+    if (köy.sahip !== 0 && !köy.teslim) {
+      const askerler = birimler.filter((b) => b.tür !== "köylü");
+      if (askerler.length > 0 && this.oyun.saldırtGönder(askerler, köy) > 0) {
+        this.işaret.göster(m.x, y, m.z, SALDIRI_RENGİ);
+        verildi = true;
+      }
+    }
+    if (köy.sahip === null && !köy.teslim) {
+      const köylüler = birimler.filter((b) => b.tür === "köylü");
+      if (köylüler.length > 0 && this.oyun.elçiGönder(köylüler, köy) > 0) {
+        if (!verildi) this.işaret.göster(m.x, y, m.z, İŞ_RENGİ);
+        verildi = true;
+      }
+    }
+    return verildi;
   }
 
   /**
@@ -525,6 +586,13 @@ export class SeçimDenetleyici {
     if (!nokta) return null;
     const karo = this.oyun.harita.karoBul(nokta.x, nokta.z);
     return this.oyun.binaBul(this.oyun.harita.binaKimliği(karo.x, karo.z));
+  }
+
+  private tıklananKöy(ekranX: number, ekranY: number): Köy | null {
+    const nokta = this.zemindekiNokta(ekranX, ekranY);
+    if (!nokta) return null;
+    const karo = this.oyun.harita.karoBul(nokta.x, nokta.z);
+    return this.oyun.köyBul(this.oyun.harita.binaKimliği(karo.x, karo.z));
   }
 
   private ekrandakiler(x1: number, y1: number, x2: number, y2: number): Birim[] {

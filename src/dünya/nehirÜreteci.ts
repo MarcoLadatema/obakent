@@ -189,11 +189,10 @@ function geçidiYerleştir(harita: Harita, nehir: Uint8Array, temiz: Uint8Array,
 }
 
 /**
- * Bütün geçitlerin iki ucu da başlangıçtan yürünerek varılabilir mi?
- * Köprü yerleri kurulmuş sayılır. Geçidin bir ucu göl ya da ormanla
- * kapalı kalırsa harita reddedilir.
+ * Başlangıçtan yürünerek varılan karolar (1); köprü yerleri kurulmuş sayılır.
+ * Harita kabul edilirken geçitlerin ve köylerin çevresi buna bakılarak denetlenir.
  */
-export function geçitlerUlaşılabilirMi(harita: Harita, başlangıç: KaroKonumu): boolean {
+export function ulaşılanKarolar(harita: Harita, başlangıç: KaroKonumu): Uint8Array {
   const açılan: number[] = [];
   for (const g of harita.geçitler) {
     if (g.açık) continue;
@@ -228,7 +227,16 @@ export function geçitlerUlaşılabilirMi(harita: Harita, başlangıç: KaroKonu
     }
   }
   for (const i of açılan) harita.köprülü[i] = 0;
+  return ulaşılan;
+}
 
+/**
+ * Bütün geçitlerin iki ucu da başlangıçtan yürünerek varılabilir mi?
+ * Köprü yerleri kurulmuş sayılır. Geçidin bir ucu göl ya da ormanla
+ * kapalı kalırsa harita reddedilir.
+ */
+export function geçitlerUlaşılabilirMi(harita: Harita, başlangıç: KaroKonumu): boolean {
+  const ulaşılan = ulaşılanKarolar(harita, başlangıç);
   return harita.geçitler.every((g) => {
     const uçlar = g.uçKaroları();
     const yarı = uçlar.length / 2;

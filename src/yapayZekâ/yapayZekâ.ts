@@ -10,6 +10,7 @@ import { KAYNAĞIN_CİNSİ, KAYNAK_CİNSLERİ, type KaynakCinsi, type Maliyet } 
 import { tarladakiKöylü, toplamaGörevi } from "../ekonomi/toplama";
 import type { Oyun } from "../oyun/oyun";
 import type { Hayvan } from "../doğa/hayvan";
+import { ELE_GEÇİRME_YARIÇAPI, type Köy } from "../köyler/köy";
 import { KöprüÖlçümü, type UzaklıkAlanı } from "./köprüÖlçümü";
 import { ZORLUK_AYARLARI, type Zorluk, type ZorlukAyarı } from "./zorluk";
 
@@ -97,6 +98,11 @@ const YAYILMA_HEDEFİ = 2;
 const TOPLAMA_HEDEFİ = 2;
 /** Toplama yollarının kaynak noktaları bu boyda hücrelere yuvarlanır (karo). */
 const TOPLAMA_HÜCRESİ = 6;
+/** Elçi yollamak için hazinede bundan fazlası olmalı. */
+const ELÇİ_YİYECEĞİ = 400;
+const ELÇİ_ALTINI = 150;
+/** Kendi teslim olmuş köyünü kurtarmaya giden en fazla asker. */
+const KÖY_KURTARICI = 6;
 /** Kaleden üretilecek en fazla mancınık. */
 const MANCINIK_SINIRI = 2;
 
@@ -116,6 +122,8 @@ interface Durum {
   düşmanBinaları: Bina[];
   /** Binalarımıza tehdit yarıçapından yakın düşmanlar. */
   saldırganlar: Birim[];
+  /** Oyuncunun kazanç sağlayan köyleri: saldırı dalgasının hedeflerinden. */
+  düşmanKöyleri: Köy[];
 }
 
 /**
@@ -184,6 +192,7 @@ export class YapayZekâ {
     this.saldır(d);
     this.onar(d);
     this.köprüleriYönet(d);
+    this.köyleriYönet(d);
   }
 
   private durumuTopla(): Durum {
@@ -199,7 +208,11 @@ export class YapayZekâ {
       düşmanlar: [],
       düşmanBinaları: [],
       saldırganlar: [],
+      düşmanKöyleri: [],
     };
+    if (this.ayar.köyleİlgilenir) {
+      for (const k of oyun.köyler) if (k.işliyor && k.sahip !== takım) d.düşmanKöyleri.push(k);
+    }
     for (const b of oyun.binalar) {
       if (b.takım !== takım) {
         d.düşmanBinaları.push(b);
@@ -221,8 +234,14 @@ export class YapayZekâ {
       }
       if (b.tür !== "köylü" || b.görev?.tür === "saldırı") d.düşmanlar.push(b);
     }
+    const köylerimiz = oyun.köyler.filter((k) => k.sahip === takım && !k.teslim);
     for (const düşman of d.düşmanlar) {
-      if (d.binalar.some((b) => b.uzaklık(düşman) <= TEHDİT_YARIÇAPI)) d.saldırganlar.push(düşman);
+      if (
+        d.binalar.some((b) => b.uzaklık(düşman) <= TEHDİT_YARIÇAPI) ||
+        köylerimiz.some((k) => k.uzaklık(düşman) <= TEHDİT_YARIÇAPI)
+      ) {
+        d.saldırganlar.push(düşman);
+      }
     }
     for (const b of this.saldıranlar) if (!b.canlı) this.saldıranlar.delete(b);
     return d;
@@ -777,11 +796,16 @@ export class YapayZekâ {
         continue;
       }
       if (görev?.tür === "saldırı" || asker.hareketEdiyorMu) continue;
+      // Teslim olmuş köyün yanındaki asker, köy alınana kadar orada kalır.
+      if (this.alınacakKöyYakınında(asker)) continue;
       if (yan && this.ölçüm.yaka(asker) === evYakası) {
         geçecekler.push(asker);
         continue;
       }
-      const hedef = enYakın(d.düşmanBinaları, asker) ?? enYakın(d.düşmanlar, asker);
+      const bina = enYakın(d.düşmanBinaları, asker);
+      const köy = enYakın(d.düşmanKöyleri, asker);
+      const köyYakın = köy && (!bina || köy.uzaklık(asker) < bina.uzaklık(asker));
+      const hedef = (köyYakın ? köy : bina) ?? enYakın(d.düşmanlar, asker);
       const birimHedef = hedef ?? enYakınBirim(oyun.birimler, asker, this.takım);
       if (birimHedef) oyun.saldırtGönder([asker], birimHedef);
     }
@@ -789,6 +813,63 @@ export class YapayZekâ {
       const karşı = this.karşıUç(yan, evYakası);
       if (karşı) oyun.yürüt(geçecekler, karşı);
     }
+  }
+
+  // ---------------------------------------------------------------- köyler
+
+  /**
+   * Normal ve Zor: Tunç Çağı'ndan sonra, kaynak bolsa kendi yakasındaki
+   * tarafsız bir köye elçi yollar; teslim olmuş kendi köyüne evdeki askerleri
+   * gönderir.
+   */
+  private köyleriYönet(d: Durum): void {
+    if (!this.ayar.köyleİlgilenir) return;
+    this.köyüKurtar(d);
+    const { oyun, takım } = this;
+    const ana = d.obalar[0];
+    if (!ana || oyun.çağ(takım) < 1) return;
+    if (d.köylüler.some((k) => k.görev?.tür === "elçi")) return;
+    const hazine = oyun.hazine(takım);
+    if (hazine.miktar("yiyecek") < ELÇİ_YİYECEĞİ || hazine.miktar("altın") < ELÇİ_ALTINI) return;
+    const yaka = this.ölçüm.yaka(ana.merkez);
+    let hedef: Köy | null = null;
+    let enAz = Infinity;
+    for (const k of oyun.köyler) {
+      if (k.sahip !== null || k.teslim || this.ölçüm.yaka(k.merkez) !== yaka) continue;
+      const u = k.uzaklık(ana.merkez);
+      if (u < enAz) {
+        hedef = k;
+        enAz = u;
+      }
+    }
+    if (!hedef) return;
+    const [elçi] = this.yakınKöylüler(d, hedef.merkez, 1);
+    if (elçi) oyun.elçiGönder([elçi], hedef);
+  }
+
+  /** Teslim olmuş kendi köyünü rakip almadan önce evdeki askerlerle geri alır. */
+  private köyüKurtar(d: Durum): void {
+    const { oyun, takım } = this;
+    for (const k of oyun.köyler) {
+      if (!k.teslim || k.öncekiSahip !== takım || k.eleGeçiren === takım) continue;
+      let giden = 0;
+      for (const a of d.askerler) if (k.uzaklık(a) <= ELE_GEÇİRME_YARIÇAPI) giden++;
+      const evdekiler = d.askerler
+        .filter((a) => !this.saldıranlar.has(a) && a.görev === null && this.evdeMi(d, a))
+        .sort((a, b) => k.uzaklık(a) - k.uzaklık(b))
+        .slice(0, Math.max(0, KÖY_KURTARICI - giden));
+      if (evdekiler.length === 0) continue;
+      const [yer] = k.çevreKaroları(oyun.harita, evdekiler[0]!);
+      if (yer) oyun.yürüt(evdekiler, yer);
+    }
+  }
+
+  /** Asker, alınmayı bekleyen (bizim almadığımız) teslim olmuş bir köyün yanında mı? */
+  private alınacakKöyYakınında(asker: Birim): boolean {
+    for (const k of this.oyun.köyler) {
+      if (k.teslim && k.uzaklık(asker) <= ELE_GEÇİRME_YARIÇAPI) return true;
+    }
+    return false;
   }
 
   /** Geçidin, verilen yakanın karşısında kalan ucundaki, yürünebilir ve ortaya en yakın karo. */
@@ -1148,7 +1229,7 @@ function merkezKaro(bina: Bina): KaroKonumu {
 }
 
 /** Listeden noktaya en yakın olanı; `yarıçap` verilirse yalnızca onun içinde. */
-function enYakın<T extends Birim | Bina>(
+function enYakın<T extends Birim | Bina | Köy>(
   liste: readonly T[],
   nokta: { x: number; z: number },
   yarıçap = Infinity,

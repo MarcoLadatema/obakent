@@ -60,6 +60,8 @@ export class Harita {
   readonly hayvanYerleri: HayvanYeri[] = [];
   /** Nehrin geçitleri: taş köprü, sığ geçitler ve köprü yerleri. */
   readonly geçitler: Geçit[] = [];
+  /** Tarafsız köylerin sol alt köşeleri; oyun bunlardan köyleri kurar. */
+  readonly köyYerleri: KaroKonumu[] = [];
   /** Karo açık bir köprünün altındaysa 1; su olsa da yürünebilir. */
   readonly köprülü: Uint8Array;
   /** Karonun nehrin hangi yakasında olduğu (0 ya da 1); nehirsiz haritada hep 0. */
