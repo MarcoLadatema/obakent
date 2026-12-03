@@ -7,7 +7,7 @@ import {
 } from "../binalar/bina";
 import { hasarlıMı, kuranSayısı } from "../binalar/kurma";
 import { köprüKuranSayısı } from "../binalar/köprüKurma";
-import { KÖPRÜ_BEDELİ, type Geçit } from "../dünya/geçit";
+import { KÖPRÜ_BEDELİ, KÖPRÜ_CANI, type Geçit } from "../dünya/geçit";
 import type { İşTürü, Üretim } from "../binalar/bina";
 import { ÇAĞ_ANAHTARLARI, ÇAĞ_ATLAMA, sonrakiÇağ, type Çağ } from "../çağlar/çağ";
 import { GELİŞTİRMELER, GELİŞTİRME_BİLGİSİ, type GeliştirmeAdı } from "../çağlar/geliştirme";
@@ -389,7 +389,8 @@ export class Hud {
     if (seçim.geçit) {
       const g = seçim.geçit;
       const kuran = köprüKuranSayısı(this.oyun.birimler, g);
-      return `geçit:${g.kimlik}:${g.durum}:${g.takım}:${kuran}:${this.oyun.hazine(0).karşılarMı({ odun: KÖPRÜ_BEDELİ })}`;
+      const can = g.yıkılabilir ? Math.ceil(g.can) : 0;
+      return `geçit:${g.kimlik}:${g.durum}:${g.takım}:${kuran}:${can}:${this.oyun.hazine(0).karşılarMı({ odun: KÖPRÜ_BEDELİ })}`;
     }
     if (seçim.hayvan) {
       const h = seçim.hayvan;
@@ -760,15 +761,33 @@ export class Hud {
     ];
   }
 
-  /** Seçilen geçit: ne olduğu; köprü yeriyse bedeli, kurulma ilerlemesi ve kuranlar. */
+  /**
+   * Seçilen geçit: ne olduğu; köprü yeriyse bedeli, kurulma ilerlemesi ve
+   * kuranlar; ahşap köprüyse canı ve kimin kurduğu.
+   */
   private geçitPaneli(g: Geçit): Node[] {
     const başlık = this.başlık(KÖPRÜ_SİMGESİ, this.çevirmen.metin(`geçit.${g.tür}`));
     const satır = yap("div", "panel-satır");
-    if (g.tür !== "köprüYeri" || g.durum === "bitti") {
+    if (g.tür !== "köprüYeri") {
       const açıklama = g.tür === "sığ" ? "geçit.sığNotu" : "geçit.köprüNotu";
       satır.append(yap("span", "panel-durum", this.çevirmen.metin(açıklama)));
-      const ad = g.tür === "köprüYeri" ? this.çevirmen.metin("geçit.ahşapKöprü") : null;
-      return ad ? [this.başlık(KÖPRÜ_SİMGESİ, ad), satır] : [başlık, satır];
+      return [başlık, satır];
+    }
+    if (g.durum === "bitti") {
+      // Ahşap köprü: kimin kurduğu ve canı; rakibin köprüsü askerle yıkılabilir.
+      satır.append(
+        this.rozet(
+          "",
+          this.çevirmen.metin("geçit.can", { can: Math.ceil(g.can), toplam: KÖPRÜ_CANI }),
+        ),
+        yap("span", "panel-durum", this.çevirmen.metin("geçit.ahşapNotu")),
+      );
+      const kimin = g.takım === 0 ? "geçit.seninKöprün" : "geçit.rakibinKöprüsü";
+      return [
+        this.başlık(KÖPRÜ_SİMGESİ, this.çevirmen.metin("geçit.ahşapKöprü")),
+        satır,
+        yap("p", "panel-not", this.çevirmen.metin(kimin)),
+      ];
     }
     if (g.durum === "boş") {
       satır.append(

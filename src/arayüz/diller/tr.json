@@ -225,6 +225,10 @@
   "geçit.kurmaNotu": "Kurmak için köylü seç ve buraya sağ tıkla. Biten köprüyü herkes kullanır.",
   "geçit.kuranYok": "Kuran yok. Köylü seç ve köprü yerine sağ tıkla.",
   "geçit.rakipKuruyor": "Bu köprüyü rakip kuruyor.",
+  "geçit.can": "Can {can}/{toplam}",
+  "geçit.ahşapNotu": "Herkes geçebilir. Askerler yıkabilir.",
+  "geçit.seninKöprün": "Bu köprüyü sen kurdun.",
+  "geçit.rakibinKöprüsü": "Bu köprüyü rakip kurdu. Asker seç ve köprüye sağ tıkla: askerler köprüyü yıkar.",
   "uyarı.köprü.kaynakYetersiz": "Köprü için yeterli odun yok",
   "uyarı.köprü.başkasının": "Bu köprüyü rakip kuruyor"
 }

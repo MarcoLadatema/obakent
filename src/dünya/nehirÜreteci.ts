@@ -21,14 +21,16 @@ interface GeçitYeri {
 }
 
 /**
- * Merkezdeki taş köprü ve iki yanındaki geçitler. `u > 0` olanların
- * aynadaki eşi ayrıca konur; böylece iki taraf eşit uzaklıkta geçit bulur.
+ * Merkezdeki taş köprü, nehrin uçlarındaki sığ geçit ve aradaki köprü yerleri.
+ * `u > 0` olanların aynadaki eşi ayrıca konur; böylece iki taraf eşit uzaklıkta
+ * geçit bulur. Sığ geçit üslerden uzaktır: kısa yol ya ortadan ya da kurulan
+ * bir köprüden geçer.
  */
 const GEÇİT_YERLERİ: readonly GeçitYeri[] = [
   { tür: "taşKöprü", u: 0, genişlik: 2 },
-  { tür: "köprüYeri", u: 0.2, genişlik: 2 },
-  { tür: "sığ", u: 0.4, genişlik: 3 },
-  { tür: "köprüYeri", u: 0.62, genişlik: 2 },
+  { tür: "köprüYeri", u: 0.24, genişlik: 2 },
+  { tür: "köprüYeri", u: 0.5, genişlik: 2 },
+  { tür: "sığ", u: 0.76, genişlik: 3 },
 ];
 
 /**

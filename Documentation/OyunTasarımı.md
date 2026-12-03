@@ -237,10 +237,11 @@ Tek bir koşul vardır, rakibi yok etmek: bütün binaları (temeller dahil) yı
 ### Nehir ve geçitler
 
 - **Nehir:** her haritada bir nehir, iki başlangıcın arasından geçerek haritayı çaprazlama ikiye böler. Kıvrımlıdır, 3–4 karo genişliktedir, kıyıları kumdur ve haritanın merkezine göre ayna simetriklidir; iki başlangıç nehre eşit uzaktır. Nehir suyuna basılamaz. Bölgeler nehri aşmaz: her kara karosu kendi yakasındaki en yakın bölge merkezine düşer.
-- **Hazır geçitler:** ortada bir taş köprü (2 karo genişlik) ve iki yanında birer sığ geçit (3 karo genişlik). Sığ geçitte birimler %60 hızla yürür. Taş köprü ve sığ geçit maç başından açıktır, kimsenin değildir ve yıkılmaz.
-- **Köprü yerleri:** nehir boyunca, hazır geçitlerin arasında dört köprü yeri vardır (ayna simetrili iki çift). İki kıyısındaki ahşap kazıklardan tanınır. Geçitlerin çevresinde göl, ağaç ve kaynak olmaz.
-- **Köprü kurma:** köylü seçiliyken köprü yerine sağ tıklamak (dokunmatikte Emir ver ile dokunmak) köprüyü başlatır. Bedeli 150 odun, tek köylüyle 40 saniyedir; her ek köylü binalardaki gibi tek köylünün %60'ı kadar hız katar. Köylüler iki kıyıdan çalışır. Yarım köprüye yalnızca onu başlatan taraf devam eder; köprü bitince herkesindir ve yıkılmaz. Başlanan köprü iptal edilmez.
-- Köprü yerine, köprüye ya da sığ geçide sol tıklamak panelde ne olduğunu, bedelini ve kurma ilerlemesini gösterir. Küçük harita köprüleri kahverengi, sığ geçitleri açık mavi gösterir.
+- **Hazır geçitler:** ortada bir taş köprü (2 karo genişlik). Nehrin iki ucunda, üslerden uzakta birer sığ geçit (3 karo genişlik); sığ geçitte birimler %60 hızla yürür. Bu ikisi uzun bir dolambaçtır: iki yaka arasındaki kısa yol ya ortadaki taş köprüden ya da kurulan bir köprüden geçer. Taş köprü ve sığ geçit maç başından açıktır, kimsenin değildir ve yıkılmaz.
+- **Köprü yerleri:** taş köprüyle sığ geçitlerin arasında dört köprü yeri vardır (ayna simetrili iki çift). İki kıyısındaki ahşap kazıklardan tanınır. Geçitlerin çevresinde göl, ağaç ve kaynak olmaz.
+- **Köprü kurma:** köylü seçiliyken köprü yerine sağ tıklamak (dokunmatikte Emir ver ile dokunmak) köprüyü başlatır. Bedeli 150 odun, tek köylüyle 40 saniyedir; her ek köylü binalardaki gibi tek köylünün %60'ı kadar hız katar. Köylüler iki kıyıdan çalışır. Yarım köprüye yalnızca onu başlatan taraf devam eder. Başlanan köprü iptal edilmez. Biten köprüden herkes geçer; köprüyü kuran taraf panelde yazar.
+- **Köprü yıkma:** ahşap köprünün 300 canı vardır. Rakibin kurduğu bitmiş köprüye asker seçiliyken sağ tıklamak askerleri köprüye saldırtır; köylüler köprüye saldırmaz, insan kendi köprüsünü yıkamaz. Askerler binaya vurdukları hasarı köprüye de vurur. Canı biten köprü çöker: köprü yerine döner, kimsenin olmaz ve yeniden kurulabilir. Üstündeki birimler en yakın kıyıya çıkar, yolu köprüden geçenler yeni yol arar. Köprü onarılmaz. Taş köprü ve sığ geçit yıkılmaz.
+- Köprü yerine, köprüye ya da sığ geçide sol tıklamak panelde ne olduğunu, bedelini, kurma ilerlemesini ve ahşap köprünün canını gösterir. Küçük harita köprüleri kahverengi, sığ geçitleri açık mavi gösterir.
 
 ## Yapay zekâ
 
@@ -263,6 +264,7 @@ Zorluk maç başında seçilir. Ana menü 8. fazda gelene kadar oyun açılınca
 | Ordu karışımı    | Sabit                    | Oyuncuya göre | Oyuncuya göre                           |
 | Geliştirmeler    | Yalnızca Tunç Çağı'nınki | Hepsi         | Hepsi                                   |
 | Yeni bölgeye oba | Kurmaz                   | 1             | 2                                       |
+| Köprü            | Kurmaz, yıkmaz           | Kurar, yıkar  | Kurar, yıkar, yandan saldırır           |
 | Hile             | Yok                      | Yok           | Toplama %15 hızlı, +200 yiyecek ve odun |
 
 Kolay ve Normal hiç hile yapmaz; aradaki fark kararların sıklığı, ekonominin büyüklüğü ve saldırganlıktır.
@@ -278,7 +280,9 @@ Kolay ve Normal hiç hile yapmaz; aradaki fark kararların sıklığı, ekonomin
 - Nüfus sınırına 3 kalınca çadır kurar. Aynı anda en fazla iki temeli olur (Kolay bir).
 - **Bina yeri:** bina yalnızca çevresindeki bir karoluk halka tamamen açıksa ve köylülerin varabileceği bir yerdeyse kurulur; böylece rakip kendi geçidini kapatmaz. Ulaşılamaz kalan temel iptal edilir.
 - Hasarlı bitmiş binasını, 8 karo yakınında düşman yoksa iki köylüyle onarır.
-- **Köprü (Normal ve Zor):** Tunç Çağı'ndan sonra, odunu 300'ü geçince, obalarından birine 25 karodan yakın ve o obanın en yakın açık geçidinden en az 5 karo daha yakın bir köprü yeri varsa onu iki köylüyle kurar. Ana obalar nehre uzak olduğundan bu çoğunlukla nehir kıyısına kurulan yeni obalar için olur. Yarım kalan köprüsünde çalışan yoksa yeniden iki köylü yollar. Kolay köprü kurmaz. Geçitleri ayrıca bilmesi gerekmez: yol bulma onları kullanır.
+- **Köprü (Normal ve Zor):** Tunç Çağı'ndan sonra, odunu 300'ü geçince köprü yerlerini gerçek yürüme yoluyla ölçer. Ölçülen yollar: her obasından en yakın oyuncu obasına (saldırı), ana obasından nehrin öbür yakasındaki en yakın iki sahipsiz bölgeye (yayılma) ve öbür yakadaki kaynağa gönderdiği köylülerin kaynağından ana obaya (toplama; gidip gelindiği için kazanç iki kat sayılır). Bir köprü yeri bu yollardan birini en az 15 karo kısaltıyorsa en çok kısaltanı iki köylüyle kurar. Ölçüm için her uç noktadan kendi yakasında bir uzaklık haritası çıkarır: kararda en fazla bir harita hesaplanır (128 × 128 haritada yaklaşık 1 ms), haritalar 60 saniye geçerlidir. Bir geçitten giden yol, iki yakadaki uzaklıkların ve geçidin boyunun toplamıdır; bu yüzden köprü açılıp kapanınca haritalar yeniden hesaplanmaz. Yarım kalan köprüsünde çalışan yoksa yeniden iki köylü yollar. Kolay köprü kurmaz.
+- **Köprü yıkma (Normal ve Zor):** oyuncunun kurduğu bitmiş bir köprü, oyuncunun obasından rakibin bir obasına giden yolu öbür açık geçitlere göre en az 15 karo kısaltıyorsa rakip evdeki boştaki askerlerinden en fazla dördünü köprüyü yıkmaya gönderir. Savunma başlarsa bu askerler de savunmaya döner.
+- **Yandan saldırı (Zor):** ana obasından oyuncunun en yakın obasına giden en kısa yolun geçtiği geçidin 10 karo çevresinde oyuncunun bitmiş bir gözcü kulesi ya da kalesi varsa o geçit tutulmuş sayılır. Zor o zaman tutulmamış köprü yerlerinden yolu en kısa olanı seçer, boşsa kazanç şartı aramadan köprüyü kurar. Köprü bitmişse saldırı dalgası önce köprünün öbür ucuna yürür, karşı yakaya geçince saldırır.
 
 ### Gelişme
 

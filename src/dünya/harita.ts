@@ -97,9 +97,18 @@ export class Harita {
 
   /** Biten köprünün sudaki karolarını yürünebilir yapar. */
   köprüyüAç(geçit: Geçit): void {
+    this.köprüYaz(geçit, 1);
+  }
+
+  /** Çöken köprünün sudaki karoları yeniden geçilemez olur. */
+  köprüyüKapat(geçit: Geçit): void {
+    this.köprüYaz(geçit, 0);
+  }
+
+  private köprüYaz(geçit: Geçit, değer: 0 | 1): void {
     for (let z = geçit.z0; z <= geçit.z1; z++) {
       for (let x = geçit.x0; x <= geçit.x1; x++) {
-        if (this.arazi(x, z) === "su") this.köprülü[this.indeks(x, z)] = 1;
+        if (this.arazi(x, z) === "su") this.köprülü[this.indeks(x, z)] = değer;
       }
     }
     this.geçitSürümü++;

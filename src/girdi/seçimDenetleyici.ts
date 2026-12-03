@@ -294,8 +294,20 @@ export class SeçimDenetleyici {
     const hayvan = this.yakındakiHayvan(nokta.x, nokta.z);
     if (hayvan && this.avla(hayvan)) return;
 
-    // Kurulmamış köprü yeri: seçimdeki köylüler köprüyü kurar.
     const geçit = this.yakındakiGeçit(nokta.x, nokta.z);
+    // Rakibin kurduğu ahşap köprü: seçimdeki askerler köprüyü yıkar.
+    if (geçit?.yıkılabilir && geçit.takım !== 0) {
+      const askerler = birimler.filter((b) => b.tür !== "köylü");
+      if (askerler.length > 0) {
+        if (this.oyun.saldırtGönder(askerler, geçit) > 0) {
+          const m = geçit.merkez;
+          this.işaret.göster(m.x, harita.zeminYüksekliği(m.x, m.z), m.z, SALDIRI_RENGİ);
+        }
+        return;
+      }
+    }
+
+    // Kurulmamış köprü yeri: seçimdeki köylüler köprüyü kurar.
     if (geçit && !geçit.açık && birimler.some((b) => b.tür === "köylü")) {
       const sonuç = this.oyun.köprüKur(birimler, geçit, 0);
       if (sonuç === "tamam") {

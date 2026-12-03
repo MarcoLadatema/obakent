@@ -1,4 +1,4 @@
-import type { KaroKonumu } from "./harita";
+import type { Harita, KaroKonumu } from "./harita";
 
 /**
  * Nehrin üzerinden geçilen yer:
@@ -15,6 +15,8 @@ export type KöprüDurumu = "boş" | "kuruluyor" | "bitti";
 export const KÖPRÜ_BEDELİ = 150;
 /** Tek köylünün köprüyü bitirme süresi (saniye). */
 export const KÖPRÜ_SÜRESİ = 40;
+/** Bitmiş ahşap köprünün canı. */
+export const KÖPRÜ_CANI = 300;
 
 /**
  * Bir geçidin kapladığı dikdörtgen. Uzun kenarı `eksen` yönünde, nehrin bir
@@ -26,6 +28,10 @@ export class Geçit {
   takım: number | null = null;
   /** Köprünün kurulma oranı (0–1). */
   ilerleme: number;
+  /** Ahşap köprünün canı; biterse köprü çöker. */
+  can = KÖPRÜ_CANI;
+  /** En son hasar aldığı oyun zamanı (saniye). */
+  sonHasar = -Infinity;
 
   constructor(
     readonly kimlik: number,
@@ -47,6 +53,11 @@ export class Geçit {
     return this.durum === "bitti";
   }
 
+  /** Askerlerin yıkabileceği bitmiş ahşap köprü mü? */
+  get yıkılabilir(): boolean {
+    return this.tür === "köprüYeri" && this.durum === "bitti";
+  }
+
   içerirMi(x: number, z: number): boolean {
     return x >= this.x0 && x <= this.x1 && z >= this.z0 && z <= this.z1;
   }
@@ -63,6 +74,21 @@ export class Geçit {
   /** Geçidin enine genişliği (karo). */
   get genişlik(): number {
     return this.eksen === "x" ? this.z1 - this.z0 + 1 : this.x1 - this.x0 + 1;
+  }
+
+  /** Noktadan geçidin dikdörtgenine en kısa uzaklık; içindeyse 0. */
+  uzaklık(nokta: { x: number; z: number }): number {
+    const dx = Math.max(this.x0 - nokta.x, 0, nokta.x - (this.x1 + 1));
+    const dz = Math.max(this.z0 - nokta.z, 0, nokta.z - (this.z1 + 1));
+    return Math.hypot(dx, dz);
+  }
+
+  /** Köprüye vurmak için durulabilecek uç karoları, noktaya yakından uzağa. */
+  çevreKaroları(harita: Harita, yakınlık: { x: number; z: number }): KaroKonumu[] {
+    const uzaklık = (k: KaroKonumu) => Math.hypot(k.x + 0.5 - yakınlık.x, k.z + 0.5 - yakınlık.z);
+    return this.uçKaroları()
+      .filter((k) => harita.geçilebilirMi(k.x, k.z))
+      .sort((a, b) => uzaklık(a) - uzaklık(b));
   }
 
   /**

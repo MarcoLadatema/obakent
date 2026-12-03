@@ -225,6 +225,10 @@
   "geçit.kurmaNotu": "Select villagers and right click here to build. Anyone can use the finished bridge.",
   "geçit.kuranYok": "No builders. Select villagers and right click the bridge site.",
   "geçit.rakipKuruyor": "Your opponent is building this bridge.",
+  "geçit.can": "Health {can}/{toplam}",
+  "geçit.ahşapNotu": "Anyone can cross. Soldiers can destroy it.",
+  "geçit.seninKöprün": "You built this bridge.",
+  "geçit.rakibinKöprüsü": "Your opponent built this bridge. Select soldiers and right click it: they will destroy it.",
   "uyarı.köprü.kaynakYetersiz": "Not enough wood for the bridge",
   "uyarı.köprü.başkasının": "Your opponent is building this bridge"
 }

@@ -21,7 +21,7 @@ import { BİRİM_BİLGİSİ } from "../birimler/birimBilgisi";
 import { BirimYöneticisi } from "../birimler/birimYöneticisi";
 import { ÇAĞ_ATLAMA, sonrakiÇağ, type Çağ } from "../çağlar/çağ";
 import { GELİŞTİRME_BİLGİSİ, Gelişim, type GeliştirmeAdı } from "../çağlar/geliştirme";
-import { KÖPRÜ_BEDELİ, KÖPRÜ_SÜRESİ, type Geçit } from "../dünya/geçit";
+import { KÖPRÜ_BEDELİ, KÖPRÜ_CANI, KÖPRÜ_SÜRESİ, type Geçit } from "../dünya/geçit";
 import type { Harita, KaroKonumu } from "../dünya/harita";
 import {
   Hazine,
@@ -45,6 +45,7 @@ import {
   nöbetGüncelle,
   saldırıGüncelle,
   saldırıyaBaşlat,
+  type Saldıran,
   type SaldırıHedefi,
   type SavaşOrtamı,
 } from "../savaş/savaş";
@@ -643,7 +644,7 @@ export class Oyun implements KurmaOrtamı, SavaşOrtamı, DoğaOrtamı {
     this.atışSayısı++;
   }
 
-  birimeHasar(saldıran: SaldırıHedefi, hedef: Birim, miktar: number): void {
+  birimeHasar(saldıran: Saldıran, hedef: Birim, miktar: number): void {
     if (!hedef.canlı || hedef.can <= 0) return;
     hedef.can -= miktar;
     hedef.sonHasar = this.zaman;
@@ -672,8 +673,29 @@ export class Oyun implements KurmaOrtamı, SavaşOrtamı, DoğaOrtamı {
     if (hedef.can <= 0) this.yıkılacaklar.push(hedef);
   }
 
+  köprüyeHasar(_saldıran: Birim, hedef: Geçit, miktar: number): void {
+    if (!hedef.yıkılabilir) return;
+    hedef.can -= miktar;
+    hedef.sonHasar = this.zaman;
+    if (hedef.can <= 0) this.köprüyüYık(hedef);
+  }
+
+  /**
+   * Canı biten köprü çöker: köprü yerine döner ve kimsenin olmaz. Üstündeki
+   * birimler en yakın kıyıya çıkar, yolu köprüden geçenler yeni yol arar.
+   */
+  köprüyüYık(geçit: Geçit): void {
+    if (!geçit.yıkılabilir) return;
+    geçit.durum = "boş";
+    geçit.takım = null;
+    geçit.ilerleme = 0;
+    geçit.can = KÖPRÜ_CANI;
+    this.harita.köprüyüKapat(geçit);
+    this.engelDeğişti(geçit);
+  }
+
   /** Köylü saldırgandan uzağa koşar; kaçış sürerken darbe alırsa süre yenilenir. */
-  private kaç(köylü: Birim, saldıran: SaldırıHedefi): void {
+  private kaç(köylü: Birim, saldıran: Saldıran): void {
     if (köylü.kaçış) {
       köylü.kaçış.kalan = KAÇIŞ_SÜRESİ;
       if (köylü.hareketEdiyorMu) return;
@@ -966,11 +988,11 @@ export class Oyun implements KurmaOrtamı, SavaşOrtamı, DoğaOrtamı {
    * Yeni kapanan alanın içinde kalan birimleri en yakın boş karoya çıkarır;
    * yolu oradan geçen birimlere yeni yol bulur.
    */
-  private engelDeğişti(bina: Bina): void {
+  private engelDeğişti(alan: { içerirMi(x: number, z: number): boolean }): void {
     const { harita } = this;
     for (const birim of this.birimler) {
       const karo = birim.karo;
-      if (bina.içerirMi(karo.x, karo.z)) {
+      if (alan.içerirMi(karo.x, karo.z)) {
         const [çıkış] = hedefleriDağıt(harita, karo, 1);
         if (çıkış) {
           birim.x = çıkış.x + 0.5;
