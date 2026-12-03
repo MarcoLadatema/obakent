@@ -40,6 +40,8 @@ export interface KüçükHaritaBağlantısı {
   komutVer(x: number, z: number): void;
 }
 
+const HAYVAN_RENGİ = "#e8c79a";
+
 /**
  * Sağ üst köşedeki küçük harita. Araziyi, kaynakları, sahipli bölgeleri,
  * binaları, birimleri ve kameranın gördüğü alanı gösterir. Kamera dönünce
@@ -163,6 +165,9 @@ export class KüçükHarita {
       ç.fillStyle = bina.tamamlandı ? stil.tam : stil.yarım;
       ç.fillRect(bina.x - 0.5, bina.z - 0.5, bina.boyut + 1, bina.boyut + 1);
     }
+    // Av hayvanları birimlerin altında kalır; yaşayanlar ve leşler aynı renktedir.
+    ç.fillStyle = HAYVAN_RENGİ;
+    for (const h of this.oyun.hayvanlar) ç.fillRect(h.x - 0.75, h.z - 0.75, 1.5, 1.5);
     for (const birim of this.oyun.birimler) {
       ç.fillStyle = TAKIM_STİLLERİ[birim.takım].tam;
       ç.fillRect(birim.x - 1, birim.z - 1, 2, 2);

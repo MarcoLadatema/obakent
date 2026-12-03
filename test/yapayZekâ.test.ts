@@ -84,6 +84,28 @@ describe("Yapay zekâ: ekonomi ve gelişme", () => {
     expect(çalışan).toHaveLength(0);
   });
 
+  it("Taş Devri'nde obasına yakın geyikleri avlar, domuza dokunmaz", () => {
+    const oyun = maçKur(12345);
+    const zekâ = new YapayZekâ(oyun, 1, "normal");
+    const avlanan = new Set<string>();
+    for (let t = 0; t < 3 * 60; t += 1 / 20) {
+      oyun.güncelle(1 / 20);
+      zekâ.güncelle(1 / 20);
+      for (const b of oyun.birimler) {
+        if (b.takım === 1 && b.görev?.tür === "toplama" && b.görev.hayvan) {
+          avlanan.add(b.görev.hayvan.tür);
+        }
+      }
+    }
+    expect(avlanan.has("geyik")).toBe(true);
+    expect(avlanan.has("domuz")).toBe(false);
+    const ölüGeyik = oyun.hayvanlar.filter((h) => h.tür === "geyik" && !h.canlı).length;
+    const biten =
+      oyun.harita.hayvanYerleri.filter((y) => y.tür === "geyik").reduce((t, y) => t + y.adet, 0) -
+      oyun.hayvanlar.filter((h) => h.tür === "geyik").length;
+    expect(ölüGeyik + biten).toBeGreaterThanOrEqual(2);
+  });
+
   it("Kolay seviye Tunç Çağı'na 6. dakikadan önce geçmez", () => {
     const oyun = maçKur(12345);
     const zekâ = new YapayZekâ(oyun, 1, "kolay");

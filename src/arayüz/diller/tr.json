@@ -203,5 +203,14 @@
   "zorluk.normalAçıklama": "Ordusunu seninkine göre kurar, düzenli saldırır.",
   "zorluk.zor": "Zor",
   "zorluk.zorAçıklama": "Hızlı gelişir, erken saldırır. Kaynağı biraz fazladır.",
-  "zafer.zorluk": "Zorluk: {zorluk}"
+  "zafer.zorluk": "Zorluk: {zorluk}",
+  "hayvanAdı.geyik": "Geyik",
+  "hayvanAdı.domuz": "Yaban domuzu",
+  "hayvanPaneli.leş": "{hayvan} leşi",
+  "hayvanPaneli.can": "Can {can}/{toplam}",
+  "hayvanPaneli.geyikNotu": "Vurulunca sürüsüyle kaçar. Avlamak için köylü seç ve buraya sağ tıkla.",
+  "hayvanPaneli.domuzNotu": "Vurulunca saldırır. Üç dört köylüyle avla.",
+  "hayvanPaneli.leşNotu": "Toplamak için köylü seç ve buraya sağ tıkla",
+  "hayvanPaneli.avlayan": "{adet} köylün avlıyor",
+  "durum.avlanıyor": "Avlanıyor"
 }

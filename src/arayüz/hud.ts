@@ -15,6 +15,7 @@ import { yeniTohum } from "../çekirdek/rastgele";
 import { KAYNAK_MİKTARI, type KaroKonumu } from "../dünya/harita";
 import { KAYNAĞIN_CİNSİ, KAYNAK_CİNSLERİ, type KaynakCinsi, type Maliyet } from "../ekonomi/kaynak";
 import { tarladakiKöylü } from "../ekonomi/toplama";
+import type { Hayvan } from "../doğa/hayvan";
 import type { Seçim } from "../girdi/seçimDenetleyici";
 import type { Oyun } from "../oyun/oyun";
 import type { Zorluk } from "../yapayZekâ/zorluk";
@@ -99,6 +100,7 @@ type KöylüDurumu =
   | "alanaGidiyor"
   | "tarlada"
   | "saldırıyor"
+  | "avlanıyor"
   | "kaçıyor"
   | "onarmayaGidiyor"
   | "onarıyor";
@@ -131,9 +133,10 @@ export class Hud {
   private sonSeçimİzi: {
     bina: Bina | null;
     kaynak: KaroKonumu | null;
+    hayvan: Hayvan | null;
     boyut: number;
     yer: BinaTürü | null;
-  } = { bina: null, kaynak: null, boyut: -1, yer: null };
+  } = { bina: null, kaynak: null, hayvan: null, boyut: -1, yer: null };
 
   constructor(
     private readonly çevirmen: Çevirmen,
@@ -283,12 +286,14 @@ export class Hud {
     const seçimDeğişti =
       iz.bina !== seçim.bina ||
       iz.kaynak !== seçim.kaynak ||
+      iz.hayvan !== seçim.hayvan ||
       iz.boyut !== seçim.birimler.size ||
       iz.yer !== yerleştirilen;
     const şimdi = performance.now();
     if (seçimDeğişti || şimdi - this.sonPanelDenetimi > PANEL_DENETİM_ARALIĞI) {
       iz.bina = seçim.bina;
       iz.kaynak = seçim.kaynak;
+      iz.hayvan = seçim.hayvan;
       iz.boyut = seçim.birimler.size;
       iz.yer = yerleştirilen;
       this.sonPanelDenetimi = şimdi;
@@ -363,6 +368,10 @@ export class Hud {
 
   /** Panelin görünen içeriğini belirleyen her şey; değişmedikçe panel yeniden kurulmaz. */
   private imza(seçim: Seçim): string {
+    if (seçim.hayvan) {
+      const h = seçim.hayvan;
+      return `hayvan:${h.kimlik}:${h.durum}:${Math.ceil(h.can)}:${h.kalanYiyecek}:${this.avlayanSayısı(h, 0)}:${this.avlayanSayısı(h, 1)}`;
+    }
     if (seçim.kaynak) {
       const k = seçim.kaynak;
       const kalan = this.oyun.harita.kaynakMiktarı(k.x, k.z);
@@ -398,6 +407,7 @@ export class Hud {
   }
 
   private panelİçeriği(seçim: Seçim): Node[] {
+    if (seçim.hayvan) return this.hayvanPaneli(seçim.hayvan);
     if (seçim.kaynak) return this.kaynakPaneli(seçim.kaynak);
     if (seçim.bina) {
       const b = seçim.bina;
@@ -519,6 +529,7 @@ export class Hud {
       tarlada: "durum.tarlada",
       saldırıyor: "durum.saldırıyor",
       kaçıyor: "durum.kaçıyor",
+      avlanıyor: "durum.avlanıyor",
       onarmayaGidiyor: "durum.onarmayaGidiyor",
       onarıyor: "durum.onarıyor",
     };
@@ -723,6 +734,61 @@ export class Hud {
     ];
   }
 
+  /** Seçilen hayvan: canı ya da leşte kalan yiyecek ve onu avlayan köylü sayısı. */
+  private hayvanPaneli(h: Hayvan): Node[] {
+    const ad = this.çevirmen.metin(`hayvanAdı.${h.tür}`);
+    const satır = yap("div", "panel-satır");
+    const simge = KAYNAK_SİMGELERİ.yiyecek;
+    if (h.canlı) {
+      satır.append(
+        this.rozet(
+          "",
+          this.çevirmen.metin("hayvanPaneli.can", { can: Math.ceil(h.can), toplam: h.bilgi.can }),
+        ),
+        this.rozet(simge, String(h.bilgi.yiyecek), this.çevirmen.metin("kaynak.yiyecek")),
+      );
+    } else {
+      satır.append(
+        this.rozet(
+          simge,
+          this.çevirmen.metin("kaynakPaneli.kalan", {
+            kalan: h.kalanYiyecek,
+            toplam: h.bilgi.yiyecek,
+          }),
+          this.çevirmen.metin("kaynak.yiyecek"),
+        ),
+      );
+    }
+    const avlayan = this.avlayanSayısı(h, 0);
+    const rakip = this.avlayanSayısı(h, 1);
+    if (h.canlı && avlayan > 0 && rakip === 0) {
+      satır.append(
+        yap("span", "panel-durum", this.çevirmen.metin("hayvanPaneli.avlayan", { adet: avlayan })),
+      );
+    } else if (!h.canlı || avlayan > 0 || rakip > 0) {
+      satır.append(yap("span", "panel-durum", this.toplayanYazısı(avlayan, rakip)));
+    }
+    const not: MetinAnahtarı = !h.canlı
+      ? "hayvanPaneli.leşNotu"
+      : h.tür === "geyik"
+        ? "hayvanPaneli.geyikNotu"
+        : "hayvanPaneli.domuzNotu";
+    return [
+      this.başlık(simge, h.canlı ? ad : this.çevirmen.metin("hayvanPaneli.leş", { hayvan: ad })),
+      satır,
+      yap("p", "panel-not", this.çevirmen.metin(not)),
+    ];
+  }
+
+  /** Bir takımın bu hayvanı avlayan ya da leşinden toplayan köylüleri. */
+  private avlayanSayısı(h: Hayvan, takım: Takım): number {
+    let adet = 0;
+    for (const b of this.oyun.birimler) {
+      if (b.takım === takım && b.görev?.tür === "toplama" && b.görev.hayvan === h) adet++;
+    }
+    return adet;
+  }
+
   /** Bir takımın bu kaynak üzerinde çalışan köylüleri. */
   private toplayanSayısı(karo: KaroKonumu, takım: Takım): number {
     return this.oyun.birimler.filter((b) => {
@@ -730,6 +796,7 @@ export class Hud {
       return (
         b.takım === takım &&
         görev?.tür === "toplama" &&
+        görev.hayvan === null &&
         görev.kaynak.x === karo.x &&
         görev.kaynak.z === karo.z
       );
@@ -992,6 +1059,9 @@ function köylüDurumu(b: Birim): KöylüDurumu {
   if (b.görev?.tür === "saldırı") return "saldırıyor";
   if (b.görev?.tür === "toplama" && b.görev.tarla && b.görev.aşama === "topluyor") {
     return "tarlada";
+  }
+  if (b.görev?.tür === "toplama" && b.görev.hayvan?.canlı && b.görev.aşama === "kaynağaGidiyor") {
+    return "avlanıyor";
   }
   if (b.görev?.tür === "kurma") {
     if (b.görev.onarım) return b.görev.aşama === "kuruyor" ? "onarıyor" : "onarmayaGidiyor";

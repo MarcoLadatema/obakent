@@ -203,5 +203,14 @@
   "zorluk.normalAçıklama": "Builds its army against yours and attacks regularly.",
   "zorluk.zor": "Hard",
   "zorluk.zorAçıklama": "Grows fast, attacks early. Gets a few extra resources.",
-  "zafer.zorluk": "Difficulty: {zorluk}"
+  "zafer.zorluk": "Difficulty: {zorluk}",
+  "hayvanAdı.geyik": "Deer",
+  "hayvanAdı.domuz": "Wild boar",
+  "hayvanPaneli.leş": "{hayvan} carcass",
+  "hayvanPaneli.can": "Health {can}/{toplam}",
+  "hayvanPaneli.geyikNotu": "Flees with its herd when hit. Select villagers and right click here to hunt.",
+  "hayvanPaneli.domuzNotu": "Fights back when hit. Hunt it with three or four villagers.",
+  "hayvanPaneli.leşNotu": "Select villagers and right click here to gather",
+  "hayvanPaneli.avlayan": "{adet} of your villagers hunting",
+  "durum.avlanıyor": "Hunting"
 }

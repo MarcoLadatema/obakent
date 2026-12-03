@@ -18,6 +18,7 @@ import { Oyun } from "./oyun/oyun";
 import { AtışGörünümü } from "./sahne/atışGörünümü";
 import { BinaGörünümü } from "./sahne/binaGörünümü";
 import { BirimGörünümü } from "./sahne/birimGörünümü";
+import { HayvanGörünümü } from "./sahne/hayvanGörünümü";
 import { BölgeGörünümü } from "./sahne/bölgeGörünümü";
 import { HaritaGörünümü } from "./sahne/haritaGörünümü";
 import { HedefİşaretiGösterici } from "./sahne/hedefİşareti";
@@ -62,6 +63,7 @@ function başlat(): void {
   const haritaGörünümü = new HaritaGörünümü(harita);
   const binaGörünümü = new BinaGörünümü(harita);
   const birimGörünümü = new BirimGörünümü(harita);
+  const hayvanGörünümü = new HayvanGörünümü(harita);
   const işaret = new HedefİşaretiGösterici();
   const kaynakHalkası = new KaynakHalkası(harita);
   const bölgeGörünümü = new BölgeGörünümü(harita);
@@ -73,6 +75,7 @@ function başlat(): void {
     binaGörünümü.grup,
     hayalet.grup,
     birimGörünümü.grup,
+    hayvanGörünümü.grup,
     işaret.grup,
     atışGörünümü.grup,
     kaynakHalkası.halka,
@@ -287,13 +290,17 @@ function başlat(): void {
     binaGörünümü.güncelle(oyun.binalar, seçim.seçim.bina, zaman, dt, oyun.zaman);
     kaynakHalkası.güncelle(seçim.seçim.kaynak);
     birimGörünümü.güncelle(oyun.birimler, seçim.seçim.birimler, dt, zaman, oyun.zaman);
+    hayvanGörünümü.güncelle(oyun.hayvanlar, seçim.seçim.hayvan, dt, zaman, oyun.zaman);
     atışGörünümü.güncelle(oyun, dt);
     const seçili = seçim.seçim;
     const emirVerilebilir = emirVerilebilirMi(seçili);
     if (!emirVerilebilir) emirBekleniyor = false;
     hud.güncelle(seçili, yerleştirme.yerleştirilen);
     mobil.güncelle(
-      seçili.birimler.size > 0 || seçili.bina !== null || seçili.kaynak !== null,
+      seçili.birimler.size > 0 ||
+        seçili.bina !== null ||
+        seçili.kaynak !== null ||
+        seçili.hayvan !== null,
       emirVerilebilir,
       emirBekleniyor,
       yerleştirme.yerleştirilen !== null,
