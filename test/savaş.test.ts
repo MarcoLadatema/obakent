@@ -177,6 +177,13 @@ describe("Binalar", () => {
 });
 
 describe("Zafer", () => {
+  it("son binasını kendisi yıkan ya da son temelini iptal eden taraf da kaybeder", () => {
+    const oyun = kur();
+    const rakipÇadırı = oyun.binalar.find((b) => b.takım === 1)!;
+    oyun.binayıYık(rakipÇadırı);
+    expect(oyun.kazanan).toBe(0);
+  });
+
   it("bütün binası ve birimi giden taraf kaybeder, oyun durur", () => {
     const oyun = kur();
     const rakipÇadırı = oyun.binalar.find((b) => b.takım === 1)!;

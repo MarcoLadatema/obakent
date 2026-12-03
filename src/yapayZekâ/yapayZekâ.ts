@@ -1,0 +1,875 @@
+import { BİNA_BİLGİSİ, type Bina, type BinaTürü } from "../binalar/bina";
+import { hasarlıMı, kuranSayısı } from "../binalar/kurma";
+import type { Birim, BirimTürü, Takım } from "../birimler/birim";
+import { BİRİM_BİLGİSİ, type BirimSınıfı } from "../birimler/birimBilgisi";
+import { ÇAĞ_ATLAMA, sonrakiÇağ, type Çağ } from "../çağlar/çağ";
+import { GELİŞTİRME_BİLGİSİ, GELİŞTİRMELER } from "../çağlar/geliştirme";
+import type { KaroKonumu } from "../dünya/harita";
+import { KAYNAĞIN_CİNSİ, KAYNAK_CİNSLERİ, type KaynakCinsi, type Maliyet } from "../ekonomi/kaynak";
+import { tarladakiKöylü, toplamaGörevi } from "../ekonomi/toplama";
+import type { Oyun } from "../oyun/oyun";
+import { ZORLUK_AYARLARI, type Zorluk, type ZorlukAyarı } from "./zorluk";
+
+/** Çağa göre köylülerin kaynaklara dağılımı (yiyecek, odun, taş, altın). */
+const DAĞILIM: Record<Çağ, Record<KaynakCinsi, number>> = {
+  0: { yiyecek: 0.5, odun: 0.4, taş: 0.1, altın: 0 },
+  1: { yiyecek: 0.5, odun: 0.3, taş: 0.05, altın: 0.15 },
+  2: { yiyecek: 0.4, odun: 0.3, taş: 0.1, altın: 0.2 },
+  3: { yiyecek: 0.4, odun: 0.25, taş: 0.1, altın: 0.25 },
+};
+/** Çağ atlamak için gereken köylü sayısı, köylü hedefine oranla. */
+const ÇAĞ_EŞİĞİ: Record<Exclude<Çağ, 0>, number> = { 1: 0.5, 2: 0.75, 3: 1 };
+/** Kaynak aranacak en uzak yarıçap (karo). */
+const ARAMA_YARIÇAPI = 40;
+/** Tunç Çağı'ndan sonra obaya bu kadar yakın çalı kalmadıysa tarlaya geçilir (karo). */
+const ÇALI_YAKINLIĞI = 12;
+/** Kaynağı en yakın bırakma yerinden bu kadar uzak olan köylüler için ambar kurulur (karo). */
+const AMBAR_UZAKLIĞI = 10;
+const AMBAR_İÇİN_KÖYLÜ = 3;
+/**
+ * Gönderildiği kaynakta toplamaya başlayamadan boşa çıkan köylünün kaynağı ve
+ * çevresi bu süre boyunca seçilmez (saniye); yer kalmamış ya da yolu kapalı olabilir.
+ */
+const KÖTÜ_KAYNAK_SÜRESİ = 90;
+const KÖTÜ_KAYNAK_YARIÇAPI = 2;
+/** Gönderilen köylünün kaydı bu süreden sonra unutulur (saniye). */
+const GÖNDERİM_SÜRESİ = 60;
+/** Bir bina için yer bulunamayınca o tür bu süre boyunca yeniden aranmaz (saniye). */
+const YER_ARAMA_BEKLEMESİ = 15;
+/** Ulaşılabilir karolar en az bu aralıkla yeniden hesaplanır (saniye); binalar değişince hemen. */
+const ERİŞİM_YENİLEME = 10;
+/** Hazinede bundan fazla biriken kaynağın toplayıcı payı azaltılır; taş az harcandığından sınırı düşüktür. */
+const BİRİKİM_SINIRI: Record<KaynakCinsi, number> = {
+  yiyecek: 800,
+  odun: 800,
+  taş: 300,
+  altın: 800,
+};
+const BİRİKİM_ÇARPANI = 0.3;
+/** Çağ atlamak için biriktirilen ve henüz yetmeyen kaynağın toplayıcı payı artırılır. */
+const BİRİKTİRME_ÇARPANI = 1.6;
+/** Nüfus sınırına bu kadar kalınca çadır kurulur. */
+const NÜFUS_PAYI = 3;
+/** Bir kararda işe gönderilen en fazla boştaki köylü; kalanlar sonraki karara kalır. */
+const İŞE_GÖNDERME_ADEDİ = 8;
+/** Bir kararda fazlalıktan eksiğe kaydırılan en fazla köylü. */
+const KAYDIRMA_ADEDİ = 2;
+/** Binaların sırasında aynı anda tutulan en fazla iş. */
+const SIRA_PAYI = 2;
+/** Oyuncunun birimi bir binaya bu kadar yaklaşınca savunmaya geçilir (karo). */
+const TEHDİT_YARIÇAPI = 12;
+/** Bu kadar uzaktaki asker "evde" sayılmaz; saldırıdadır (karo). */
+const EV_YARIÇAPI = 25;
+/** Saldıran asker yolda bu yakınlıkta düşman askeri görürse önce onunla savaşır (karo). */
+const YOLDA_SAVAŞ = 5;
+/** Hasarlı bina, bu yakınlıkta düşman yoksa onarılır (karo). */
+const ONARIM_GÜVENLİĞİ = 8;
+/** Saldırı ordusu sınırın bu oranına varınca çıkar. */
+const SALDIRI_ORANI = 0.7;
+/** Saldırıdaki ordu dalganın bu oranına düşer ve sayıca çok gerideyse çekilir. */
+const ÇEKİLME_ORANI = 0.25;
+/** Kılıçlı yerine mızraklı üretmek için oyuncunun ordusundaki atlı oranı. */
+const ATLI_KAYGISI = 0.3;
+/** Karşı birim isteğinin, oyuncunun ordusundaki orana göre artışı. */
+const KARŞI_AĞIRLIK = 2;
+/** Köylü hedefine varılana kadar ordu, köylü sayısının bu oranıyla sınırlıdır. */
+const KÖYLÜ_BAŞINA_ASKER = 0.5;
+/** Kaleden üretilecek en fazla mancınık. */
+const MANCINIK_SINIRI = 2;
+
+/** Her karar başında toplanan, kararların okuduğu bilgi. */
+interface Durum {
+  binalar: Bina[];
+  /** Bitmiş obalar; ilki ana obadır. */
+  obalar: Bina[];
+  köylüler: Birim[];
+  askerler: Birim[];
+  /** Sırada bekleyen köylü ve asker sayısı. */
+  sıradakiKöylü: number;
+  sıradakiAsker: number;
+  temeller: number;
+  /** Rakip tarafın askerleri ve saldıran köylüleri. */
+  düşmanlar: Birim[];
+  düşmanBinaları: Bina[];
+  /** Binalarımıza tehdit yarıçapından yakın düşmanlar. */
+  saldırganlar: Birim[];
+}
+
+/**
+ * Rakibi oynayan yapay zekâ (belgedeki "Yapay zekâ" bölümü). Oyuncunun
+ * komutlarının aynısını kullanır; birkaç saniyede bir durumu okuyup
+ * ekonomi, bina, çağ, ordu ve saldırı kararları verir.
+ */
+export class YapayZekâ {
+  readonly ayar: ZorlukAyarı;
+  private sayaç = 0;
+  private sonrakiSaldırı: number;
+  private kurulanObalar = 0;
+  /** Saldırıya çıkmış askerler ve dalganın ilk büyüklüğü. */
+  private readonly saldıranlar = new Set<Birim>();
+  private dalgaBoyu = 0;
+  /** Öncelikli bir iş (çağ atlama) için biriktirilen kaynak; asker ve geliştirme buna dokunmaz. */
+  private biriktir: Maliyet = {};
+  /** Kolay seviyede askerî binalar sırayla üretir. */
+  private sıra = 0;
+  /**
+   * Obalardan yürüyerek ulaşılabilen karolar (1). Kapalı bir öbekteki kaynağa
+   * köylü gönderilmesin diye kaynak seçimi buna bakar.
+   */
+  private erişim = new Uint8Array(0);
+  private erişimKuyruğu = new Int32Array(0);
+  private erişimZamanı = -Infinity;
+  /** Kaynağa gönderilen köylüler: hangi karoya, ne zaman. */
+  private readonly gönderilenler = new Map<Birim, { kaynak: KaroKonumu; zaman: number }>();
+  /** Yeri bulunamayan aramalar (tür, çevresi ve uzaklığı) ve yeniden denenebilecekleri zaman. */
+  private readonly yerYok = new Map<string, number>();
+  /** Bir süre seçilmeyecek kaynak karoları (harita indeksi → bitiş zamanı). */
+  private readonly kötüKaynaklar = new Map<number, number>();
+  private erişimSürümü = -1;
+
+  constructor(
+    private readonly oyun: Oyun,
+    private readonly takım: Takım,
+    readonly zorluk: Zorluk,
+  ) {
+    this.ayar = ZORLUK_AYARLARI[zorluk];
+    this.sonrakiSaldırı = this.ayar.ilkSaldırıDakikası * 60;
+    oyun.gelişim(takım).toplamaHilesi = this.ayar.toplamaHilesi;
+    oyun.hazine(takım).iadeEt(this.ayar.başlangıçEki);
+  }
+
+  güncelle(dt: number): void {
+    this.sayaç += dt;
+    if (this.sayaç < this.ayar.kararAralığı || this.oyun.kazanan !== null) return;
+    this.sayaç = 0;
+    const d = this.durumuTopla();
+    this.biriktir = {};
+    this.erişimiGüncelle(d);
+    this.savun(d);
+    this.çağAtla(d);
+    this.köylüÜret(d);
+    this.köylüleriDağıt(d);
+    this.binaKur(d);
+    this.geliştir(d);
+    this.orduÜret(d);
+    this.saldır(d);
+    this.onar(d);
+  }
+
+  private durumuTopla(): Durum {
+    const { oyun, takım } = this;
+    const d: Durum = {
+      binalar: [],
+      obalar: [],
+      köylüler: [],
+      askerler: [],
+      sıradakiKöylü: 0,
+      sıradakiAsker: 0,
+      temeller: 0,
+      düşmanlar: [],
+      düşmanBinaları: [],
+      saldırganlar: [],
+    };
+    for (const b of oyun.binalar) {
+      if (b.takım !== takım) {
+        d.düşmanBinaları.push(b);
+        continue;
+      }
+      d.binalar.push(b);
+      if (!b.tamamlandı) d.temeller++;
+      else if (b.tür === "oba") d.obalar.push(b);
+      for (const ü of b.kuyruk) {
+        if (ü.tür === "köylü") d.sıradakiKöylü++;
+        else if (ü.tür in BİRİM_BİLGİSİ) d.sıradakiAsker++;
+      }
+    }
+    d.obalar.sort((a, b) => a.kimlik - b.kimlik);
+    for (const b of oyun.birimler) {
+      if (b.takım === takım) {
+        (b.tür === "köylü" ? d.köylüler : d.askerler).push(b);
+        continue;
+      }
+      if (b.tür !== "köylü" || b.görev?.tür === "saldırı") d.düşmanlar.push(b);
+    }
+    for (const düşman of d.düşmanlar) {
+      if (d.binalar.some((b) => b.uzaklık(düşman) <= TEHDİT_YARIÇAPI)) d.saldırganlar.push(düşman);
+    }
+    for (const b of this.saldıranlar) if (!b.canlı) this.saldıranlar.delete(b);
+    return d;
+  }
+
+  // ---------------------------------------------------------------- ekonomi
+
+  private köylüÜret(d: Durum): void {
+    const { oyun } = this;
+    let adet = d.köylüler.length + d.sıradakiKöylü;
+    for (const oba of d.obalar) {
+      if (adet >= this.ayar.köylüHedefi) return;
+      if (oba.kuyruk.length >= SIRA_PAYI || this.nüfusDolu(d)) continue;
+      // Taş Devri'nde yiyecek az olduğundan Tunç için biriktirilen yiyeceğe dokunulmaz;
+      // sonraki çağlarda köylü üretimi biriktirmeye takılmaz, ekonomi büyümeyi sürdürür.
+      const çağ = oyun.çağ(this.takım);
+      if (çağ === 0 && !this.karşılar(BİRİM_BİLGİSİ.köylü.maliyet)) return;
+      if (oyun.üretimeEkle(oba, "köylü") === "tamam") adet++;
+    }
+  }
+
+  /** Boştaki köylüleri oranın gerisinde kalan kaynağa gönderir, fazlalığı eksiğe kaydırır. */
+  private köylüleriDağıt(d: Durum): void {
+    const { oyun, takım } = this;
+    const hazine = oyun.hazine(takım);
+    const boştakiler = oyun.boştakiKöylüler(takım).filter((k) => !k.kaçış);
+    this.gönderimleriDenetle(boştakiler);
+    const sayılar: Record<KaynakCinsi, number> = { yiyecek: 0, odun: 0, taş: 0, altın: 0 };
+    for (const k of d.köylüler) {
+      const g = toplamaGörevi(k);
+      if (!g) continue;
+      sayılar[g.cins]++;
+    }
+
+    // Hazinede biriken kaynağın payı azalır; böylece köylüler eksik kaynağa kayar.
+    const temel = DAĞILIM[oyun.çağ(takım)];
+    const oran = { ...temel };
+    let pay = 0;
+    for (const c of KAYNAK_CİNSLERİ) {
+      if (hazine.miktar(c) > BİRİKİM_SINIRI[c]) oran[c] *= BİRİKİM_ÇARPANI;
+      else if (hazine.miktar(c) < (this.biriktir[c] ?? 0)) oran[c] *= BİRİKTİRME_ÇARPANI;
+      pay += oran[c];
+    }
+    for (const c of KAYNAK_CİNSLERİ) oran[c] /= pay;
+
+    const toplam = d.köylüler.length;
+    const açık = (c: KaynakCinsi) => oran[c] * toplam - sayılar[c];
+    const olmayan = new Set<KaynakCinsi>();
+    const sıralı = () =>
+      KAYNAK_CİNSLERİ.filter((c) => oran[c] > 0 && !olmayan.has(c)).sort(
+        (a, b) => açık(b) - açık(a),
+      );
+
+    for (const köylü of boştakiler.slice(0, İŞE_GÖNDERME_ADEDİ)) {
+      for (const cins of sıralı()) {
+        if (this.toplamayaYolla(d, köylü, cins)) {
+          sayılar[cins]++;
+          break;
+        }
+        olmayan.add(cins);
+      }
+    }
+
+    for (let i = 0; i < KAYDIRMA_ADEDİ; i++) {
+      const cinsler = sıralı();
+      const eksik = cinsler[0];
+      const fazla = cinsler.at(-1);
+      if (!eksik || !fazla || açık(eksik) < 1.5 || açık(fazla) > -1.5) break;
+      const köylü = d.köylüler.find((k) => toplamaGörevi(k)?.cins === fazla && !k.kaçış);
+      if (!köylü) break;
+      if (this.toplamayaYolla(d, köylü, eksik)) {
+        sayılar[eksik]++;
+        sayılar[fazla]--;
+      } else olmayan.add(eksik);
+    }
+    this.ambarGerekirseKur(d);
+  }
+
+  /**
+   * Gönderildiği kaynakta toplamaya başlayan köylünün kaydı silinir; başlayamadan
+   * boşa çıkanın kaynağı bir süre seçilmez.
+   */
+  private gönderimleriDenetle(boştakiler: readonly Birim[]): void {
+    const { oyun } = this;
+    for (const [köylü, kayıt] of this.gönderilenler) {
+      const g = toplamaGörevi(köylü);
+      if (!köylü.canlı || g?.aşama === "topluyor" || oyun.zaman - kayıt.zaman > GÖNDERİM_SÜRESİ) {
+        this.gönderilenler.delete(köylü);
+      } else if (boştakiler.includes(köylü)) {
+        this.kötüİşaretle(kayıt.kaynak);
+        this.gönderilenler.delete(köylü);
+      }
+    }
+    for (const [i, bitiş] of this.kötüKaynaklar)
+      if (bitiş <= oyun.zaman) this.kötüKaynaklar.delete(i);
+  }
+
+  private kötüİşaretle(karo: KaroKonumu): void {
+    const { harita, zaman } = this.oyun;
+    const r = KÖTÜ_KAYNAK_YARIÇAPI;
+    for (let dz = -r; dz <= r; dz++) {
+      for (let dx = -r; dx <= r; dx++) {
+        if (!harita.içindeMi(karo.x + dx, karo.z + dz)) continue;
+        this.kötüKaynaklar.set(harita.indeks(karo.x + dx, karo.z + dz), zaman + KÖTÜ_KAYNAK_SÜRESİ);
+      }
+    }
+  }
+
+  /** Obaların (obası yoksa köylülerin) çevresinden taşma aramasıyla ulaşılabilir karoları bulur. */
+  private erişimiGüncelle(d: Durum): void {
+    const { oyun } = this;
+    const { harita } = oyun;
+    if (oyun.binaSürümü === this.erişimSürümü && oyun.zaman - this.erişimZamanı < ERİŞİM_YENİLEME) {
+      return;
+    }
+    this.erişimSürümü = oyun.binaSürümü;
+    this.erişimZamanı = oyun.zaman;
+    const boyut = harita.genişlik * harita.derinlik;
+    if (this.erişim.length !== boyut) {
+      this.erişim = new Uint8Array(boyut);
+      this.erişimKuyruğu = new Int32Array(boyut);
+    }
+    const erişim = this.erişim;
+    const kuyruk = this.erişimKuyruğu;
+    erişim.fill(0);
+    let son = 0;
+    const ekle = (x: number, z: number) => {
+      if (!harita.içindeMi(x, z) || !harita.geçilebilirMi(x, z)) return;
+      const i = harita.indeks(x, z);
+      if (erişim[i]) return;
+      erişim[i] = 1;
+      kuyruk[son++] = i;
+    };
+    for (const oba of d.obalar)
+      for (const k of oba.çevreKaroları(harita, oba.merkez)) ekle(k.x, k.z);
+    if (son === 0) for (const k of d.köylüler) ekle(k.karo.x, k.karo.z);
+    for (let baş = 0; baş < son; baş++) {
+      const i = kuyruk[baş]!;
+      const x = i % harita.genişlik;
+      const z = (i - x) / harita.genişlik;
+      ekle(x + 1, z);
+      ekle(x - 1, z);
+      ekle(x, z + 1);
+      ekle(x, z - 1);
+    }
+  }
+
+  /** Kaynak karosunun yanında ulaşılabilir bir karo var mı? */
+  private erişilebilirMi(x: number, z: number): boolean {
+    const { harita } = this.oyun;
+    for (let dz = -1; dz <= 1; dz++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        if (harita.içindeMi(x + dx, z + dz) && this.erişim[harita.indeks(x + dx, z + dz)])
+          return true;
+      }
+    }
+    return false;
+  }
+
+  /** Noktaya en yakın, bu cinsten ve obalardan yürüyerek ulaşılabilen kaynak karosu. */
+  private kaynakAra(merkez: KaroKonumu, cins: KaynakCinsi, yarıçap: number): KaroKonumu | null {
+    const { harita } = this.oyun;
+    let enİyi: KaroKonumu | null = null;
+    let enİyiUzaklık = yarıçap * yarıçap;
+    // Halka halka içten dışa bakılır; bulunan en yakından uzak halkalara geçilmez.
+    for (let r = 0; r <= yarıçap && r * r <= enİyiUzaklık; r++) {
+      for (let dz = -r; dz <= r; dz++) {
+        const kenar = dz === -r || dz === r;
+        for (let dx = -r; dx <= r; dx += kenar ? 1 : 2 * r) {
+          const u = dx * dx + dz * dz;
+          if (u > enİyiUzaklık) continue;
+          const x = merkez.x + dx;
+          const z = merkez.z + dz;
+          if (!harita.içindeMi(x, z)) continue;
+          const tür = harita.kaynak(x, z);
+          if (tür === null || KAYNAĞIN_CİNSİ[tür] !== cins) continue;
+          if (this.kötüKaynaklar.has(harita.indeks(x, z)) || !this.erişilebilirMi(x, z)) continue;
+          enİyi = { x, z };
+          enİyiUzaklık = u;
+        }
+      }
+    }
+    return enİyi;
+  }
+
+  /** Köylüyü bu cins kaynağa gönderir; yiyecek için gerekirse tarla kullanır ya da kurar. */
+  private toplamayaYolla(d: Durum, köylü: Birim, cins: KaynakCinsi): boolean {
+    const { oyun } = this;
+    const oba = d.obalar[0];
+    if (cins === "yiyecek" && oyun.çağ(this.takım) >= 1 && oba) {
+      const çalı = this.kaynakAra(merkezKaro(oba), "yiyecek", ÇALI_YAKINLIĞI);
+      if (çalı) return this.kaynağaGönder(köylü, çalı);
+      if (this.tarlayaYolla(d, köylü)) return true;
+    }
+    const kaynak = this.kaynakAra(köylü.karo, cins, ARAMA_YARIÇAPI);
+    return kaynak !== null && this.kaynağaGönder(köylü, kaynak);
+  }
+
+  private kaynağaGönder(köylü: Birim, kaynak: KaroKonumu): boolean {
+    if (this.oyun.toplamayaGönder([köylü], kaynak) === 0) return false;
+    this.gönderilenler.set(köylü, { kaynak, zaman: this.oyun.zaman });
+    return true;
+  }
+
+  /** Boş tarla varsa köylüyü oraya, kimsenin kurmadığı tarla temeli varsa ona yollar; yoksa tarla kurar. */
+  private tarlayaYolla(d: Durum, köylü: Birim): boolean {
+    const { oyun } = this;
+    for (const b of d.binalar) {
+      if (b.tür !== "tarla") continue;
+      if (b.tamamlandı) {
+        if (!tarladakiKöylü(oyun, b) && oyun.tarlayaGönder([köylü], b) > 0) return true;
+      } else if (kuranSayısı(oyun.birimler, b) === 0) {
+        return oyun.kurmayaGönder([köylü], b) > 0;
+      }
+    }
+    // Tarla, yiyecek bırakılan binaların hemen çevresine kurulur ki yük yolu kısa olsun;
+    // yakında yer kalmadıysa obadan biraz uzağa.
+    const bırakmaYerleri = d.binalar
+      .filter((b) => b.tamamlandı && (b.tür === "oba" || b.tür === "değirmen"))
+      .sort((a, b) => a.uzaklık(köylü) - b.uzaklık(köylü));
+    for (const yanı of bırakmaYerleri) {
+      if (this.temelKoy(d, "tarla", yanı, 3, 5, [köylü])) return true;
+    }
+    const oba = d.obalar[0];
+    return oba !== undefined && this.temelKoy(d, "tarla", oba, 6, 10, [köylü]);
+  }
+
+  /** Uzaktaki kaynakta çalışan köylüler çoğalınca kaynağın yanına ambar kurar. */
+  private ambarGerekirseKur(d: Durum): void {
+    if (d.binalar.some((b) => b.tür === "ambar" && !b.tamamlandı)) return;
+    for (const cins of ["odun", "altın", "taş"] as const) {
+      const uzaktakiler: Birim[] = [];
+      for (const k of d.köylüler) {
+        const g = toplamaGörevi(k);
+        if (g?.cins !== cins || g.tarla) continue;
+        const nokta = { x: g.kaynak.x + 0.5, z: g.kaynak.z + 0.5 };
+        const yakın = d.binalar.some(
+          (b) => b.bilgi.bırakılan.includes(cins) && b.uzaklık(nokta) <= AMBAR_UZAKLIĞI,
+        );
+        if (!yakın) uzaktakiler.push(k);
+      }
+      if (uzaktakiler.length < AMBAR_İÇİN_KÖYLÜ) continue;
+      const g = toplamaGörevi(uzaktakiler[0]!)!;
+      if (this.temelKoy(d, "ambar", g.kaynak, 2, 6, uzaktakiler.slice(0, 2))) return;
+    }
+  }
+
+  // ---------------------------------------------------------------- gelişme
+
+  private çağAtla(d: Durum): void {
+    const { oyun, takım } = this;
+    const çağ = oyun.çağ(takım);
+    const hedef = sonrakiÇağ(çağ);
+    const oba = d.obalar[0];
+    if (hedef === null || hedef > this.ayar.enİleriÇağ || !oba) return;
+    if (oyun.zaman < this.ayar.çağDakikası[hedef - 1]! * 60) return;
+    if (d.köylüler.length < Math.floor(this.ayar.köylüHedefi * ÇAĞ_EŞİĞİ[hedef])) return;
+    if (oyun.çağAtlamaDurumu(takım) !== "uygun") return;
+    if (oyun.çağAtla(oba) === "kaynakYetersiz") this.biriktir = ÇAĞ_ATLAMA[hedef].maliyet;
+  }
+
+  /** Sıradaki gerekli binanın temelini koyar; kimsenin kurmadığı temellere köylü yollar. */
+  private binaKur(d: Durum): void {
+    const { oyun, takım } = this;
+    for (const b of d.binalar) {
+      if (b.tamamlandı || b.tür === "tarla" || kuranSayısı(oyun.birimler, b) > 0) continue;
+      // Çevresi kapanan (ör. ağaçlar ve binalar arasında kalan) temel bırakılır.
+      if (!this.alanErişilebilirMi(b.x, b.z, b.boyut)) {
+        oyun.temeliİptalEt(b);
+        continue;
+      }
+      const kuranlar = this.yakınKöylüler(d, b.merkez, 2);
+      if (kuranlar.length > 0) oyun.kurmayaGönder(kuranlar, b);
+    }
+
+    const oba = d.obalar[0];
+    if (!oba) {
+      // Obası kalmayan taraf önce yeniden oba kurar.
+      if (!d.binalar.some((b) => b.tür === "oba")) this.obaKur(d);
+      return;
+    }
+    if (d.temeller >= this.ayar.temelSınırı) return;
+
+    const sınır = oyun.nüfusSınırı(takım);
+    const nüfus = d.köylüler.length + d.askerler.length;
+    const çadırTemeli = d.binalar.some((b) => b.tür === "çadır" && !b.tamamlandı);
+    if (sınır < 100 && !çadırTemeli && sınır - nüfus <= NÜFUS_PAYI) {
+      if (this.temelKoy(d, "çadır", oba, 3, 12)) return;
+    }
+
+    const çağ = oyun.çağ(takım);
+    const adet = (tür: BinaTürü) => d.binalar.filter((b) => b.tür === tür).length;
+    const istenen: BinaTürü[] = [];
+    if (oyun.zaman >= this.ayar.kışlaDakikası * 60) istenen.push("kışla");
+    if (çağ >= 1) istenen.push("değirmen", "atışAlanı", "ahır");
+    if (çağ >= 2) istenen.push("demirci", "gözcüKulesi");
+    if (çağ >= 3) istenen.push("kale");
+    for (const tür of istenen) {
+      if (adet(tür) > 0) continue;
+      if (!this.karşılar(BİNA_BİLGİSİ[tür].maliyet)) return;
+      const [enAz, enÇok] = tür === "gözcüKulesi" ? [3, 7] : [4, 12];
+      this.temelKoy(d, tür, oba, enAz, enÇok);
+      return;
+    }
+
+    if (
+      çağ >= 1 &&
+      this.kurulanObalar < this.ayar.yeniObaSayısı &&
+      d.köylüler.length >= this.ayar.köylüHedefi * 0.75 &&
+      this.karşılar(BİNA_BİLGİSİ.oba.maliyet) &&
+      this.obaKur(d)
+    ) {
+      this.kurulanObalar++;
+    }
+  }
+
+  /** Ana obaya (yoksa köylülere) en yakın, düşmana yakın olmayan sahipsiz bölgeye oba temeli koyar. */
+  private obaKur(d: Durum): boolean {
+    const { oyun } = this;
+    const { harita } = oyun;
+    const çıkış = d.obalar[0]?.merkez ?? d.köylüler[0];
+    if (!çıkış || !this.karşılar(BİNA_BİLGİSİ.oba.maliyet)) return false;
+    const sahipler = oyun.bölgeSahipleri();
+    let enİyi: { x: number; z: number } | null = null;
+    let enİyiUzaklık = Infinity;
+    harita.bölgeMerkezleri.forEach((m, bölge) => {
+      if (sahipler[bölge] !== null) return;
+      const uzaklık = Math.hypot(m.x - çıkış.x, m.z - çıkış.z);
+      const düşmanaYakın = d.düşmanBinaları.some((b) => b.uzaklık(m) < uzaklık);
+      if (düşmanaYakın || uzaklık >= enİyiUzaklık) return;
+      const temelVar = d.binalar.some((b) => b.tür === "oba" && oyun.binanınBölgesi(b) === bölge);
+      if (temelVar) return;
+      enİyi = m;
+      enİyiUzaklık = uzaklık;
+    });
+    if (!enİyi) return false;
+    const merkez = enİyi as { x: number; z: number };
+    return this.temelKoy(d, "oba", merkez, 0, 8, undefined, 3);
+  }
+
+  private geliştir(d: Durum): void {
+    const { oyun, takım } = this;
+    const hazine = oyun.hazine(takım);
+    for (const ad of GELİŞTİRMELER) {
+      const bilgi = GELİŞTİRME_BİLGİSİ[ad];
+      if (bilgi.çağ > this.ayar.geliştirmeÇağı) continue;
+      if (oyun.geliştirmeDurumu(takım, ad) !== "uygun") continue;
+      const zengin = KAYNAK_CİNSLERİ.every(
+        (c) => hazine.miktar(c) >= 2 * (bilgi.maliyet[c] ?? 0) + (this.biriktir[c] ?? 0),
+      );
+      if (!zengin) continue;
+      const bina = d.binalar.find(
+        (b) => b.tür === bilgi.bina && b.tamamlandı && b.kuyruk.length < SIRA_PAYI,
+      );
+      if (bina && oyun.geliştir(bina, ad) === "tamam") return;
+    }
+  }
+
+  // ---------------------------------------------------------------- ordu
+
+  /**
+   * Ordunun şu anki sınırı: dakikayla büyür. Köylü hedefine varılana kadar
+   * köylü sayısıyla da sınırlıdır ki askerler ekonomiyi aç bırakmasın.
+   */
+  private orduSınırı(d: Durum): number {
+    const { ayar } = this;
+    const dakika = this.oyun.zaman / 60;
+    let sınır = Math.min(
+      ayar.orduSınırı,
+      Math.floor(ayar.orduBaşlangıcı + dakika * ayar.dakikadaAsker),
+    );
+    if (d.köylüler.length < ayar.köylüHedefi) {
+      sınır = Math.min(
+        sınır,
+        Math.max(ayar.orduBaşlangıcı, Math.floor(d.köylüler.length * KÖYLÜ_BAŞINA_ASKER)),
+      );
+    }
+    return sınır;
+  }
+
+  private orduÜret(d: Durum): void {
+    const { oyun } = this;
+    let adet = d.askerler.length + d.sıradakiAsker;
+    if (adet >= this.orduSınırı(d) || this.nüfusDolu(d)) return;
+    // Sayıca geride kalınan bir saldırıda biriktirilen kaynak da askere harcanır.
+    const sıkışık = d.saldırganlar.length > d.askerler.length;
+
+    const binalar = d.binalar.filter(
+      (b) => b.tamamlandı && b.tür !== "oba" && b.bilgi.üretim && b.kuyruk.length < SIRA_PAYI,
+    );
+    if (binalar.length === 0) return;
+    const istek = this.karşıİstek(d);
+    const mevcut = sınıfSayıları(d.askerler);
+    const toplam = Math.max(1, d.askerler.length);
+    const öncelik = (b: Bina) => {
+      const sınıf = BİNA_SINIFI[b.tür];
+      return sınıf ? istek[sınıf] - mevcut[sınıf] / toplam : 0;
+    };
+    if (this.ayar.akıllıOrdu) binalar.sort((a, b) => öncelik(b) - öncelik(a));
+    else {
+      // Kolay: binalar sırayla üretir.
+      const kaydırma = this.sıra++ % binalar.length;
+      binalar.push(...binalar.splice(0, kaydırma));
+    }
+
+    for (const bina of binalar) {
+      if (adet >= this.orduSınırı(d)) return;
+      const tür = this.birimSeç(d, bina);
+      if (!tür) continue;
+      if (!sıkışık && !this.karşılar(BİRİM_BİLGİSİ[tür].maliyet)) continue;
+      if (oyun.üretimeEkle(bina, tür) === "tamam") adet++;
+    }
+  }
+
+  /**
+   * Her sınıfın ordudaki istenen payı. Akıllı ordu oyuncunun ordusuna
+   * üstün geleni öne alır: piyadeye okçu, okçuya atlı, atlıya mızraklı.
+   */
+  private karşıİstek(d: Durum): Record<"piyade" | "okçu" | "atlı", number> {
+    const istek = { piyade: 1, okçu: 1, atlı: 1 };
+    const oyuncu = sınıfSayıları(d.düşmanlar);
+    const toplam = oyuncu.piyade + oyuncu.okçu + oyuncu.atlı;
+    if (this.ayar.akıllıOrdu && toplam > 0) {
+      istek.okçu += (KARŞI_AĞIRLIK * oyuncu.piyade) / toplam;
+      istek.atlı += (KARŞI_AĞIRLIK * oyuncu.okçu) / toplam;
+      istek.piyade += (KARŞI_AĞIRLIK * oyuncu.atlı) / toplam;
+    }
+    const pay = istek.piyade + istek.okçu + istek.atlı;
+    istek.piyade /= pay;
+    istek.okçu /= pay;
+    istek.atlı /= pay;
+    return istek;
+  }
+
+  private birimSeç(d: Durum, bina: Bina): BirimTürü | null {
+    const çağ = this.oyun.çağ(this.takım);
+    switch (bina.tür) {
+      case "kışla": {
+        if (çağ < 2) return "mızraklı";
+        const oyuncu = sınıfSayıları(d.düşmanlar);
+        const atlıOranı = oyuncu.atlı / Math.max(1, oyuncu.piyade + oyuncu.okçu + oyuncu.atlı);
+        return this.ayar.akıllıOrdu && atlıOranı >= ATLI_KAYGISI ? "mızraklı" : "kılıçlı";
+      }
+      case "atışAlanı":
+        return "okçu";
+      case "ahır":
+        return çağ >= 3 ? "şövalye" : "atlı";
+      case "kale": {
+        const mancınık = d.askerler.filter((b) => b.tür === "mancınık").length;
+        return mancınık < MANCINIK_SINIRI ? "mancınık" : null;
+      }
+      default:
+        return null;
+    }
+  }
+
+  /** Binalara yaklaşan düşmana evdeki bütün askerleri saldırtır. */
+  private savun(d: Durum): void {
+    if (d.saldırganlar.length === 0) return;
+    for (const asker of d.askerler) {
+      if (this.saldıranlar.has(asker) || !this.evdeMi(d, asker)) continue;
+      const görev = asker.görev;
+      if (görev?.tür === "saldırı" && "canlı" in görev.hedef && görev.hedef.canlı) continue;
+      const hedef = enYakın(d.saldırganlar, asker);
+      if (hedef) this.oyun.saldırtGönder([asker], hedef);
+    }
+  }
+
+  private saldır(d: Durum): void {
+    const { oyun } = this;
+    const evdekiler = d.askerler.filter((b) => !this.saldıranlar.has(b));
+    const yeterli = Math.max(this.ayar.enAzSaldırı, Math.ceil(this.orduSınırı(d) * SALDIRI_ORANI));
+    if (
+      oyun.zaman >= this.sonrakiSaldırı &&
+      d.saldırganlar.length === 0 &&
+      evdekiler.length >= yeterli
+    ) {
+      this.sonrakiSaldırı = oyun.zaman + this.ayar.saldırıAralığı;
+      for (const b of evdekiler) this.saldıranlar.add(b);
+      this.dalgaBoyu = this.saldıranlar.size;
+    }
+    if (this.saldıranlar.size === 0) return;
+    const ordu = [...this.saldıranlar];
+
+    if (this.ayar.akıllıOrdu && this.çekilmeli(d, ordu)) {
+      const oba = d.obalar[0];
+      if (oba) oyun.yürüt(ordu, merkezKaro(oba));
+      this.saldıranlar.clear();
+      return;
+    }
+
+    for (const asker of ordu) {
+      const görev = asker.görev;
+      const birimeSaldırıyor = görev?.tür === "saldırı" && "canlı" in görev.hedef;
+      if (birimeSaldırıyor) continue;
+      // Yolda ya da bina yıkarken yakına gelen düşman askeriyle önce savaşılır.
+      const yakın = enYakın(d.düşmanlar, asker, YOLDA_SAVAŞ);
+      if (yakın) {
+        oyun.saldırtGönder([asker], yakın);
+        continue;
+      }
+      if (görev?.tür === "saldırı" || asker.hareketEdiyorMu) continue;
+      const hedef = enYakın(d.düşmanBinaları, asker) ?? enYakın(d.düşmanlar, asker);
+      const birimHedef = hedef ?? enYakınBirim(oyun.birimler, asker, this.takım);
+      if (birimHedef) oyun.saldırtGönder([asker], birimHedef);
+    }
+  }
+
+  /** Saldırı ordusu çok eridi ve çevresindeki düşman askeri çok fazlaysa çekilir. */
+  private çekilmeli(d: Durum, ordu: Birim[]): boolean {
+    if (ordu.length > Math.max(2, this.dalgaBoyu * ÇEKİLME_ORANI)) return false;
+    const ortaX = ordu.reduce((t, b) => t + b.x, 0) / ordu.length;
+    const ortaZ = ordu.reduce((t, b) => t + b.z, 0) / ordu.length;
+    let yakındaki = 0;
+    for (const b of d.düşmanlar) {
+      if (b.tür !== "köylü" && Math.hypot(b.x - ortaX, b.z - ortaZ) <= 10) yakındaki++;
+    }
+    return yakındaki > ordu.length * 2;
+  }
+
+  /** Hasarlı bitmiş binayı, yakında düşman yoksa köylülerle onarır. */
+  private onar(d: Durum): void {
+    const { oyun } = this;
+    for (const bina of d.binalar) {
+      if (!hasarlıMı(bina)) continue;
+      if (d.düşmanlar.some((b) => bina.uzaklık(b) <= ONARIM_GÜVENLİĞİ)) continue;
+      const gereken = (bina.tür === "oba" ? 3 : 2) - kuranSayısı(oyun.birimler, bina);
+      if (gereken <= 0) continue;
+      const köylüler = this.yakınKöylüler(d, bina.merkez, gereken);
+      if (köylüler.length > 0) oyun.onarmayaGönder(köylüler, bina);
+      return;
+    }
+  }
+
+  // ---------------------------------------------------------------- yardımcılar
+
+  /**
+   * `yanı` noktasının çevresinde, merkezi `enAz`–`enÇok` karo uzakta olan ilk
+   * uygun yere temel koyar. Binanın çevresinde bir karoluk açık halka kalır ki yollar kapanmasın.
+   */
+  private temelKoy(
+    d: Durum,
+    tür: BinaTürü,
+    yanı: Bina | { x: number; z: number },
+    enAz: number,
+    enÇok: number,
+    kuranlar?: Birim[],
+    işçiSayısı = 2,
+  ): boolean {
+    const { oyun, takım } = this;
+    if (!oyun.hazine(takım).karşılarMı(BİNA_BİLGİSİ[tür].maliyet)) return false;
+    const merkez = "merkez" in yanı ? yanı.merkez : { x: yanı.x + 0.5, z: yanı.z + 0.5 };
+    const boyut = BİNA_BİLGİSİ[tür].boyut;
+    const yarı = Math.floor(boyut / 2);
+    const mx = Math.floor(merkez.x);
+    const mz = Math.floor(merkez.z);
+    const arama = `${tür}:${mx},${mz}:${enAz}-${enÇok}`;
+    if ((this.yerYok.get(arama) ?? -Infinity) > oyun.zaman) return false;
+    for (let r = enAz; r <= enÇok; r++) {
+      for (let dz = -r; dz <= r; dz++) {
+        for (let dx = -r; dx <= r; dx++) {
+          if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
+          const x = mx + dx - yarı;
+          const z = mz + dz - yarı;
+          if (!this.çevresiAçıkMı(x, z, boyut) || !this.alanErişilebilirMi(x, z, boyut)) continue;
+          if (oyun.yerleşimDenetle(tür, takım, x, z) !== "uygun") continue;
+          const işçiler =
+            kuranlar ?? this.yakınKöylüler(d, { x: x + boyut / 2, z: z + boyut / 2 }, işçiSayısı);
+          return oyun.temelKoy(tür, takım, x, z, işçiler) === "uygun";
+        }
+      }
+    }
+    this.yerYok.set(arama, oyun.zaman + YER_ARAMA_BEKLEMESİ);
+    return false;
+  }
+
+  /** Alanın çevresindeki halkada obalardan ulaşılabilen bir karo var mı? */
+  private alanErişilebilirMi(x: number, z: number, boyut: number): boolean {
+    const { harita } = this.oyun;
+    for (let dz = -1; dz <= boyut; dz++) {
+      for (let dx = -1; dx <= boyut; dx++) {
+        const kx = x + dx;
+        const kz = z + dz;
+        if (harita.içindeMi(kx, kz) && this.erişim[harita.indeks(kx, kz)]) return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Bina alanının çevresindeki bir karoluk halka baştan sona yürünebilir mi
+   * (su, kaynak, bina yok)? Halka açıksa bina hiçbir geçidi kapatamaz: binanın
+   * üstünden geçecek her yol halkadan dolanabilir.
+   */
+  private çevresiAçıkMı(x: number, z: number, boyut: number): boolean {
+    const { harita } = this.oyun;
+    for (let dz = -1; dz <= boyut; dz++) {
+      for (let dx = -1; dx <= boyut; dx++) {
+        if (dx >= 0 && dx < boyut && dz >= 0 && dz < boyut) continue;
+        if (!harita.içindeMi(x + dx, z + dz) || !harita.geçilebilirMi(x + dx, z + dz)) return false;
+      }
+    }
+    return true;
+  }
+
+  /** Noktaya en yakın, kurmayan ve kaçmayan köylüler. */
+  private yakınKöylüler(d: Durum, nokta: { x: number; z: number }, adet: number): Birim[] {
+    return d.köylüler
+      .filter((k) => !k.kaçış && k.görev?.tür !== "kurma")
+      .sort(
+        (a, b) =>
+          Math.hypot(a.x - nokta.x, a.z - nokta.z) - Math.hypot(b.x - nokta.x, b.z - nokta.z),
+      )
+      .slice(0, adet);
+  }
+
+  /** Hazine, biriktirilen kaynağa dokunmadan bu bedeli karşılar mı? */
+  private karşılar(maliyet: Maliyet): boolean {
+    const hazine = this.oyun.hazine(this.takım);
+    return KAYNAK_CİNSLERİ.every((c) => {
+      const gereken = maliyet[c] ?? 0;
+      return gereken === 0 || hazine.miktar(c) - (this.biriktir[c] ?? 0) >= gereken;
+    });
+  }
+
+  private nüfusDolu(d: Durum): boolean {
+    return d.köylüler.length + d.askerler.length >= this.oyun.nüfusSınırı(this.takım);
+  }
+
+  private evdeMi(d: Durum, asker: Birim): boolean {
+    return d.binalar.some((b) => b.uzaklık(asker) <= EV_YARIÇAPI);
+  }
+}
+
+/** Askerî binanın ürettiği sınıf (karışım hesabı için). */
+const BİNA_SINIFI: Partial<Record<BinaTürü, "piyade" | "okçu" | "atlı">> = {
+  kışla: "piyade",
+  atışAlanı: "okçu",
+  ahır: "atlı",
+};
+
+function sınıfSayıları(birimler: readonly Birim[]): Record<"piyade" | "okçu" | "atlı", number> {
+  const sayılar = { piyade: 0, okçu: 0, atlı: 0 };
+  for (const b of birimler) {
+    const sınıf: BirimSınıfı = b.bilgi.sınıf;
+    if (sınıf === "piyade" || sınıf === "okçu" || sınıf === "atlı") sayılar[sınıf]++;
+  }
+  return sayılar;
+}
+
+function merkezKaro(bina: Bina): KaroKonumu {
+  const m = bina.merkez;
+  return { x: Math.floor(m.x), z: Math.floor(m.z) };
+}
+
+/** Listeden noktaya en yakın olanı; `yarıçap` verilirse yalnızca onun içinde. */
+function enYakın<T extends Birim | Bina>(
+  liste: readonly T[],
+  nokta: { x: number; z: number },
+  yarıçap = Infinity,
+): T | null {
+  let enİyi: T | null = null;
+  let enİyiUzaklık = yarıçap;
+  for (const öğe of liste) {
+    const u = "canlı" in öğe ? Math.hypot(öğe.x - nokta.x, öğe.z - nokta.z) : öğe.uzaklık(nokta);
+    if (u <= enİyiUzaklık) {
+      enİyi = öğe;
+      enİyiUzaklık = u;
+    }
+  }
+  return enİyi;
+}
+
+/** Oyuncunun binası kalmadıysa avlanacak en yakın birim (köylüler dahil). */
+function enYakınBirim(birimler: readonly Birim[], nokta: Birim, takım: Takım): Birim | null {
+  return enYakın(
+    birimler.filter((b) => b.takım !== takım),
+    nokta,
+  );
+}

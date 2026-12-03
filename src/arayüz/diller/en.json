@@ -194,5 +194,14 @@
   "durum.onarıyor": "Repairing the {bina}",
   "onarım.ipucu": "Damaged. Select villagers and right click the building to repair it.",
   "onarım.onaran": "Villagers repairing: {adet}",
-  "onarım.kaynakYok": "Repair paused: not enough resources"
+  "onarım.kaynakYok": "Repair paused: not enough resources",
+  "zorluk.başlık": "New match",
+  "zorluk.soru": "How tough should your rival be?",
+  "zorluk.kolay": "Easy",
+  "zorluk.kolayAçıklama": "Grows slowly, attacks late with a small army.",
+  "zorluk.normal": "Normal",
+  "zorluk.normalAçıklama": "Builds its army against yours and attacks regularly.",
+  "zorluk.zor": "Hard",
+  "zorluk.zorAçıklama": "Grows fast, attacks early. Gets a few extra resources.",
+  "zafer.zorluk": "Difficulty: {zorluk}"
 }

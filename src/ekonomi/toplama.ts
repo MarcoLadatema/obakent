@@ -36,6 +36,8 @@ const BIRAKMA_ERİŞİMİ = 0.85;
 const YENİ_KAYNAK_YARIÇAPI = 9;
 /** Yol bulunamazsa yeniden denemeden önce beklenecek süre (saniye). */
 export const YENİDEN_DENEME_SÜRESİ = 1;
+/** Ulaşılamayan kaynaktan yandakine en fazla kaç kez geçilir; sonra köylü boşa çıkar. */
+const EN_FAZLA_GEÇİŞ = 2;
 /** Ulaşılamayan bir kaynak için kaç kez denendikten sonra başka kaynağa geçileceği. */
 const EN_FAZLA_DENEME = 3;
 
@@ -66,6 +68,12 @@ export interface ToplamaGörevi {
   denemeler: number;
   /** Yakında aynı türden kaynak kalmadı; yük bırakılınca köylü boşa çıkar. */
   kaynakKalmadı: boolean;
+  /**
+   * Ulaşılamadığı için art arda kaç kez yandaki kaynağa geçildi. Kapalı bir
+   * öbekteki kaynakların hepsi ulaşılamaz olur; köylü sonsuza kadar dolaşmasın
+   * (ve her seferinde boşa yol aramasın) diye birkaç geçişten sonra boşa çıkar.
+   */
+  ulaşılamayan: number;
 }
 
 /** Birimin işi toplamaysa o görev, değilse `null`. */
@@ -108,6 +116,7 @@ export function toplamayaBaşlat(birim: Birim, harita: Harita, karo: KaroKonumu)
     bekleme: 0,
     denemeler: 0,
     kaynakKalmadı: false,
+    ulaşılamayan: 0,
   };
   return true;
 }
@@ -134,6 +143,7 @@ export function tarlayaBaşlat(ortam: ToplamaOrtamı, birim: Birim, tarla: Bina)
     bekleme: 0,
     denemeler: 0,
     kaynakKalmadı: false,
+    ulaşılamayan: 0,
   };
   return true;
 }
@@ -198,9 +208,11 @@ export function bırakmayaYolla(birim: Birim): boolean {
       bekleme: 0,
       denemeler: 0,
       kaynakKalmadı: true,
+      ulaşılamayan: 0,
     };
   }
   birim.görev.aşama = "bırakmayaGidiyor";
+  birim.görev.denemeler = 0;
   return true;
 }
 
@@ -222,6 +234,7 @@ export function toplamaGüncelle(ortam: ToplamaOrtamı, birim: Birim, dt: number
       if (görev.yer && uzaklık(birim, görev.yer.nokta) <= VARIŞ_PAYI) {
         birim.dur();
         görev.aşama = "topluyor";
+        görev.ulaşılamayan = 0;
         return;
       }
       // Bu karenin yol bütçesi bittiyse yol sonraki karede aranır.
@@ -271,6 +284,7 @@ export function toplamaGüncelle(ortam: ToplamaOrtamı, birim: Birim, dt: number
         birim.taşınan.miktar += alınan;
         if (birim.taşınan.miktar >= kapasite) {
           görev.birikim = 0;
+          görev.denemeler = 0;
           görev.aşama = "bırakmayaGidiyor";
           break;
         }
@@ -296,15 +310,20 @@ export function toplamaGüncelle(ortam: ToplamaOrtamı, birim: Birim, dt: number
         }
         return;
       }
-      if (bina.uzaklık(birim) <= BIRAKMA_ERİŞİMİ) {
+      const cins = birim.taşınan.cins;
+      if (yanındakiBırakmaYeri(ortam, birim, cins)) {
         birim.dur();
-        ortam.hazine(birim.takım).ekle(birim.taşınan.cins, birim.taşınan.miktar);
+        ortam.hazine(birim.takım).ekle(cins, birim.taşınan.miktar);
         birim.taşınan = null;
         görevSonrası(birim, görev);
         return;
       }
       if (birim.hareketEdiyorMu || görev.bekleme > 0 || !yolBütçesiVarMı()) return;
-      if (!binayaYolAta(harita, birim, bina)) görev.bekleme = YENİDEN_DENEME_SÜRESİ;
+      if (bırakmaYerineYolAta(ortam, birim, cins)) return;
+      // Hiçbir bırakma yerine yol yok (ör. geçit kapandı): birkaç denemeden sonra
+      // köylü yüküyle boşa çıkar ki her saniye boşa yol aranmasın.
+      görev.bekleme = YENİDEN_DENEME_SÜRESİ;
+      if (++görev.denemeler >= EN_FAZLA_DENEME) birim.görev = null;
       return;
     }
   }
@@ -343,7 +362,8 @@ function kaynakTükendi(
     }
     görev.tarla = null;
   } else {
-    const yeni = yakındakiKaynak(ortam.harita, görev.kaynak, görev.cins, hariç);
+    const vazgeç = hariç !== undefined && ++görev.ulaşılamayan >= EN_FAZLA_GEÇİŞ;
+    const yeni = vazgeç ? null : yakındakiKaynak(ortam.harita, görev.kaynak, görev.cins, hariç);
     if (yeni) {
       görev.kaynak = yeni;
       görev.yer = null;
@@ -357,6 +377,7 @@ function kaynakTükendi(
   if (birim.taşınan && birim.taşınan.miktar > 0) {
     görev.kaynakKalmadı = true;
     görev.aşama = "bırakmayaGidiyor";
+    görev.denemeler = 0;
     return;
   }
   birim.dur();
@@ -560,12 +581,50 @@ function uzaklık(birim: Birim, nokta: DünyaNoktası): number {
 }
 
 /** Binanın çevresindeki en yakın ulaşılabilir karoya tek aramayla yol atar. */
-function binayaYolAta(harita: Harita, birim: Birim, bina: Bina): boolean {
-  const hedefler = bina.çevreKaroları(harita, birim).map((karo) => ({ karo }));
+/** Yol aranırken hedef alınan en yakın bırakma yeri sayısı. */
+const BIRAKMA_ADAYI = 4;
+
+/**
+ * Bu cins yükü kabul eden en yakın birkaç binanın çevresine tek aramayla yol
+ * arar; kuş uçuşu en yakın bina ulaşılamazsa (geçit kapandıysa) köylü
+ * ulaşabildiği öbürüne gider.
+ */
+function bırakmaYerineYolAta(ortam: ToplamaOrtamı, birim: Birim, cins: KaynakCinsi): boolean {
+  const { harita } = ortam;
+  const binalar = ortam.binalar
+    .filter((b) => b.takım === birim.takım && b.kabulEderMi(cins))
+    .sort((a, b) => a.uzaklık(birim) - b.uzaklık(birim))
+    .slice(0, BIRAKMA_ADAYI);
+  const hedefler = binalar.flatMap((b) => b.çevreKaroları(harita, birim).map((karo) => ({ karo })));
   const bulunan = yolBulEnYakına(harita, birim.karo, hedefler);
   if (!bulunan) return false;
   birim.yolAta(harita, bulunan.yol);
   return true;
+}
+
+/**
+ * Köylünün yükünü hemen bırakabileceği bina: kenarına yeterince yakın olduğu
+ * ya da durduğu karo binanın hemen yanında olan. Çapraz köşedeki karoya yol boş
+ * çıkar ve köylü kenara 0,85'ten fazla yaklaşamazdı; yanında durması yeter.
+ */
+function yanındakiBırakmaYeri(ortam: ToplamaOrtamı, birim: Birim, cins: KaynakCinsi): Bina | null {
+  const karo = birim.karo;
+  for (const bina of ortam.binalar) {
+    if (bina.takım !== birim.takım || !bina.kabulEderMi(cins)) continue;
+    if (bina.uzaklık(birim) <= BIRAKMA_ERİŞİMİ) return bina;
+    if (!birim.hareketEdiyorMu && binanınYanındaMı(bina, karo)) return bina;
+  }
+  return null;
+}
+
+/** Karo binanın hemen çevresindeki (çaprazlar dahil) bir karo mu? */
+function binanınYanındaMı(bina: Bina, karo: KaroKonumu): boolean {
+  return (
+    karo.x >= bina.x - 1 &&
+    karo.x <= bina.x + bina.boyut &&
+    karo.z >= bina.z - 1 &&
+    karo.z <= bina.z + bina.boyut
+  );
 }
 
 /** Köylünün bu cins yükü bırakabileceği en yakın bitmiş bina. */

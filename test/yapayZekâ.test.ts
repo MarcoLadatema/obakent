@@ -1,0 +1,181 @@
+import { describe, expect, it } from "vitest";
+import { BİNA_BİLGİSİ } from "../src/binalar/bina";
+import { Harita } from "../src/dünya/harita";
+import { haritaÜret } from "../src/dünya/haritaÜreteci";
+import { BAŞLANGIÇ_KAYNAKLARI, Oyun } from "../src/oyun/oyun";
+import { YapayZekâ } from "../src/yapayZekâ/yapayZekâ";
+import { ZORLUK_AYARLARI, zorlukAdı, type Zorluk } from "../src/yapayZekâ/zorluk";
+
+/** Oyunu ve yapay zekâları birlikte ilerletir. */
+function oyna(oyun: Oyun, zekâlar: YapayZekâ[], süre: number, adım = 1 / 20): void {
+  for (let t = 0; t < süre && oyun.kazanan === null; t += adım) {
+    oyun.güncelle(adım);
+    for (const z of zekâlar) z.güncelle(adım);
+  }
+}
+
+/** Gerçek bir haritada iki tarafı başlangıç obası ve altı köylüyle kurar. */
+function maçKur(tohum: number): Oyun {
+  const harita = haritaÜret(tohum);
+  const oyun = new Oyun(harita);
+  const [a, b] = harita.başlangıçNoktaları;
+  oyun.binaKur("oba", 0, a!);
+  oyun.binaKur("oba", 1, b!);
+  oyun.birimYöneticisi.kümeHalindeEkle("köylü", 0, a!, 6);
+  oyun.birimYöneticisi.kümeHalindeEkle("köylü", 1, b!, 6);
+  return oyun;
+}
+
+/** 40×40 açık harita, tek bölge; rakibin bitmiş obası ortada. */
+function küçükMaç(zorluk: Zorluk = "normal") {
+  const harita = new Harita(40, 40, 0);
+  harita.bölgeMerkezleri.push({ x: 20, z: 20 });
+  harita.bölgeler.fill(0);
+  const oyun = new Oyun(harita);
+  const oba = oyun.binaKur("oba", 1, { x: 20, z: 20 });
+  oyun.binaKur("çadır", 0, { x: 2, z: 2 });
+  const zekâ = new YapayZekâ(oyun, 1, zorluk);
+  return { oyun, oba, zekâ };
+}
+
+describe("Zorluk", () => {
+  it("adresteki ya da saklanan adı tanır, bilinmeyeni reddeder", () => {
+    expect(zorlukAdı("zor")).toBe("zor");
+    expect(zorlukAdı("çok zor")).toBeNull();
+    expect(zorlukAdı(null)).toBeNull();
+  });
+
+  it("yalnızca Zor hile yapar: toplama hızı ve başlangıç kaynağı", () => {
+    for (const zorluk of ["kolay", "normal", "zor"] as const) {
+      const { oyun } = küçükMaç(zorluk);
+      const hile = zorluk === "zor";
+      expect(oyun.gelişim(1).toplamaÇarpanı("odun", false)).toBe(hile ? 1.15 : 1);
+      expect(oyun.hazine(1).miktar("odun")).toBe(BAŞLANGIÇ_KAYNAKLARI.odun! + (hile ? 200 : 0));
+      // Oyuncunun tarafına dokunulmaz.
+      expect(oyun.gelişim(0).toplamaÇarpanı("odun", false)).toBe(1);
+      expect(oyun.hazine(0).miktar("odun")).toBe(BAŞLANGIÇ_KAYNAKLARI.odun);
+    }
+  });
+
+  it("zorluk arttıkça rakip daha sık karar verir, daha erken ve daha büyük orduyla saldırır", () => {
+    const { kolay, normal, zor } = ZORLUK_AYARLARI;
+    expect(kolay.kararAralığı).toBeGreaterThan(normal.kararAralığı);
+    expect(normal.kararAralığı).toBeGreaterThan(zor.kararAralığı);
+    expect(kolay.ilkSaldırıDakikası).toBeGreaterThan(normal.ilkSaldırıDakikası);
+    expect(normal.ilkSaldırıDakikası).toBeGreaterThan(zor.ilkSaldırıDakikası);
+    expect(kolay.orduSınırı).toBeLessThan(normal.orduSınırı);
+    expect(normal.orduSınırı).toBeLessThan(zor.orduSınırı);
+  });
+});
+
+describe("Yapay zekâ: ekonomi ve gelişme", () => {
+  it("gerçek haritada köylü üretir, kışla kurar ve Tunç Çağı'na geçer", () => {
+    const oyun = maçKur(12345);
+    const zekâ = new YapayZekâ(oyun, 1, "normal");
+    oyna(oyun, [zekâ], 8 * 60);
+    const köylü = oyun.birimler.filter((b) => b.takım === 1 && b.tür === "köylü").length;
+    expect(köylü).toBeGreaterThanOrEqual(13);
+    expect(oyun.binalar.some((b) => b.takım === 1 && b.tür === "kışla")).toBe(true);
+    expect(oyun.çağ(1)).toBeGreaterThanOrEqual(1);
+    // Oyuncunun köylülerine dokunulmaz.
+    const çalışan = oyun.birimler.filter(
+      (b) => b.takım === 0 && b.görev !== null && b.görev.tür !== "bekleme",
+    );
+    expect(çalışan).toHaveLength(0);
+  });
+
+  it("Kolay seviye Tunç Çağı'na 6. dakikadan önce geçmez", () => {
+    const oyun = maçKur(12345);
+    const zekâ = new YapayZekâ(oyun, 1, "kolay");
+    oyna(oyun, [zekâ], 5.9 * 60);
+    expect(oyun.çağ(1)).toBe(0);
+  });
+
+  it("kurduğu binanın çevresinde yürünebilir bir halka bırakır", () => {
+    const oyun = maçKur(2024);
+    const zekâ = new YapayZekâ(oyun, 1, "zor");
+    oyna(oyun, [zekâ], 10 * 60);
+    const kurulanlar = oyun.binalar.filter((b) => b.takım === 1).slice(1);
+    expect(kurulanlar.length).toBeGreaterThan(3);
+    for (const b of kurulanlar) {
+      // Halkadaki karolar ya boştur ya da sonradan kurulmuş bir bina ya da çalışan bir köylü vardır;
+      // en azından su ve kaynak yoktur.
+      for (let dz = -1; dz <= b.boyut; dz++) {
+        for (let dx = -1; dx <= b.boyut; dx++) {
+          if (dx >= 0 && dx < b.boyut && dz >= 0 && dz < b.boyut) continue;
+          const x = b.x + dx;
+          const z = b.z + dz;
+          expect(oyun.harita.arazi(x, z)).not.toBe("su");
+        }
+      }
+    }
+  });
+});
+
+describe("Yapay zekâ: ordu", () => {
+  /** Demir Çağı'nda, bitmiş kışlası olan ve kaynağı bol rakip. */
+  function kışlalıMaç() {
+    const maç = küçükMaç("normal");
+    const { oyun } = maç;
+    oyun.gelişim(1).çağ = 2;
+    oyun.hazine(1).iadeEt({ yiyecek: 2000, odun: 2000, altın: 2000 });
+    oyun.birimYöneticisi.kümeHalindeEkle("köylü", 1, { x: 26, z: 26 }, 12);
+    const kışla = oyun.binaKur("kışla", 1, { x: 14, z: 20 });
+    return { ...maç, kışla };
+  }
+
+  it("oyuncunun ordusunda atlı çoksa kışlada mızraklı, yoksa kılıçlı üretir", () => {
+    const atlılı = kışlalıMaç();
+    atlılı.oyun.birimYöneticisi.kümeHalindeEkle("atlı", 0, { x: 4, z: 34 }, 6);
+    oyna(atlılı.oyun, [atlılı.zekâ], 3);
+    expect(atlılı.kışla.kuyruk[0]?.tür).toBe("mızraklı");
+
+    const piyadeli = kışlalıMaç();
+    piyadeli.oyun.birimYöneticisi.kümeHalindeEkle("mızraklı", 0, { x: 4, z: 34 }, 6);
+    oyna(piyadeli.oyun, [piyadeli.zekâ], 3);
+    expect(piyadeli.kışla.kuyruk[0]?.tür).toBe("kılıçlı");
+  });
+
+  it("binasına yaklaşan düşmana evdeki askerleriyle saldırır", () => {
+    const { oyun, zekâ } = küçükMaç("normal");
+    const askerler = oyun.birimYöneticisi.kümeHalindeEkle("mızraklı", 1, { x: 28, z: 28 }, 3);
+    const düşman = oyun.birimYöneticisi.ekle("okçu", 0, { x: 12.5, z: 12.5 });
+    oyna(oyun, [zekâ], 2);
+    for (const a of askerler) {
+      expect(a.görev?.tür).toBe("saldırı");
+      expect(a.görev?.tür === "saldırı" && a.görev.hedef).toBe(düşman);
+    }
+  });
+
+  it("saldırı dakikası gelince ordusunu oyuncunun binasına gönderir", () => {
+    const { oyun, zekâ } = küçükMaç("normal");
+    const askerler = oyun.birimYöneticisi.kümeHalindeEkle("mızraklı", 1, { x: 28, z: 28 }, 12);
+    oyun.zaman = ZORLUK_AYARLARI.normal.ilkSaldırıDakikası * 60;
+    oyna(oyun, [zekâ], 2);
+    const çadır = oyun.binalar.find((b) => b.takım === 0)!;
+    const saldıran = askerler.filter((a) => a.görev?.tür === "saldırı" && a.görev.hedef === çadır);
+    expect(saldıran.length).toBe(askerler.length);
+  });
+});
+
+describe("Yapay zekâ: binalar", () => {
+  it("nüfus sınırına yaklaşınca çadır kurar", () => {
+    const { oyun, zekâ } = küçükMaç("normal");
+    oyun.birimYöneticisi.kümeHalindeEkle("köylü", 1, { x: 26, z: 26 }, 18);
+    oyna(oyun, [zekâ], 2);
+    const çadır = oyun.binalar.find((b) => b.takım === 1 && b.tür === "çadır");
+    expect(çadır).toBeDefined();
+    expect(oyun.hazine(1).miktar("odun")).toBe(
+      BAŞLANGIÇ_KAYNAKLARI.odun! - BİNA_BİLGİSİ.çadır.maliyet.odun!,
+    );
+  });
+
+  it("hasarlı binasını yakında düşman yokken köylülerle onarır", () => {
+    const { oyun, oba, zekâ } = küçükMaç("normal");
+    oyun.birimYöneticisi.kümeHalindeEkle("köylü", 1, { x: 26, z: 26 }, 4);
+    oba.can = oba.enYüksekCan / 2;
+    oyna(oyun, [zekâ], 2);
+    const onaran = oyun.birimler.filter((b) => b.görev?.tür === "kurma" && b.görev.onarım);
+    expect(onaran.length).toBeGreaterThanOrEqual(2);
+  });
+});

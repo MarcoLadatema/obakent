@@ -17,6 +17,7 @@ import { KAYNAĞIN_CİNSİ, KAYNAK_CİNSLERİ, type KaynakCinsi, type Maliyet } 
 import { tarladakiKöylü } from "../ekonomi/toplama";
 import type { Seçim } from "../girdi/seçimDenetleyici";
 import type { Oyun } from "../oyun/oyun";
+import type { Zorluk } from "../yapayZekâ/zorluk";
 import type { Çevirmen, MetinAnahtarı } from "./çeviri";
 import {
   BİNA_SİMGELERİ,
@@ -122,6 +123,8 @@ export class Hud {
   private readonly çağYazısı: HTMLElement;
   private readonly duyuruÖğesi: HTMLElement;
   private maçSonuGösterildi = false;
+  /** Maçın zorluğu; seçilince yazılır, maç sonunda görünür. */
+  zorluk: Zorluk | null = null;
   private sonÇağ: Çağ = 0;
   /** Panelin içeriği en son ne zaman denetlendi; seçim değişmedikçe saniyede 10 kez yeter. */
   private sonPanelDenetimi = 0;
@@ -227,6 +230,11 @@ export class Hud {
     const saniye = Math.floor(this.oyun.zaman);
     const süre = `${Math.floor(saniye / 60)}:${String(saniye % 60).padStart(2, "0")}`;
     öğe("maç-sonu-süre").textContent = this.çevirmen.metin("zafer.süre", { süre });
+    öğe("maç-sonu-zorluk").textContent = this.zorluk
+      ? this.çevirmen.metin("zafer.zorluk", {
+          zorluk: this.çevirmen.metin(`zorluk.${this.zorluk}`),
+        })
+      : "";
     öğe("maç-sonu").hidden = false;
   }
 

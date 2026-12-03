@@ -51,6 +51,8 @@ const HIZ_EKİ = 0.2;
 export class Gelişim {
   çağ: Çağ = 0;
   readonly yapılanlar = new Set<GeliştirmeAdı>();
+  /** Bütün toplamaya uygulanan ek çarpan; yalnızca Zor yapay zekâda 1'den büyüktür. */
+  toplamaHilesi = 1;
 
   yapıldıMı(ad: GeliştirmeAdı): boolean {
     return this.yapılanlar.has(ad);
@@ -75,6 +77,6 @@ export class Gelişim {
     } else if (cins === "taş" || cins === "altın") {
       if (this.yapıldıMı("kazma")) ek += HIZ_EKİ;
     }
-    return 1 + ek;
+    return (1 + ek) * this.toplamaHilesi;
   }
 }
