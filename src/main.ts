@@ -4,6 +4,7 @@ import { Çevirmen, dilBelirle } from "./arayüz/çeviri";
 import { Hud, KURMA_TUŞLARI, type HudEylemleri } from "./arayüz/hud";
 import { KüçükHarita } from "./arayüz/küçükHarita";
 import { MobilKontroller } from "./arayüz/mobilKontroller";
+import { zorlukSor } from "./arayüz/zorlukPenceresi";
 import { KURULABİLİR_BİNALAR, type Bina } from "./binalar/bina";
 import { binanınBirimleri } from "./birimler/birimBilgisi";
 import type { Takım } from "./birimler/birim";
@@ -14,7 +15,6 @@ import { KameraDenetleyici } from "./girdi/kameraDenetleyici";
 import { SeçimDenetleyici, type Seçim } from "./girdi/seçimDenetleyici";
 import { YerleştirmeDenetleyici } from "./girdi/yerleştirmeDenetleyici";
 import { Oyun } from "./oyun/oyun";
-import { RakipYerTutucusu } from "./oyun/rakipYerTutucusu";
 import { AtışGörünümü } from "./sahne/atışGörünümü";
 import { BinaGörünümü } from "./sahne/binaGörünümü";
 import { BirimGörünümü } from "./sahne/birimGörünümü";
@@ -24,6 +24,7 @@ import { HedefİşaretiGösterici } from "./sahne/hedefİşareti";
 import { KaynakHalkası } from "./sahne/kaynakHalkası";
 import { gölgeyiOdağaTaşı, sahneKur } from "./sahne/sahneKurulumu";
 import { YerleştirmeHayaleti } from "./sahne/yerleştirmeHayaleti";
+import { YapayZekâ } from "./yapayZekâ/yapayZekâ";
 
 /** Başlangıçta her tarafın sahip olduğu köylü sayısı. */
 const BAŞLANGIÇ_KÖYLÜ_SAYISI = 6;
@@ -204,7 +205,8 @@ function başlat(): void {
   document.addEventListener("contextmenu", (o) => o.preventDefault());
 
   window.addEventListener("keydown", (o) => {
-    if (o.ctrlKey || o.metaKey || o.altKey) return;
+    // Zorluk seçilene kadar oyun durur; kısayollar da çalışmaz.
+    if (o.ctrlKey || o.metaKey || o.altKey || !rakip) return;
     switch (o.code) {
       case "Escape":
         // Önce yerleştirme kipi kapanır, ikinci basışta seçim temizlenir.
@@ -255,19 +257,27 @@ function başlat(): void {
   // Üretim derlemesinde bu blok tamamen silinir.
   if (import.meta.env.DEV) {
     Object.assign(window, {
-      obakent: { oyun, kamera, seçim, harita, kameraDenetleyici, yerleştirme },
+      obakent: { oyun, kamera, seçim, harita, kameraDenetleyici, yerleştirme, rakip: () => rakip },
     });
   }
 
+  // Zorluk seçilene kadar rakip yoktur ve oyun zamanı ilerlemez; harita arkada görünür.
+  let rakip: YapayZekâ | null = null;
+  void zorlukSor().then((zorluk) => {
+    rakip = new YapayZekâ(oyun, 1, zorluk);
+    hud.zorluk = zorluk;
+  });
+
   let öncekiZaman = performance.now();
-  const rakip = new RakipYerTutucusu(oyun);
   çizici.setAnimationLoop((şimdi: number) => {
     const dt = Math.min(EN_UZUN_KARE, (şimdi - öncekiZaman) / 1000);
     öncekiZaman = şimdi;
     const zaman = şimdi / 1000;
 
-    oyun.güncelle(dt);
-    if (oyun.kazanan === null) rakip.güncelle(dt);
+    if (rakip) {
+      oyun.güncelle(dt);
+      rakip.güncelle(dt);
+    }
     dokunmatik.güncelle();
     kameraDenetleyici.güncelle(dt);
     gölgeyiOdağaTaşı(güneş, kameraDenetleyici.odakNoktası, kameraDenetleyici.görüşUzaklığı);

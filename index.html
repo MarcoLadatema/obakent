@@ -42,10 +42,32 @@
     <p id="uyarı" class="uyarı" role="status" aria-live="polite" hidden></p>
     <p id="duyuru" class="duyuru" role="status" aria-live="polite" hidden></p>
 
+    <div id="zorluk-penceresi" class="maç-sonu" role="dialog" aria-modal="true" hidden>
+      <div class="maç-sonu-kartı">
+        <h2 data-metin="zorluk.başlık"></h2>
+        <p data-metin="zorluk.soru"></p>
+        <div class="zorluk-düğmeleri">
+          <button type="button" data-zorluk="kolay">
+            <strong data-metin="zorluk.kolay"></strong>
+            <span data-metin="zorluk.kolayAçıklama"></span>
+          </button>
+          <button type="button" data-zorluk="normal">
+            <strong data-metin="zorluk.normal"></strong>
+            <span data-metin="zorluk.normalAçıklama"></span>
+          </button>
+          <button type="button" data-zorluk="zor">
+            <strong data-metin="zorluk.zor"></strong>
+            <span data-metin="zorluk.zorAçıklama"></span>
+          </button>
+        </div>
+      </div>
+    </div>
+
     <div id="maç-sonu" class="maç-sonu" role="dialog" aria-modal="true" hidden>
       <div class="maç-sonu-kartı">
         <h2 id="maç-sonu-başlık"></h2>
         <p id="maç-sonu-süre"></p>
+        <p id="maç-sonu-zorluk"></p>
         <div class="maç-sonu-düğmeleri">
           <button id="yeni-maç" type="button" data-metin="zafer.yeniMaç"></button>
           <button id="haritaya-bak" type="button" data-metin="zafer.haritayaBak"></button>

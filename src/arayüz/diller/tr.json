@@ -194,5 +194,14 @@
   "durum.onarıyor": "{bina} onarıyor",
   "onarım.ipucu": "Hasarlı. Onarmak için köylü seç ve binaya sağ tıkla.",
   "onarım.onaran": "{adet} köylü onarıyor",
-  "onarım.kaynakYok": "Onarım duruyor: kaynak yetmiyor"
+  "onarım.kaynakYok": "Onarım duruyor: kaynak yetmiyor",
+  "zorluk.başlık": "Yeni maç",
+  "zorluk.soru": "Rakibin ne kadar zorlu olsun?",
+  "zorluk.kolay": "Kolay",
+  "zorluk.kolayAçıklama": "Yavaş gelişir, geç ve az askerle saldırır.",
+  "zorluk.normal": "Normal",
+  "zorluk.normalAçıklama": "Ordusunu seninkine göre kurar, düzenli saldırır.",
+  "zorluk.zor": "Zor",
+  "zorluk.zorAçıklama": "Hızlı gelişir, erken saldırır. Kaynağı biraz fazladır.",
+  "zafer.zorluk": "Zorluk: {zorluk}"
 }

@@ -182,17 +182,72 @@ describe("Toplama", () => {
   });
 });
 
-describe("Rakip yer tutucusu", () => {
-  it("boşta kalan rakip köylüyü uzaktaki kaynağa gönderir; oyuncunun köylüsüne dokunmaz", async () => {
-    const { rakibinBoştakileriniİşeKoş } = await import("../src/oyun/rakipYerTutucusu");
-    const oyun = new Oyun(new Harita(30, 30, 0));
-    oyun.binaKur("oba", 1, { x: 5, z: 5 });
-    oyun.harita.kaynakYerleştir(22, 22, "ağaç");
-    const rakip = oyun.birimYöneticisi.ekle("köylü", 1, { x: 8.5, z: 8.5 });
-    const oyuncu = oyun.birimYöneticisi.ekle("köylü", 0, { x: 9.5, z: 8.5 });
+describe("Yük bırakma", () => {
+  it("binanın çapraz köşesindeki karoda duran köylü yükünü bırakır, takılmaz", () => {
+    const oyun = new Oyun(new Harita(20, 20, 0));
+    oyun.gelişim(0).çağ = 1;
+    oyun.binaKur("değirmen", 0, { x: 11, z: 11 });
+    oyun.harita.kaynakYerleştir(4, 4, "çalı");
+    const köylü = oyun.birimYöneticisi.ekle("köylü", 0, { x: 9.15, z: 9.48 });
+    oyun.toplamayaGönder([köylü], { x: 4, z: 4 });
+    const görev = toplamaGörevi(köylü)!;
+    görev.aşama = "bırakmayaGidiyor";
+    köylü.dur();
+    köylü.taşınan = { cins: "yiyecek", miktar: 10 };
+    const önce = oyun.hazine(0).miktar("yiyecek");
+    ilerlet(oyun, 2);
+    expect(oyun.hazine(0).miktar("yiyecek")).toBe(önce + 10);
+  });
 
-    expect(rakibinBoştakileriniİşeKoş(oyun)).toBe(1);
-    expect(toplamaGörevi(rakip)?.kaynak).toEqual({ x: 22, z: 22 });
-    expect(oyuncu.görev).toBeNull();
+  it("en yakın bırakma yerine yol yoksa ulaşılabilen öbürüne götürür", () => {
+    const oyun = new Oyun(new Harita(30, 30, 0));
+    // Oba ağaç halkasının içinde kalır; ambar açıkta.
+    oyun.binaKur("oba", 0, { x: 5, z: 15 });
+    for (let i = 1; i <= 9; i++) {
+      for (const [x, z] of [
+        [i, 11],
+        [i, 19],
+        [1, i + 10],
+        [9, i + 10],
+      ] as const) {
+        oyun.harita.kaynakYerleştir(x, z, "ağaç");
+      }
+    }
+    oyun.binaKur("ambar", 0, { x: 24, z: 15 });
+    oyun.harita.kaynakYerleştir(14, 25, "çalı");
+    const köylü = oyun.birimYöneticisi.ekle("köylü", 0, { x: 12.5, z: 15.5 });
+    oyun.toplamayaGönder([köylü], { x: 14, z: 25 });
+    const görev = toplamaGörevi(köylü)!;
+    görev.aşama = "bırakmayaGidiyor";
+    köylü.dur();
+    köylü.taşınan = { cins: "yiyecek", miktar: 10 };
+    const önce = oyun.hazine(0).miktar("yiyecek");
+    ilerlet(oyun, 10);
+    expect(oyun.hazine(0).miktar("yiyecek")).toBe(önce + 10);
+  });
+});
+
+describe("Ulaşılamayan kaynak", () => {
+  it("ağaçlarla çevrili çalılara gönderilen köylü birkaç denemeden sonra boşa çıkar", () => {
+    const oyun = new Oyun(new Harita(30, 30, 0));
+    oyun.binaKur("oba", 0, { x: 4, z: 4 });
+    // 7×7'lik bir ağaç halkası; içi boş, ortasında üç çalı.
+    for (let i = 17; i <= 23; i++) {
+      for (const [x, z] of [
+        [i, 17],
+        [i, 23],
+        [17, i],
+        [23, i],
+      ] as const) {
+        oyun.harita.kaynakYerleştir(x, z, "ağaç");
+      }
+    }
+    oyun.harita.kaynakYerleştir(20, 20, "çalı");
+    oyun.harita.kaynakYerleştir(19, 20, "çalı");
+    oyun.harita.kaynakYerleştir(21, 20, "çalı");
+    const köylü = oyun.birimYöneticisi.ekle("köylü", 0, { x: 10.5, z: 10.5 });
+    oyun.toplamayaGönder([köylü], { x: 20, z: 20 });
+    ilerlet(oyun, 15);
+    expect(toplamaGörevi(köylü)).toBeNull();
   });
 });

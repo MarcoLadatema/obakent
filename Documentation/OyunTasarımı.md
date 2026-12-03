@@ -219,18 +219,55 @@ Tek bir koşul vardır, rakibi yok etmek: bütün binaları (temeller dahil) yı
 
 ## Yapay zekâ
 
-5. faz iki adımdır. **5a** savaşı getirir; rakip bu adımda yalnızca geçici bir kuralla oynar (`src/oyun/rakipYerTutucusu.ts`):
+Rakip, oyuncunun kullandığı komutların aynısını kullanır (`src/yapayZekâ/`): temel koyar, köylü ve asker üretir, kaynağa ve saldırıya gönderir. Haritanın tamamını bilir ama sis olmadığı için bu bir avantaj değildir. Birkaç saniyede bir karar verir; karar aralığı zorluğa göre değişir.
 
-- Boştaki köylüleri birkaç saniyede bir, hazinede en az olan kaynağın en yakın karosuna gönderir.
-- 16 köylüye kadar köylü üretir. Nüfus sınırına 2 kalınca çadır kurar.
-- Yakındaki çalılar bitip yiyecek azalınca birkaç oduncusunu uzaktaki yiyeceğe kaydırır.
-- 2. dakikadan sonra odunu yetince obasının yakınına bir kışla kurar; kışla bitince kaynağı yettikçe mızraklı üretir. Ordusu en fazla 8 askerdir.
-- 7. dakikadan sonra her 3 dakikada bir, elinde en az 5 asker varsa hepsini oyuncunun en yakın binasına saldırtır. Hedefini yıkan asker sıradaki binaya, bina kalmadıysa kalan birimlere geçer.
-- Çağ atlamaz, başka bina kurmaz.
+### Zorluk
 
-**5b** gerçek yapay zekâyı getirir: bina kurar, çağ atlar, ordu karışımını oyuncuya göre seçer. Geçici kural o zaman silinir.
+Zorluk maç başında seçilir. Ana menü 8. fazda gelene kadar oyun açılınca küçük bir pencere çıkar: Kolay, Normal, Zor. Son seçim tarayıcıda hatırlanır ve pencerede seçili gelir. Seçim yapılana kadar oyun durur. Adresteki `?zorluk=kolay|normal|zor` parametresi pencereyi atlar.
 
-Zorluk seviyesi yapay zekânın hızını, ekonomi verimliliğini ve saldırganlığını değiştirir; hile (bedava kaynak) yalnızca Zor seviyede ve küçük ölçüde kullanılır.
+|                  | Kolay                    | Normal        | Zor                                     |
+| ---------------- | ------------------------ | ------------- | --------------------------------------- |
+| Karar aralığı    | 3 sn                     | 1,5 sn        | 1 sn                                    |
+| Köylü hedefi     | 16                       | 26            | 32                                      |
+| En büyük ordu    | 12                       | 30            | 40                                      |
+| En ileri çağ     | Demir                    | Orta          | Orta                                    |
+| En erken çağ     | Tunç 6., Demir 16. dk    | Sınır yok     | Sınır yok                               |
+| Kışla            | 4. dakika                | 2,5. dakika   | 1,5. dakika                             |
+| İlk saldırı      | 12. dakika               | 8. dakika     | 6. dakika                               |
+| Saldırı aralığı  | 4 dakika                 | 3 dakika      | 2 dakika                                |
+| Ordu karışımı    | Sabit                    | Oyuncuya göre | Oyuncuya göre                           |
+| Geliştirmeler    | Yalnızca Tunç Çağı'nınki | Hepsi         | Hepsi                                   |
+| Yeni bölgeye oba | Kurmaz                   | 1             | 2                                       |
+| Hile             | Yok                      | Yok           | Toplama %15 hızlı, +200 yiyecek ve odun |
+
+Kolay ve Normal hiç hile yapmaz; aradaki fark kararların sıklığı, ekonominin büyüklüğü ve saldırganlıktır.
+
+### Ekonomi
+
+- Köylü hedefine kadar köylü üretir. Obanın sırasında aynı anda en fazla iki köylü tutar ki kaynak bağlanmasın. Taş Devri'nde köylü üretimi çağ için biriktirilen yiyeceğe dokunmaz; sonraki çağlarda dokunabilir.
+- Köylüleri çağa göre bir oranla dağıtır (yiyecek / odun / taş / altın): Taş Devri %50 / %40 / %10 / 0, Tunç Çağı %50 / %30 / %5 / %15, Demir Çağı %40 / %30 / %10 / %20, Orta Çağ %40 / %25 / %10 / %25. Boşa çıkan köylü oranın en gerisinde kalan kaynağa gider; her kararda en fazla iki köylü fazlalıktan eksiğe kaydırılır. Bir kararda en fazla 8 boştaki köylü işe gönderilir.
+- **Birikim:** hazinede biriken kaynak toplamayı yavaşlatır. Taşta 300, öbür kaynaklarda 800'ün üstündeki kaynağın payı ×0,3 sayılır; çağ için biriktirilen ve henüz yetmeyen kaynağın payı ×1,6 sayılır.
+- **Ulaşılamayan kaynak:** rakip, obalarından yürüyerek varılabilen karoların haritasını tutar (bina değişince ya da 10 saniyede bir yenilenir) ve yalnızca bunlardaki kaynağı seçer. Gönderildiği kaynakta toplamaya başlayamadan boşa çıkan köylünün kaynağı ve 2 karo çevresi 90 saniye seçilmez.
+- Yiyecek önce çalılardan toplanır. Tunç Çağı'ndan sonra obanın 12 karo yakınında çalı kalmadıysa tarla kurar; boş tarla varsa köylüyü oraya yollar. Tarla oba ya da değirmenin 3–5 karo yakınına, yer yoksa obadan 6–10 karo uzağa kurulur.
+- Kaynağı en yakın bırakma yerinden 10 karodan uzak düşen en az üç köylü varsa o kaynağın yanına ambar kurar.
+- Nüfus sınırına 3 kalınca çadır kurar. Aynı anda en fazla iki temeli olur (Kolay bir).
+- **Bina yeri:** bina yalnızca çevresindeki bir karoluk halka tamamen açıksa ve köylülerin varabileceği bir yerdeyse kurulur; böylece rakip kendi geçidini kapatmaz. Ulaşılamaz kalan temel iptal edilir.
+- Hasarlı bitmiş binasını, 8 karo yakınında düşman yoksa iki köylüyle onarır.
+
+### Gelişme
+
+- **Çağ atlama:** köylü sayısı eşiği geçince ve şart sağlanınca çağ atlar. Eşik Tunç için köylü hedefinin yarısı, Demir için dörtte üçü, Orta için tamamıdır.
+- **Bina sırası:** Taş Devri'nde kışla; Tunç Çağı'nda değirmen, atış alanı, ahır; Demir Çağı'nda demirci ve bir gözcü kulesi; Orta Çağ'da kale (Kolay kurmaz). Askerî binalar çağ şartını da karşılar.
+- **Geliştirmeler:** kaynağı bedelin iki katından fazlaysa sırayla yapar: sepet, saban, balta, kazma, heybe, pulluk.
+- **Yeni bölge:** Tunç Çağı'ndan sonra köylü hedefinin dörtte üçüne varınca obasına en yakın sahipsiz bölgeye oba kurar.
+
+### Ordu
+
+- Asker üreten her bitmiş binanın sırasında en fazla iki asker tutar; ordu sınırı dakikayla büyür (Kolay dakikada 0,5, Normal 1, Zor 1,5 asker; başlangıç 4, 6, 8). Köylü hedefine varılana kadar ordu köylü sayısının yarısını geçmez ki ekonomi aç kalmasın.
+- **Karışım:** Kolay her binadan sırayla üretir. Normal ve Zor oyuncunun ordusunu sayar ve üstün geleni öne alır: piyadeye karşı okçu, okçuya karşı atlı, atlıya karşı mızraklı. Demir Çağı'nda oyuncunun atlısı azsa kışla kılıçlı üretir; Orta Çağ'da ahır şövalye, kale iki mancınık üretir.
+- **Savunma:** oyuncunun birimi rakibin bir binasına 12 karo yaklaşırsa evdeki bütün askerler en yakın düşmana saldırır. Sayıca gerideyse çağ için biriktirdiği kaynağı da askere harcar.
+- **Saldırı:** ilk saldırı dakikasından sonra, ordu sınırının %70'ine ve en az 4 / 6 / 8 askere ulaşınca bütün evdeki askerleri ordunun ortasına en yakın oyuncu binasına gönderir. Sonraki saldırı aralık dolunca gelir. Yolda 5 karo yakınında oyuncu askeri görülünce önce onunla savaşır. Hedefini yıkan asker sıradaki binaya, bina kalmadıysa kalan birimlere geçer.
+- **Çekilme (Normal ve Zor):** saldırı dalgasının dörtte birinden azı kalmışsa ve çevresindeki oyuncu askerleri iki katından fazlaysa ordu eve döner.
 
 ## Görsel ve ses
 
@@ -273,8 +310,8 @@ Oyun kendi deposunda yaşar. Kişisel site (`MarcoLadatema.github.io`) yalnızca
 | 3         | Bina kurma, bölgeler, 128 × 128 harita, küçük harita, altın             | ✅    |
 | 3 sonrası | Dokunmatik kontroller ve mobil arayüz                                   | ✅    |
 | 4         | Çağ atlama, tarla, değirmen, demirci, geliştirmeler                     | ✅    |
-| 5a        | Savaş: askerî binalar ve birimler, saldırı, binaların ok atması, zafer  |       |
-| 5b        | Yapay zekâ rakip, zorluk seviyeleri                                     |       |
+| 5a        | Savaş: askerî binalar ve birimler, saldırı, binaların ok atması, zafer  | ✅    |
+| 5b        | Yapay zekâ rakip, zorluk seviyeleri                                     | ✅    |
 | 6         | Harita zenginliği: av hayvanları, nehirler ve köprüler, tarafsız köyler |       |
 | 7         | CC0 modeller, ses efektleri, müzik                                      |       |
 | 8         | Ana menü, sitedeki "Oyna" düğmesi ve çerçeve sayfası                    |       |

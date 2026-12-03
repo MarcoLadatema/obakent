@@ -1,0 +1,106 @@
+import type { Çağ } from "../çağlar/çağ";
+import type { Maliyet } from "../ekonomi/kaynak";
+
+export type Zorluk = "kolay" | "normal" | "zor";
+
+export const ZORLUKLAR: readonly Zorluk[] = ["kolay", "normal", "zor"];
+
+export interface ZorlukAyarı {
+  /** Kararlar arasındaki süre (saniye). */
+  kararAralığı: number;
+  /** Üretilecek en fazla köylü. */
+  köylüHedefi: number;
+  /** Ordunun büyüyebileceği en fazla asker. */
+  orduSınırı: number;
+  /** Ordu sınırı maç başında bu kadardır, her dakika `dakikadaAsker` kadar büyür. */
+  orduBaşlangıcı: number;
+  dakikadaAsker: number;
+  /** Atlanabilecek en ileri çağ. */
+  enİleriÇağ: Çağ;
+  /** Tunç, Demir ve Orta Çağ'a en erken geçilebilecek dakika. */
+  çağDakikası: readonly [number, number, number];
+  /** Kışlanın kurulduğu dakika. */
+  kışlaDakikası: number;
+  ilkSaldırıDakikası: number;
+  /** İki saldırı arasındaki süre (saniye). */
+  saldırıAralığı: number;
+  /** Saldırıya çıkmak için gereken en az asker. */
+  enAzSaldırı: number;
+  /** Ordu karışımını oyuncunun ordusuna göre seçer ve kötü giden saldırıdan çekilir. */
+  akıllıOrdu: boolean;
+  /** Bu çağa kadarki geliştirmeleri yapar. */
+  geliştirmeÇağı: Çağ;
+  /** Sahipsiz bölgelere kurulacak en fazla oba. */
+  yeniObaSayısı: number;
+  /** Aynı anda en fazla temel sayısı. */
+  temelSınırı: number;
+  /** Bütün toplamaya uygulanan çarpan (hile). */
+  toplamaHilesi: number;
+  /** Maç başında hazineye eklenen kaynak (hile). */
+  başlangıçEki: Maliyet;
+}
+
+export const ZORLUK_AYARLARI: Record<Zorluk, ZorlukAyarı> = {
+  kolay: {
+    kararAralığı: 3,
+    köylüHedefi: 16,
+    orduSınırı: 12,
+    orduBaşlangıcı: 4,
+    dakikadaAsker: 0.5,
+    enİleriÇağ: 2,
+    çağDakikası: [6, 16, Infinity],
+    kışlaDakikası: 4,
+    ilkSaldırıDakikası: 12,
+    saldırıAralığı: 4 * 60,
+    enAzSaldırı: 4,
+    akıllıOrdu: false,
+    geliştirmeÇağı: 1,
+    yeniObaSayısı: 0,
+    temelSınırı: 1,
+    toplamaHilesi: 1,
+    başlangıçEki: {},
+  },
+  normal: {
+    kararAralığı: 1.5,
+    köylüHedefi: 26,
+    orduSınırı: 30,
+    orduBaşlangıcı: 6,
+    dakikadaAsker: 1,
+    enİleriÇağ: 3,
+    çağDakikası: [0, 0, 0],
+    kışlaDakikası: 2.5,
+    ilkSaldırıDakikası: 8,
+    saldırıAralığı: 3 * 60,
+    enAzSaldırı: 6,
+    akıllıOrdu: true,
+    geliştirmeÇağı: 3,
+    yeniObaSayısı: 1,
+    temelSınırı: 2,
+    toplamaHilesi: 1,
+    başlangıçEki: {},
+  },
+  zor: {
+    kararAralığı: 1,
+    köylüHedefi: 32,
+    orduSınırı: 40,
+    orduBaşlangıcı: 8,
+    dakikadaAsker: 1.5,
+    enİleriÇağ: 3,
+    çağDakikası: [0, 0, 0],
+    kışlaDakikası: 1.5,
+    ilkSaldırıDakikası: 6,
+    saldırıAralığı: 2 * 60,
+    enAzSaldırı: 8,
+    akıllıOrdu: true,
+    geliştirmeÇağı: 3,
+    yeniObaSayısı: 2,
+    temelSınırı: 2,
+    toplamaHilesi: 1.15,
+    başlangıçEki: { yiyecek: 200, odun: 200 },
+  },
+};
+
+/** Metin bir zorluk adıysa onu, değilse `null` döndürür. */
+export function zorlukAdı(metin: string | null): Zorluk | null {
+  return ZORLUKLAR.find((z) => z === metin) ?? null;
+}

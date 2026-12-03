@@ -275,6 +275,7 @@ export class Oyun implements KurmaOrtamı, SavaşOrtamı {
   /** Birimi oyundan çıkarır; 5. fazda savaşta ölen birimler buradan geçer. */
   birimiKaldır(birim: Birim): void {
     this.birimYöneticisi.kaldır(birim);
+    this.yenildiMi(birim.takım);
   }
 
   private binalarDeğişti(): void {
@@ -290,6 +291,7 @@ export class Oyun implements KurmaOrtamı, SavaşOrtamı {
     bina.kaldırıldı = true;
     this.harita.binaKaldır(bina.kimlik);
     this.binalarDeğişti();
+    this.yenildiMi(bina.takım);
     return true;
   }
 
@@ -637,6 +639,25 @@ export class Oyun implements KurmaOrtamı, SavaşOrtamı {
     this.ölecekler.length = 0;
     this.yıkılacaklar.length = 0;
     this.zaferDenetle();
+  }
+
+  /**
+   * Taraf son binasını ya da birimini (savaşta, iptalde ya da yıkımda) kaybettiyse
+   * ve öbür tarafın ayakta bir şeyi varsa öbür taraf kazanır.
+   */
+  private yenildiMi(takım: Takım): void {
+    if (this.kazanan !== null) return;
+    let kendisi = false;
+    let öbürü = false;
+    for (const b of this.binalar) {
+      if (b.takım === takım) kendisi = true;
+      else öbürü = true;
+    }
+    for (const b of this.birimler) {
+      if (b.takım === takım) kendisi = true;
+      else öbürü = true;
+    }
+    if (!kendisi && öbürü) this.kazanan = takım === 0 ? 1 : 0;
   }
 
   /** Bir tarafın hiç binası ve birimi kalmadıysa öbür taraf kazanır. */
