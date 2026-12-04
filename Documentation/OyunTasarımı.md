@@ -300,25 +300,28 @@ Rakip, oyuncunun kullandığı komutların aynısını kullanır (`src/yapayZek�
 
 Zorluk maç başında seçilir. Ana menü 8. fazda gelene kadar oyun açılınca küçük bir pencere çıkar: Kolay, Normal, Zor. Son seçim tarayıcıda hatırlanır ve pencerede seçili gelir. Seçim yapılana kadar oyun durur. Adresteki `?zorluk=kolay|normal|zor` parametresi pencereyi atlar.
 
-|                  | Kolay                    | Normal        | Zor                                     |
-| ---------------- | ------------------------ | ------------- | --------------------------------------- |
-| Karar aralığı    | 3 sn                     | 1,5 sn        | 1 sn                                    |
-| Köylü hedefi     | 16                       | 26            | 32                                      |
-| En büyük ordu    | 12                       | 30            | 40                                      |
-| En ileri çağ     | Demir                    | Orta          | Orta                                    |
-| En erken çağ     | Tunç 6., Demir 16. dk    | Sınır yok     | Sınır yok                               |
-| Kışla            | 4. dakika                | 2,5. dakika   | 1,5. dakika                             |
-| İlk saldırı      | 12. dakika               | 8. dakika     | 6. dakika                               |
-| Saldırı aralığı  | 4 dakika                 | 3 dakika      | 2 dakika                                |
-| Ordu karışımı    | Sabit                    | Oyuncuya göre | Oyuncuya göre                           |
-| Geliştirmeler    | Yalnızca Tunç Çağı'nınki | Hepsi         | Hepsi                                   |
-| Yeni bölgeye oba | Kurmaz                   | 1             | 2                                       |
-| Köprü            | Kurmaz, yıkmaz           | Kurar, yıkar  | Kurar, yıkar, yandan saldırır           |
-| Köyler           | İlgilenmez               | Hediye, alır  | Hediye, alır                            |
-| Ticaret          | Yapmaz                   | 2 kervan      | 3 kervan                                |
-| Hile             | Yok                      | Yok           | Toplama %15 hızlı, +200 yiyecek ve odun |
+|                  | Kolay                      | Normal                      | Zor                           |
+| ---------------- | -------------------------- | --------------------------- | ----------------------------- |
+| Karar aralığı    | 3 sn                       | 1,5 sn                      | 1 sn                          |
+| Köylü hedefi     | 12                         | 22                          | 30                            |
+| Köylüler arası   | 25 sn                      | 10 sn                       | Beklemez                      |
+| Ordu sınırı      | 4 + dakikada 0,1, en çok 8 | 4 + dakikada 0,3, en çok 18 | 4 + dakikada 0,5, en çok 30   |
+| En ileri çağ     | Demir                      | Orta                        | Orta                          |
+| En erken çağ     | Tunç 6., Demir 16. dk      | Sınır yok                   | Sınır yok                     |
+| Kışla            | 6. dakika                  | 4. dakika                   | 2,5. dakika                   |
+| İlk saldırı      | 18. dakika                 | 12. dakika                  | 9. dakika                     |
+| Saldırı aralığı  | 7 dakika                   | 5 dakika                    | 3 dakika                      |
+| Dalga ölünce     | 3 dk asker üretmez         | 1,5 dk                      | 45 sn                         |
+| Ordu karışımı    | Sabit                      | Oyuncuya göre               | Oyuncuya göre                 |
+| Geliştirmeler    | Yalnızca Tunç Çağı'nınki   | Hepsi                       | Hepsi                         |
+| Yeni bölgeye oba | Kurmaz                     | 1                           | 2                             |
+| Köprü            | Kurmaz, yıkmaz             | Kurar, yıkar                | Kurar, yıkar, yandan saldırır |
+| Köyler           | İlgilenmez                 | Hediye, alır                | Hediye, alır                  |
+| Ticaret          | Yapmaz                     | 2 kervan                    | 3 kervan                      |
 
-Kolay ve Normal hiç hile yapmaz; aradaki fark kararların sıklığı, ekonominin büyüklüğü ve saldırganlıktır.
+**Hiçbir zorluk hile yapmaz** (7c sonrası denge): rakip kaynağını oyuncu gibi toplar, birimini ve binasını bedelini ödeyerek üretir. Zor'daki eski hile (%15 hızlı toplama, maç başında fazladan 200 yiyecek ve odun) kaldırıldı; hile düzeneği de koddan çıkarıldı. Zorluklar arasındaki fark kararların sıklığı, ekonominin büyüme hızı ve saldırganlıktır.
+
+**Neden yavaşlatıldı:** rakip hiç boş durmadığı için insan oyuncudan hızlı büyüyordu. Ölçümde oyuncu bir şey yapmazken Kolay 3. dakikada 16 köylüye ulaşıyor, 12. dakikada 9 askerle saldırıyordu; ordusunu kaynak değil yalnızca ordu sınırı durdurduğundan ölen asker hemen yerine konuyordu. Artık köylüler arasında bekleme, daha küçük ve yavaş büyüyen ordu ve dalga ölünce bekleme var. Aynı ölçümde ilk dalgalar: Kolay 18. dakikada 5, Normal 12. dakikada 7, Zor 9. dakikada 8 asker.
 
 ### Ekonomi
 

@@ -45,16 +45,36 @@ describe("Zorluk", () => {
     expect(zorlukAdı(null)).toBeNull();
   });
 
-  it("yalnızca Zor hile yapar: toplama hızı ve başlangıç kaynağı", () => {
+  it("hiçbir zorluk hile yapmaz: toplama hızı ve başlangıç kaynağı oyuncuyla aynıdır", () => {
     for (const zorluk of ["kolay", "normal", "zor"] as const) {
       const { oyun } = küçükMaç(zorluk);
-      const hile = zorluk === "zor";
-      expect(oyun.gelişim(1).toplamaÇarpanı("odun", false)).toBe(hile ? 1.15 : 1);
-      expect(oyun.hazine(1).miktar("odun")).toBe(BAŞLANGIÇ_KAYNAKLARI.odun! + (hile ? 200 : 0));
-      // Oyuncunun tarafına dokunulmaz.
-      expect(oyun.gelişim(0).toplamaÇarpanı("odun", false)).toBe(1);
-      expect(oyun.hazine(0).miktar("odun")).toBe(BAŞLANGIÇ_KAYNAKLARI.odun);
+      expect(oyun.gelişim(1).toplamaÇarpanı("odun", false)).toBe(1);
+      expect(oyun.hazine(1).miktar("odun")).toBe(BAŞLANGIÇ_KAYNAKLARI.odun);
     }
+  });
+
+  it("kolay seviyeler köylüyü daha seyrek üretir, ilk saldırı daha geç gelir", () => {
+    const k = ZORLUK_AYARLARI;
+    expect(k.kolay.köylüAraSüresi).toBeGreaterThan(k.normal.köylüAraSüresi);
+    expect(k.normal.köylüAraSüresi).toBeGreaterThan(k.zor.köylüAraSüresi);
+    expect(k.kolay.ilkSaldırıDakikası).toBeGreaterThan(k.normal.ilkSaldırıDakikası);
+    expect(k.kolay.dalgaSonrasıBekleme).toBeGreaterThan(k.zor.dalgaSonrasıBekleme);
+    const oyun = maçKur(12345);
+    const zekâ = new YapayZekâ(oyun, 1, "kolay");
+    oyna(oyun, [zekâ], 3 * 60);
+    const köylü = oyun.birimler.filter((b) => b.takım === 1 && b.tür === "köylü").length;
+    // 25 saniye arayla 3 dakikada en fazla 6 + 8 köylü olur.
+    expect(köylü).toBeLessThanOrEqual(14);
+  });
+
+  it("saldırı dalgası tümüyle ölünce ordu bir süre yeniden kurulmaz", () => {
+    const { oyun, zekâ } = küçükMaç("normal");
+    const z = zekâ as unknown as { saldıranlar: Set<unknown>; üretimBeklemesi: number };
+    const asker = oyun.birimYöneticisi.ekle("kılıçlı", 1, { x: 30.5, z: 30.5 });
+    z.saldıranlar.add(asker);
+    oyun.birimiKaldır(asker);
+    oyna(oyun, [zekâ], 3);
+    expect(z.üretimBeklemesi).toBeGreaterThan(oyun.zaman);
   });
 
   it("zorluk arttıkça rakip daha sık karar verir, daha erken ve daha büyük orduyla saldırır", () => {
