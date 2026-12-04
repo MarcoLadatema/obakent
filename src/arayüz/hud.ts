@@ -19,7 +19,6 @@ import {
   binanınBirimleri,
   savaşçıMı,
 } from "../birimler/birimBilgisi";
-import { yeniTohum } from "../çekirdek/rastgele";
 import { KAYNAK_MİKTARI, type KaroKonumu } from "../dünya/harita";
 import { KAYNAĞIN_CİNSİ, KAYNAK_CİNSLERİ, type KaynakCinsi, type Maliyet } from "../ekonomi/kaynak";
 import { tarladakiKöylü } from "../ekonomi/toplama";
@@ -110,6 +109,7 @@ const KISAYOLLAR: readonly [MetinAnahtarı | { sabit: string }, MetinAnahtarı][
   [{ sabit: "Delete" }, "eylem.temeliİptal"],
   [{ sabit: "H" }, "eylem.obaSeç"],
   [{ sabit: "." }, "eylem.boştaki"],
+  ["tuş.esc", "eylem.menü"],
   ["tuş.wasd", "eylem.kaydır"],
   ["tuş.qe", "eylem.döndür"],
   ["tuş.tekerlek", "eylem.yakınlaş"],
@@ -141,7 +141,7 @@ type KöylüDurumu =
 
 type SayaçAdı = KaynakCinsi | "nüfus" | "bölge";
 
-/** Ekranın üstündeki oyun bilgisi katmanı (HUD): kaynaklar, seçim, üretim, yardım. */
+/** Ekranın üstündeki oyun bilgisi katmanı (HUD): kaynaklar, seçim, üretim, kısayollar. */
 export class Hud {
   private readonly sayaçlar = new Map<SayaçAdı, { değer: HTMLElement; son: string }>();
   private readonly boştakiDüğmesi: HTMLButtonElement;
@@ -187,7 +187,6 @@ export class Hud {
     this.çağYazısı = öğe("çağ");
     this.duyuruÖğesi = öğe("duyuru");
     this.duyuruÖğesi.addEventListener("animationend", () => (this.duyuruÖğesi.hidden = true));
-    öğe("yeni-maç").addEventListener("click", () => yeniHaritayaGeç());
     öğe("haritaya-bak").addEventListener("click", () => (öğe("maç-sonu").hidden = true));
 
     for (const li of document.querySelectorAll<HTMLElement>(".sayaç")) {
@@ -205,13 +204,7 @@ export class Hud {
       this.sayaçlar.set(cins, { değer, son: "" });
     }
 
-    öğe("harita-etiketi").textContent = çevirmen.metin("harita.etiket", {
-      tohum: oyun.harita.tohum,
-    });
-    öğe("yeni-harita").addEventListener("click", () => yeniHaritayaGeç());
-
     this.kısayollarıKur();
-    this.yardımPaneliniKur();
   }
 
   /**
@@ -1390,25 +1383,6 @@ export class Hud {
       liste.append(dt, yap("dd", "", this.çevirmen.metin(eylem)));
     }
   }
-
-  /** Yardım paneli: açık/kapalı tercihi bu tarayıcıda hatırlanır. */
-  private yardımPaneliniKur(): void {
-    const yardım = öğe("yardım");
-    const düğme = öğe("yardım-düğmesi");
-    const durumuUygula = (açık: boolean) => {
-      yardım.classList.toggle("kapalı", !açık);
-      düğme.textContent = this.çevirmen.metin(açık ? "yardım.gizle" : "yardım.göster");
-      düğme.setAttribute("aria-expanded", String(açık));
-    };
-    // Dokunmatik cihazda klavye/fare kontrolleri anlamsız; panel kapalı başlar.
-    const kayıtlı = tercihOku("obakent.yardımAçık");
-    durumuUygula(kayıtlı === null ? !dokunmatikMi() : kayıtlı === "evet");
-    düğme.addEventListener("click", () => {
-      const açık = yardım.classList.contains("kapalı");
-      durumuUygula(açık);
-      tercihYaz("obakent.yardımAçık", açık ? "evet" : "hayır");
-    });
-  }
 }
 
 function köylüDurumu(b: Birim): KöylüDurumu {
@@ -1450,11 +1424,6 @@ function görevAdı(b: Birim): string {
   return b.görev?.tür ?? "";
 }
 
-/** Fareyle değil parmakla kullanılan bir cihaz mı? */
-function dokunmatikMi(): boolean {
-  return window.matchMedia("(hover: none) and (pointer: coarse)").matches;
-}
-
 function yap(etiket: string, sınıf = "", yazı?: string): HTMLElement {
   const e = document.createElement(etiket);
   if (sınıf) e.className = sınıf;
@@ -1462,33 +1431,8 @@ function yap(etiket: string, sınıf = "", yazı?: string): HTMLElement {
   return e;
 }
 
-/** Aynı sayfayı yeni bir harita tohumuyla yeniden açar. */
-function yeniHaritayaGeç(): void {
-  const adres = new URL(window.location.href);
-  adres.searchParams.set("tohum", String(yeniTohum()));
-  window.location.assign(adres);
-}
-
 function öğe(kimlik: string): HTMLElement {
   const bulunan = document.getElementById(kimlik);
   if (!bulunan) throw new Error(`#${kimlik} öğesi sayfada yok.`);
   return bulunan;
-}
-
-// Tarayıcı depolaması gizli pencerede ya da kapalı çerezlerde hata atabilir;
-// tercih kaybolursa oyun varsayılanla açılır.
-function tercihOku(anahtar: string): string | null {
-  try {
-    return localStorage.getItem(anahtar);
-  } catch {
-    return null;
-  }
-}
-
-function tercihYaz(anahtar: string, değer: string): void {
-  try {
-    localStorage.setItem(anahtar, değer);
-  } catch {
-    /* Tercih kaydedilemedi; önemli değil. */
-  }
 }

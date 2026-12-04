@@ -298,7 +298,7 @@ Rakip, oyuncunun kullandığı komutların aynısını kullanır (`src/yapayZek�
 
 ### Zorluk
 
-Zorluk maç başında seçilir. Ana menü 8a fazında gelene kadar oyun açılınca küçük bir pencere çıkar: Kolay, Normal, Zor. Son seçim tarayıcıda hatırlanır ve pencerede seçili gelir. Seçim yapılana kadar oyun durur. Adresteki `?zorluk=kolay|normal|zor` parametresi pencereyi atlar.
+Zorluk ana menünün Yeni maç sayfasında seçilir: Kolay, Normal, Zor. Son seçim tarayıcıda hatırlanır ve seçili gelir. Adresteki `?zorluk=kolay|normal|zor` parametresi menüyü atlar ve maçı hemen başlatır.
 
 |                  | Kolay                      | Normal                      | Zor                           |
 | ---------------- | -------------------------- | --------------------------- | ----------------------------- |
@@ -400,6 +400,14 @@ Oyun mantığı (harita, yol bulma, birim durumu) Three.js'e bağlı değildir; 
 
 Oyun kendi deposunda yaşar. Kişisel site (`MarcoLadatema.github.io`) yalnızca Projeler bölümündeki kayıtla ve oyunu bir çerçevede gösteren sayfayla oyuna bağlanır. Site oyunun koduna bağımlı değildir; oyun da siteye.
 
+## Menüler (8a)
+
+- **Ana menü:** oyun açılınca çıkar; arkasında oynanacak harita görünür, oyunun panelleri gizlidir. Düğmeler: Yeni maç, Ayarlar, Nasıl oynanır. Maç başlayana kadar oyun zamanı ilerlemez.
+- **Yeni maç:** zorluk seçilir (çift tık hemen başlatır) ve harita numarası görünür. "Başka harita" sayfayı yeni bir numarayla yeniler ve bu sayfaya döner; yeni harita arkada görünür. Numara elle de yazılabilir: aynı numara hep aynı haritayı verir. Arkadaki haritada "Başla" sayfayı yenilemeden maçı başlatır; başka bir numara ya da süren bir maçın içinden yeni maç sayfayı yeniler ve maç hemen başlar (bu durumda "Başlarsan şu anki maç biter." yazar).
+- **Duraklatma:** üst şeridin başındaki ☰ düğmesi ya da Esc açar. Esc önce yerleştirmeyi, sonra emir kipini, sonra seçimi iptal eder; iptal edilecek bir şey kalmayınca oyunu durdurur. Menü açıkken oyun, animasyonlar ve kamera durur, müzik sürer; oyunun kısayolları çalışmaz, Esc bir önceki sayfaya döner, duraklatma sayfasında oyuna döner. Düğmeler: Devam et, Ayarlar, Nasıl oynanır, Yeni maç. Maç sonu penceresindeki "Yeni maç" da Yeni maç sayfasını açar.
+- **Ayarlar:** ses (efekt, müzik, ortam, sesi kapat), gölgeler (açık, kapalı), arayüz boyutu (küçük, olağan, büyük, çok büyük; oyun tuvali değişmez), kamera kaydırma hızı (%50 ile %200, klavye ve ekran kenarı için), dil (Türkçe, English). Her değişiklik hemen uygulanır ve tarayıcıda saklanır. Dil, maç başlamadıysa sayfa yenilenerek hemen değişir; maç sürüyorsa bir sonraki maçta değişir. Adresteki `?dil=` parametresi saklanan dilden önce gelir; dil değişince adres de güncellenir.
+- **Nasıl oynanır:** amaç, bölgeler ve köyler hakkında kısa bilgi, fare ve klavye kısayolları; dokunmatik cihazda kısayollar yerine dokunma rehberi görünür. Eski sağ alttaki Kontroller paneli kaldırıldı.
+
 ## Fazlar
 
 | Faz       | Kapsam                                                                  | Durum |
@@ -421,6 +429,6 @@ Oyun kendi deposunda yaşar. Kişisel site (`MarcoLadatema.github.io`) yalnızca
 | 7d-2      | Bina ızgarası, yeni yerleştirme, binalar arası yürüme payı              | ✅    |
 | 7d-3      | Tarlada ekim aşaması, tarlanın içinde çalışan köylü                     | ✅    |
 | 7c        | Ses efektleri ve müzik                                                  | ✅    |
-| 8a        | Menüler: ana menü, duraklatma (Esc), ayarlar menüsü                     |       |
+| 8a        | Menüler: ana menü, duraklatma (Esc), ayarlar menüsü                     | ✅    |
 | 8b        | Oyun içi arayüzün yeniden tasarımı, gizlenebilir paneller (önce taslak) |       |
 | 8c        | Sitedeki "Oyna" düğmesi ve çerçeve sayfası                              |       |

@@ -19,6 +19,16 @@
     <div id="seçim-kutusu" hidden></div>
 
     <header class="üst-şerit">
+      <button id="menü-düğmesi" class="menü-düğmesi" type="button" data-ipucu="menü.ipucu">
+        <svg class="simge" viewBox="0 0 20 20" aria-hidden="true">
+          <path
+            d="M3 5h14M3 10h14M3 15h14"
+            stroke="currentColor"
+            stroke-width="2.2"
+            stroke-linecap="round"
+          />
+        </svg>
+      </button>
       <div class="künye">
         <span class="oyun-adı">Obakent</span>
         <span id="çağ" class="çağ" data-metin="çağ.taşDevri"></span>
@@ -42,24 +52,154 @@
     <p id="uyarı" class="uyarı" role="status" aria-live="polite" hidden></p>
     <p id="duyuru" class="duyuru" role="status" aria-live="polite" hidden></p>
 
-    <div id="zorluk-penceresi" class="maç-sonu" role="dialog" aria-modal="true" hidden>
-      <div class="maç-sonu-kartı">
-        <h2 data-metin="zorluk.başlık"></h2>
-        <p data-metin="zorluk.soru"></p>
-        <div class="zorluk-düğmeleri">
-          <button type="button" data-zorluk="kolay">
-            <strong data-metin="zorluk.kolay"></strong>
-            <span data-metin="zorluk.kolayAçıklama"></span>
-          </button>
-          <button type="button" data-zorluk="normal">
-            <strong data-metin="zorluk.normal"></strong>
-            <span data-metin="zorluk.normalAçıklama"></span>
-          </button>
-          <button type="button" data-zorluk="zor">
-            <strong data-metin="zorluk.zor"></strong>
-            <span data-metin="zorluk.zorAçıklama"></span>
-          </button>
-        </div>
+    <div id="menü" class="menü" role="dialog" aria-modal="true" hidden>
+      <div class="menü-kartı">
+        <section class="menü-sayfası" data-sayfa="ana">
+          <h1 class="menü-oyun-adı" data-metin="sayfaBaşlığı"></h1>
+          <p class="menü-alt" data-metin="menü.alt"></p>
+          <div class="menü-listesi">
+            <button
+              type="button"
+              class="birincil"
+              data-git="yeniMaç"
+              data-metin="menü.yeniMaç"
+            ></button>
+            <button type="button" data-git="ayarlar" data-metin="menü.ayarlar"></button>
+            <button type="button" data-git="nasıl" data-metin="menü.nasıl"></button>
+          </div>
+        </section>
+
+        <section class="menü-sayfası" data-sayfa="duraklatma">
+          <h2 data-metin="menü.durdu"></h2>
+          <div class="menü-listesi">
+            <button
+              type="button"
+              class="birincil"
+              data-eylem="devam"
+              data-metin="menü.devam"
+            ></button>
+            <button type="button" data-git="ayarlar" data-metin="menü.ayarlar"></button>
+            <button type="button" data-git="nasıl" data-metin="menü.nasıl"></button>
+            <button type="button" data-git="yeniMaç" data-metin="menü.yeniMaç"></button>
+          </div>
+        </section>
+
+        <section class="menü-sayfası" data-sayfa="yeniMaç">
+          <h2 data-metin="menü.yeniMaç"></h2>
+          <p data-metin="zorluk.soru"></p>
+          <div class="zorluk-düğmeleri">
+            <button type="button" data-zorluk="kolay" aria-pressed="false">
+              <strong data-metin="zorluk.kolay"></strong>
+              <span data-metin="zorluk.kolayAçıklama"></span>
+            </button>
+            <button type="button" data-zorluk="normal" aria-pressed="false">
+              <strong data-metin="zorluk.normal"></strong>
+              <span data-metin="zorluk.normalAçıklama"></span>
+            </button>
+            <button type="button" data-zorluk="zor" aria-pressed="false">
+              <strong data-metin="zorluk.zor"></strong>
+              <span data-metin="zorluk.zorAçıklama"></span>
+            </button>
+          </div>
+          <div class="harita-seçimi">
+            <label for="harita-numarası" data-metin="harita.numara"></label>
+            <input
+              id="harita-numarası"
+              type="text"
+              inputmode="numeric"
+              maxlength="9"
+              autocomplete="off"
+            />
+            <button id="başka-harita" type="button" data-metin="harita.başka"></button>
+          </div>
+          <p id="harita-notu" class="menü-not" data-metin="harita.not"></p>
+          <p id="maç-biter-notu" class="menü-not uyarı-notu" data-metin="menü.maçBiter" hidden></p>
+          <div class="menü-alt-düğmeler">
+            <button type="button" data-eylem="geri" data-metin="menü.geri"></button>
+            <button
+              id="maçı-başlat"
+              type="button"
+              class="birincil"
+              data-metin="menü.başla"
+            ></button>
+          </div>
+        </section>
+
+        <section class="menü-sayfası" data-sayfa="ayarlar">
+          <h2 data-metin="menü.ayarlar"></h2>
+          <div class="ayar-grubu ses-ayarları">
+            <div class="ses-başlığı">
+              <h3 data-metin="ses.başlık"></h3>
+              <button id="ses-kapat" type="button" aria-pressed="false"></button>
+            </div>
+            <label
+              ><span data-metin="ses.efekt"></span
+              ><input id="ses-efekt" type="range" min="0" max="100" step="5"
+            /></label>
+            <label
+              ><span data-metin="ses.müzik"></span
+              ><input id="ses-müzik" type="range" min="0" max="100" step="5"
+            /></label>
+            <label
+              ><span data-metin="ses.ortam"></span
+              ><input id="ses-ortam" type="range" min="0" max="100" step="5"
+            /></label>
+          </div>
+          <div class="ayar-grubu">
+            <h3 data-metin="ayarlar.görüntü"></h3>
+            <div class="ayar-satırı">
+              <span data-metin="ayarlar.gölgeler"></span>
+              <div class="seçenekler" id="ayar-gölgeler">
+                <button type="button" data-değer="açık" data-metin="ayarlar.açık"></button>
+                <button type="button" data-değer="kapalı" data-metin="ayarlar.kapalı"></button>
+              </div>
+            </div>
+            <div class="ayar-satırı">
+              <span data-metin="ayarlar.arayüzBoyutu"></span>
+              <div class="seçenekler" id="ayar-arayüz-boyutu">
+                <button type="button" data-değer="0" data-metin="ayarlar.boy0"></button>
+                <button type="button" data-değer="1" data-metin="ayarlar.boy1"></button>
+                <button type="button" data-değer="2" data-metin="ayarlar.boy2"></button>
+                <button type="button" data-değer="3" data-metin="ayarlar.boy3"></button>
+              </div>
+            </div>
+          </div>
+          <div class="ayar-grubu">
+            <h3 data-metin="ayarlar.kamera"></h3>
+            <label class="ayar-satırı"
+              ><span data-metin="ayarlar.kaydırmaHızı"></span
+              ><input id="ayar-kamera-hızı" type="range" min="50" max="200" step="10"
+            /></label>
+          </div>
+          <div class="ayar-grubu">
+            <h3 data-metin="ayarlar.dil"></h3>
+            <div class="seçenekler" id="ayar-dil">
+              <button type="button" data-değer="tr" data-metin="ayarlar.dilTr"></button>
+              <button type="button" data-değer="en" data-metin="ayarlar.dilEn"></button>
+            </div>
+            <p id="dil-notu" class="menü-not" data-metin="ayarlar.dilNotu" hidden></p>
+          </div>
+          <div class="menü-alt-düğmeler">
+            <button type="button" data-eylem="geri" data-metin="menü.geri"></button>
+          </div>
+        </section>
+
+        <section class="menü-sayfası" data-sayfa="nasıl">
+          <h2 data-metin="menü.nasıl"></h2>
+          <p data-metin="nasıl.amaç"></p>
+          <p data-metin="nasıl.bölgeler"></p>
+          <div class="nasıl-fare">
+            <h3 data-metin="nasıl.fare"></h3>
+            <dl id="kısayollar" class="kısayollar"></dl>
+          </div>
+          <div class="mobil-rehber">
+            <h3 data-metin="nasıl.dokunmatik"></h3>
+            <p data-metin="mobil.rehber"></p>
+          </div>
+          <div class="menü-alt-düğmeler">
+            <button type="button" data-eylem="geri" data-metin="menü.geri"></button>
+          </div>
+        </section>
       </div>
     </div>
 
@@ -94,42 +234,6 @@
       <button id="mobil-kur" type="button" data-ipucu="mobil.kur"></button>
       <button id="mobil-yerleştirme-iptal" type="button" data-ipucu="mobil.vazgeç"></button>
     </div>
-
-    <aside class="sağ-alt">
-      <section id="yardım" class="yardım">
-        <h2 data-metin="yardım.başlık"></h2>
-        <dl id="kısayollar" class="kısayollar"></dl>
-        <p class="mobil-rehber" data-metin="mobil.rehber"></p>
-        <div class="ses-ayarları">
-          <div class="ses-başlığı">
-            <strong data-metin="ses.başlık"></strong>
-            <button id="ses-kapat" type="button" aria-pressed="false"></button>
-          </div>
-          <label
-            ><span data-metin="ses.efekt"></span
-            ><input id="ses-efekt" type="range" min="0" max="100" step="5"
-          /></label>
-          <label
-            ><span data-metin="ses.müzik"></span
-            ><input id="ses-müzik" type="range" min="0" max="100" step="5"
-          /></label>
-          <label
-            ><span data-metin="ses.ortam"></span
-            ><input id="ses-ortam" type="range" min="0" max="100" step="5"
-          /></label>
-        </div>
-        <div class="harita-satırı">
-          <span id="harita-etiketi"></span>
-          <button id="yeni-harita" type="button" data-metin="harita.yeni"></button>
-        </div>
-      </section>
-      <button
-        id="yardım-düğmesi"
-        class="yardım-düğmesi"
-        type="button"
-        aria-controls="yardım"
-      ></button>
-    </aside>
 
     <script type="module" src="/src/main.ts"></script>
   </body>

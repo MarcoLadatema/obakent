@@ -10,14 +10,46 @@ const sözlükler: Record<Dil, Record<MetinAnahtarı, string>> = {
   en: en satisfies Record<MetinAnahtarı, string>,
 };
 
+const DİL_ANAHTARI = "obakent.dil";
+
+function dilMi(değer: string | null): değer is Dil {
+  return değer === "tr" || değer === "en";
+}
+
 /**
- * Oyunun dilini belirler. Site oyunu `?dil=tr` ya da `?dil=en` ile açar;
- * parametre yoksa tarayıcının dili kullanılır, o da Türkçe değilse İngilizce.
+ * Oyunun dilini belirler. Site oyunu `?dil=tr` ya da `?dil=en` ile açar ve
+ * parametre önce gelir; yoksa oyuncunun ayarlardan seçtiği dil, o da yoksa
+ * tarayıcının dili kullanılır (Türkçe değilse İngilizce).
  */
-export function dilBelirle(adres: URL = new URL(window.location.href)): Dil {
+export function dilBelirle(
+  adres: URL = new URL(window.location.href),
+  kayıtlı: string | null = kayıtlıDil(),
+  tarayıcıDili: string = navigator.language,
+): Dil {
   const parametre = adres.searchParams.get("dil");
-  if (parametre === "tr" || parametre === "en") return parametre;
-  return navigator.language.toLowerCase().startsWith("tr") ? "tr" : "en";
+  if (dilMi(parametre)) return parametre;
+  if (dilMi(kayıtlı)) return kayıtlı;
+  return tarayıcıDili.toLowerCase().startsWith("tr") ? "tr" : "en";
+}
+
+function kayıtlıDil(): string | null {
+  try {
+    return localStorage.getItem(DİL_ANAHTARI);
+  } catch {
+    return null;
+  }
+}
+
+/** Ayarlardan seçilen dili saklar ve adresteki parametreyi de ona çevirir. */
+export function diliKaydet(dil: Dil): void {
+  try {
+    localStorage.setItem(DİL_ANAHTARI, dil);
+  } catch {
+    // Saklanamazsa adresteki parametre yine de dili taşır.
+  }
+  const adres = new URL(window.location.href);
+  adres.searchParams.set("dil", dil);
+  history.replaceState(null, "", adres);
 }
 
 export class Çevirmen {

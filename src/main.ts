@@ -4,8 +4,9 @@ import { Çevirmen, dilBelirle } from "./arayüz/çeviri";
 import { Hud, KURMA_TUŞLARI, type HudEylemleri } from "./arayüz/hud";
 import { KüçükHarita } from "./arayüz/küçükHarita";
 import { MobilKontroller } from "./arayüz/mobilKontroller";
+import { AyarlarPaneli } from "./arayüz/ayarlarPaneli";
+import { açılışKararı, Menü, yenilenenSayfayıAyarla } from "./arayüz/menü";
 import { SesAyarlarıPaneli } from "./arayüz/sesAyarları";
-import { zorlukSor } from "./arayüz/zorlukPenceresi";
 import { BİNA_BİLGİSİ, KURULABİLİR_BİNALAR, type Bina } from "./binalar/bina";
 import { binanınBirimleri } from "./birimler/birimBilgisi";
 import type { Takım } from "./birimler/birim";
@@ -33,6 +34,7 @@ import { modelleriYükle } from "./sahne/modeller";
 import type { Dönem } from "./sahne/binaGörünümü";
 import { SesSistemi } from "./ses/sesSistemi";
 import { YapayZekâ } from "./yapayZekâ/yapayZekâ";
+import type { Zorluk } from "./yapayZekâ/zorluk";
 
 /** Başlangıçta her tarafın sahip olduğu köylü sayısı. */
 const BAŞLANGIÇ_KÖYLÜ_SAYISI = 6;
@@ -212,6 +214,21 @@ async function başlat(): Promise<void> {
   const hud = new Hud(çevirmen, oyun, eylemler);
   hud.uyarılınca = () => ses.çal("uyarı", 1, 0, false);
   new SesAyarlarıPaneli(çevirmen, ses);
+  new AyarlarPaneli(
+    çevirmen,
+    (ayarlar) => {
+      kameraDenetleyici.kaydırmaHızı = ayarlar.kameraHızı;
+      güneş.castShadow = ayarlar.gölgeler;
+      document.documentElement.style.setProperty("--arayüz-ölçeği", String(ayarlar.arayüzBoyutu));
+    },
+    () => {
+      // Maç başlamadıysa kaybedilecek bir şey yok: sayfa yeni dille hemen açılır.
+      if (rakip) return false;
+      yenilenenSayfayıAyarla("ayarlar");
+      window.location.reload();
+      return true;
+    },
+  );
   const mobil = new MobilKontroller({
     obayaDön,
     seçimTemizle: () => {
@@ -299,14 +316,21 @@ async function başlat(): Promise<void> {
   document.addEventListener("contextmenu", (o) => o.preventDefault());
 
   window.addEventListener("keydown", (o) => {
-    // Zorluk seçilene kadar oyun durur; kısayollar da çalışmaz.
-    if (o.ctrlKey || o.metaKey || o.altKey || !rakip) return;
+    if (o.ctrlKey || o.metaKey || o.altKey) return;
+    // Menü açıkken oyunun kısayolları çalışmaz; Esc menüde geri gider.
+    if (menü.açık) {
+      if (o.code === "Escape") menü.geri();
+      return;
+    }
+    if (!rakip) return;
     switch (o.code) {
       case "Escape":
-        // Önce yerleştirme kipi kapanır, ikinci basışta seçim temizlenir.
+        // Önce yerleştirme kipi kapanır, sonra emir kipi, sonra seçim; geriye
+        // iptal edilecek bir şey kalmayınca oyun durur ve menü açılır.
         if (yerleştirme.yerleştirilen) yerleştirme.vazgeç();
         else if (emirBekleniyor) emirBekleniyor = false;
-        else seçim.temizle();
+        else if (seçimVarMı(seçim.seçim)) seçim.temizle();
+        else duraklat();
         break;
       case "Delete": {
         const bina = seçim.seçim.bina;
@@ -368,20 +392,45 @@ async function başlat(): Promise<void> {
     });
   }
 
-  // Zorluk seçilene kadar rakip yoktur ve oyun zamanı ilerlemez; harita arkada görünür.
+  // Maç başlayana kadar rakip yoktur ve oyun zamanı ilerlemez; harita menünün arkasında görünür.
   let rakip: YapayZekâ | null = null;
-  void zorlukSor().then((zorluk) => {
+  const maçıBaşlat = (zorluk: Zorluk) => {
     rakip = new YapayZekâ(oyun, 1, zorluk);
     hud.zorluk = zorluk;
+  };
+  const menü = new Menü(harita.tohum, {
+    maçıBaşlat,
+    maçSürüyor: () => rakip !== null && oyun.kazanan === null,
   });
+  const duraklat = () => {
+    yerleştirme.vazgeç();
+    emirBekleniyor = false;
+    menü.aç("duraklatma");
+  };
+  document.getElementById("menü-düğmesi")!.addEventListener("click", duraklat);
+  document.getElementById("yeni-maç")!.addEventListener("click", () => {
+    document.getElementById("maç-sonu")!.hidden = true;
+    menü.aç("yeniMaç");
+  });
+  const açılış = açılışKararı();
+  if (açılış.tür === "başlat") {
+    menü.maçBaşlatıldı();
+    maçıBaşlat(açılış.zorluk);
+  } else {
+    menü.aç(açılış.sayfa);
+  }
 
   let öncekiZaman = performance.now();
+  /** Görünümlerin süsleme saati (bayrak, su): oyun dururken o da durur. */
+  let zaman = 0;
   çizici.setAnimationLoop((şimdi: number) => {
-    const dt = Math.min(EN_UZUN_KARE, (şimdi - öncekiZaman) / 1000);
+    const gerçekDt = Math.min(EN_UZUN_KARE, (şimdi - öncekiZaman) / 1000);
     öncekiZaman = şimdi;
-    const zaman = şimdi / 1000;
+    // Menü açıkken oyun durur: birimler, animasyonlar ve kamera donar; müzik sürer.
+    const dt = menü.açık ? 0 : gerçekDt;
+    zaman += dt;
 
-    if (rakip) {
+    if (rakip && !menü.açık) {
       oyun.güncelle(dt);
       rakip.güncelle(dt);
     }
@@ -401,13 +450,7 @@ async function başlat(): Promise<void> {
     const seçili = seçim.seçim;
     const emirVerilebilir = emirVerilebilirMi(seçili);
     if (!emirVerilebilir) emirBekleniyor = false;
-    const seçimVar =
-      seçili.birimler.size > 0 ||
-      seçili.bina !== null ||
-      seçili.kaynak !== null ||
-      seçili.hayvan !== null ||
-      seçili.geçit !== null ||
-      seçili.köy !== null;
+    const seçimVar = seçimVarMı(seçili);
     ses.güncelle(
       dt,
       oyun,
@@ -430,6 +473,17 @@ async function başlat(): Promise<void> {
     küçükHarita.güncelle(dt);
     çizici.render(sahne, kamera);
   });
+}
+
+function seçimVarMı(seçili: Seçim): boolean {
+  return (
+    seçili.birimler.size > 0 ||
+    seçili.bina !== null ||
+    seçili.kaynak !== null ||
+    seçili.hayvan !== null ||
+    seçili.geçit !== null ||
+    seçili.köy !== null
+  );
 }
 
 /** Adresteki `?tohum=` parametresi; aynı haritayı paylaşmak ve hata ayıklamak için. */

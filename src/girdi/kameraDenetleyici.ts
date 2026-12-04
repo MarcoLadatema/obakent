@@ -39,6 +39,8 @@ export class KameraDenetleyici {
   private readonly basılıTuşlar = new Set<string>();
   private fare: { x: number; y: number } | null = null;
   private ortaSürükleme: { x: number; y: number } | null = null;
+  /** Klavye ve ekran kenarıyla kaydırmanın hız çarpanı (ayarlardan). */
+  kaydırmaHızı = 1;
 
   constructor(
     private readonly kamera: PerspectiveCamera,
@@ -134,7 +136,7 @@ export class KameraDenetleyici {
     }
 
     if (ileri !== 0 || sağ !== 0) {
-      const hız = this.uzaklık * 1.1 * dt;
+      const hız = this.uzaklık * 1.1 * this.kaydırmaHızı * dt;
       const uzunluk = Math.hypot(ileri, sağ);
       this.kaydır((sağ / uzunluk) * hız, (ileri / uzunluk) * hız);
     }
