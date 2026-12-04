@@ -5,7 +5,7 @@ import { Hud, KURMA_TUŞLARI, type HudEylemleri } from "./arayüz/hud";
 import { KüçükHarita } from "./arayüz/küçükHarita";
 import { MobilKontroller } from "./arayüz/mobilKontroller";
 import { zorlukSor } from "./arayüz/zorlukPenceresi";
-import { KURULABİLİR_BİNALAR, type Bina } from "./binalar/bina";
+import { BİNA_BİLGİSİ, KURULABİLİR_BİNALAR, type Bina } from "./binalar/bina";
 import { binanınBirimleri } from "./birimler/birimBilgisi";
 import type { Takım } from "./birimler/birim";
 import { yeniTohum } from "./çekirdek/rastgele";
@@ -15,7 +15,7 @@ import { DokunmatikDenetleyici } from "./girdi/dokunmatikDenetleyici";
 import { KameraDenetleyici } from "./girdi/kameraDenetleyici";
 import { SeçimDenetleyici, type Seçim } from "./girdi/seçimDenetleyici";
 import { YerleştirmeDenetleyici } from "./girdi/yerleştirmeDenetleyici";
-import { Oyun } from "./oyun/oyun";
+import { Oyun, YÜRÜME_PAYI } from "./oyun/oyun";
 import { AtışGörünümü } from "./sahne/atışGörünümü";
 import { BinaGörünümü } from "./sahne/binaGörünümü";
 import { BirimGörünümü } from "./sahne/birimGörünümü";
@@ -112,8 +112,13 @@ async function başlat(): Promise<void> {
     seçimKutusu,
     (sonuç) => hud.uyar(`uyarı.köprü.${sonuç}`),
   );
-  const yerleştirme = new YerleştirmeDenetleyici(çizici.domElement, oyun, seçim, hayalet, (sonuç) =>
-    hud.uyar(`uyarı.${sonuç}`),
+  const yerleştirme = new YerleştirmeDenetleyici(
+    çizici.domElement,
+    oyun,
+    seçim,
+    hayalet,
+    (sonuç) => hud.uyar(`uyarı.${sonuç}`),
+    () => document.documentElement.classList.contains("dokunmatik"),
   );
 
   let emirBekleniyor = false;
@@ -199,11 +204,11 @@ async function başlat(): Promise<void> {
       emirBekleniyor = !emirBekleniyor && emirVerilebilirMi(seçim.seçim);
     },
     yerleştirmeyiİptalEt: () => yerleştirme.vazgeç(),
-    kur: () => yerleştirme.dokunulanYereKur(),
+    kur: () => yerleştirme.sabitYereKur(),
   });
   const dokunmatik = new DokunmatikDenetleyici(çizici.domElement, {
     dokun: (x, y) => {
-      if (yerleştirme.yerleştirilen) yerleştirme.dokunulanYeriÖnizle(x, y);
+      if (yerleştirme.yerleştirilen) yerleştirme.dokunulanYereTaşı(x, y);
       else if (emirBekleniyor && emirVerilebilirMi(seçim.seçim)) {
         if (seçim.dokunarakKomutVer(x, y)) emirBekleniyor = false;
       } else {
@@ -214,11 +219,47 @@ async function başlat(): Promise<void> {
     kaydır: (dx, dy) => kameraDenetleyici.sürüklemeyleKaydır(dx, dy),
     yakınlaştır: (oran) => kameraDenetleyici.yakınlaştır(oran),
     döndür: (radyan) => kameraDenetleyici.döndür(radyan),
+    tutulabilirMi: (x, y) => yerleştirme.hayaletinÜstündeMi(x, y),
+    taşı: (x, y) => yerleştirme.sürükleyerekTaşı(x, y),
     kutuSeçilebilirMi: () => !emirBekleniyor && yerleştirme.yerleştirilen === null,
     kutuyuÇiz: (x1, y1, x2, y2) => seçim.kutuyuÇiz(x1, y1, x2, y2),
     kutuyuSeç: (x1, y1, x2, y2) => seçim.kutuyuSeç(x1, y1, x2, y2),
     kutuyuGizle: () => seçim.kutuyuGizle(),
   });
+  // Dokunmatik kur ve vazgeç düğmeleri hayaletin sağ kenarının yanında durur.
+  const düğmeNoktası = new Vector3();
+  const seçimPaneli = document.getElementById("seçim-paneli")!;
+  const düğmeleriKonumla = () => {
+    const tür = yerleştirme.yerleştirilen;
+    const alan = yerleştirme.sabitAlan;
+    if (!tür || !alan || !document.documentElement.classList.contains("dokunmatik")) {
+      mobil.düğmeleriKonumla(null, 0);
+      return;
+    }
+    const boyut = BİNA_BİLGİSİ[tür].boyut;
+    const kutu = çizici.domElement.getBoundingClientRect();
+    const y = harita.yükseklik(alan.x, alan.z);
+    // Yürüme payıyla birlikte taban karesinin dört köşesinden ekranda en sağdaki
+    // ve ortalama yükseklik; düğmeler payın dışında kalır.
+    const a = alan.x - YÜRÜME_PAYI;
+    const b = alan.z - YÜRÜME_PAYI;
+    const kenar = boyut + YÜRÜME_PAYI * 2;
+    let sağ = -Infinity;
+    let toplamY = 0;
+    for (let i = 0; i < 4; i++) {
+      düğmeNoktası.set(a + (i & 1 ? kenar : 0), y, b + (i & 2 ? kenar : 0));
+      düğmeNoktası.project(kamera);
+      sağ = Math.max(sağ, ((düğmeNoktası.x + 1) / 2) * kutu.width);
+      toplamY += ((1 - düğmeNoktası.y) / 2) * kutu.height;
+    }
+    // Düğmeler ekrandan taşmaz.
+    const x = Math.min(Math.max(kutu.left + sağ + 6, 8), kutu.right - 64);
+    // Alttaki seçim paneli düğmeleri örtmesin.
+    const panel = seçimPaneli.getBoundingClientRect();
+    const alt = panel.height > 0 ? Math.min(panel.top, kutu.bottom) : kutu.bottom;
+    const ortaY = Math.min(Math.max(kutu.top + toplamY / 4, 60), alt - 56);
+    mobil.düğmeleriKonumla(x, ortaY);
+  };
   const görüşKöşeleri = [new Vector3(), new Vector3(), new Vector3(), new Vector3()];
   const küçükHarita = new KüçükHarita(oyun, dışKuşak, {
     kameraAçısı: () => kameraDenetleyici.yönAçısı,
@@ -352,8 +393,9 @@ async function başlat(): Promise<void> {
       emirVerilebilir,
       emirBekleniyor,
       yerleştirme.yerleştirilen !== null,
-      yerleştirme.dokunulanYerVarMı,
+      yerleştirme.sabitAlan !== null,
     );
+    düğmeleriKonumla();
     küçükHarita.güncelle(dt);
     çizici.render(sahne, kamera);
   });

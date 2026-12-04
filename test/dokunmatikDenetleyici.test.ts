@@ -12,6 +12,8 @@ function tuvalKur() {
     kutuyuÇiz: vi.fn(),
     kutuyuSeç: vi.fn(),
     kutuyuGizle: vi.fn(),
+    tutulabilirMi: vi.fn((_x: number, _y: number) => false),
+    taşı: vi.fn(),
   };
   const denetleyici = new DokunmatikDenetleyici(tuval as unknown as HTMLCanvasElement, eylemler);
   const gönder = (tür: string, kimlik: number, x: number, y: number, pointerType = "touch") => {
@@ -25,6 +27,23 @@ function tuvalKur() {
 describe("dokunmatik denetleyici", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
+
+  it("tutulabilen şeyin üstünden başlayan sürükleme kamerayı değil onu taşır", () => {
+    const { gönder, tutulabilirMi, taşı, kaydır, dokun } = tuvalKur();
+    tutulabilirMi.mockImplementation((x: number) => x < 200);
+    gönder("pointerdown", 1, 100, 100);
+    gönder("pointermove", 1, 130, 110);
+    gönder("pointerup", 1, 130, 110);
+    expect(taşı).toHaveBeenLastCalledWith(130, 110);
+    expect(kaydır).not.toHaveBeenCalled();
+    expect(dokun).not.toHaveBeenCalled();
+    // Başka yerden başlayan sürükleme kamerayı kaydırır.
+    gönder("pointerdown", 2, 300, 100);
+    gönder("pointermove", 2, 330, 110);
+    gönder("pointerup", 2, 330, 110);
+    expect(kaydır).toHaveBeenCalled();
+    expect(taşı).toHaveBeenCalledTimes(1);
+  });
 
   it("hafif parmak hareketini dokunuş sayar ve fareyi yok sayar", () => {
     const { gönder, dokun, kaydır } = tuvalKur();

@@ -129,8 +129,9 @@ Taş Devri'nde üç bina kurulur; Tunç ve Demir Çağı ekonomi binalarını a�
 **Kurma akışı:**
 
 - Köylü seçiliyken panelde bina düğmeleri görünür. Kısayollar klavyedeki yerlerine göre seçilir: `Z` çadır, `X` ambar, `C` oba, `V` tarla, `B` değirmen, `N` demirci. Yalnızca açılmış binalar görünür.
-- Bina seçilince imlecin altında yarı saydam bir hayalet belirir: kurulabilecek yerde yeşil, kurulamayacak yerde kırmızıdır.
-- Sol tık temeli koyar. `Shift` basılıysa aynı binadan bir tane daha koymak için hayalet kalır. Sağ tık ya da `Esc` vazgeçer.
+- Bina seçilince imlecin altında yarı saydam bir hayalet belirir: kurulabilecek yerde yeşil, kurulamayacak yerde kırmızıdır. Hayalet her zaman karo ızgarasına oturur; çevresinde ızgara çizgileri ve yürüme payı halkası görünür (7d-2).
+- İlk sol tık hayaleti o yere sabitler; sabit hayalet daha belirgin çizilir ve imleci izlemez. Sabit hayaletin üstüne bir kez daha tıklamak temeli koyar, başka bir yere tıklamak hayaleti oraya taşır. Kurulamayan yere sabitlenince nedeni hemen yazılır. `Shift` ile tık beklemeden kurar ve aynı binadan bir tane daha koymak için hayalet kalır. Sağ tık ya da `Esc` vazgeçer (7d-2).
+- **Yürüme payı (7d-2):** Binanın çevresindeki bir karoluk halkada başka bina (köyler dahil) olamaz; böylece binaların arasında her zaman yürünecek yer kalır. Kurulamazsa "Binaların arasında yürüyecek yer kalmalı" uyarısı çıkar. Yapay zekâ bu kurala zaten uyuyordu.
 - Bedel temel konunca düşer. Temel karoları hemen kapatır; içinde kalan birimler en yakın boş karoya çıkar, yolu temelden geçen birimler yeni yol bulur.
 - Seçili köylüler temele yürür ve kurar. Tek köylü binayı tablodaki sürede bitirir; her ek köylü hızı tek köylünün %60'ı kadar artırır (2 köylü 1,6 kat, 3 köylü 2,2 kat).
 - Köylü seçiliyken kendi temeline sağ tıklamak köylüleri kurmaya yollar.
@@ -381,7 +382,7 @@ Oyun mantığı (harita, yol bulma, birim durumu) Three.js'e bağlı değildir; 
 - Tek parmakla sürükleme kamerayı taşır. İki parmağı açıp kapatmak yakınlaştırır veya uzaklaştırır. İki parmağı çevirmek kamerayı döndürür ve yakınlaştırmayla aynı anda çalışır. Küçük harita da kamerayı taşır.
 - Haritada kısa süre basılı tutup kutu görünce sürüklemek, kutunun içindeki oyuncu birimlerini seçer.
 - Birime, binaya veya kaynağa dokunmak seçim yapar. Emir ver düğmesinden sonra haritaya dokunmak seçili birimi yürütür, kaynak toplatır veya kurmaya gönderir. Oba seçiliyken aynı işlem toplanma noktasını belirler.
-- Bina menüsünden tür seçildikten sonra haritaya dokunmak konumu önizler. Kur düğmesi temeli koyar, Vazgeç düğmesi yerleştirmeyi kapatır.
+- Bina menüsünden tür seçilince hayalet ekranın ortasındaki karoya konur. Hayaleti parmakla sürüklemek onu ızgarada taşır; hayaletin dışından başlayan sürükleme kamerayı kaydırır. Başka bir yere dokunmak hayaleti oraya koyar. Hayaletin sağında iki yuvarlak düğme durur: yeşil ✓ temeli koyar, kırmızı ✕ yerleştirmeyi kapatır. Düğmeler hayaletle birlikte kayar ve alttaki paneli örtmez (7d-2).
 - Oyun yatay ve dikey ekranda çalışır. Obaya dön, boştaki köylüyü seç ve seçimi temizle işlemlerine ekrandan ulaşılır.
 
 ## Site ile ilişki
@@ -405,7 +406,7 @@ Oyun kendi deposunda yaşar. Kişisel site (`MarcoLadatema.github.io`) yalnızca
 | 6c-2      | Köylerle ticaret: takas ve kervan                                      | ✅    |
 | 7a        | Bina, köy ve kaynak modelleri, iki dönem                               | ✅    |
 | 7b        | Birim ve hayvan modelleri, animasyonlar                                | ✅    |
-| 7d-1      | Dış kuşak (dağlar, açık deniz), küçük harita kuşağı, karesel kamera    |       |
+| 7d-1      | Dış kuşak (dağlar, açık deniz), küçük harita kuşağı, karesel kamera    | ✅    |
 | 7d-2      | Bina ızgarası, yeni yerleştirme, binalar arası yürüme payı             |       |
 | 7d-3      | Tarlada ekim aşaması, tarlanın içinde çalışan köylü                    |       |
 | 7c        | Ses efektleri ve müzik                                                 |       |

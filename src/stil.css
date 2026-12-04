@@ -738,10 +738,59 @@ kbd {
   color: var(--yazı-soluk);
 }
 
-.mobil-eylemler button[aria-pressed="true"],
-#mobil-kur:not(:disabled) {
+.mobil-eylemler button[aria-pressed="true"] {
   background: #245dac;
   color: #fff;
+}
+
+/* Yerleştirilen binanın yanında duran kur ve vazgeç düğmeleri; yeri koddan gelir. */
+.hayalet-düğmeleri {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: -49px;
+  will-change: transform;
+}
+
+.hayalet-düğmeleri[hidden] {
+  display: none;
+}
+
+.hayalet-düğmeleri button {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: var(--gölge);
+  color: #fff;
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+#mobil-kur {
+  background: #2f8a3c;
+}
+
+#mobil-kur::before {
+  content: "\2713";
+}
+
+#mobil-kur:disabled {
+  opacity: 0.5;
+}
+
+#mobil-yerleştirme-iptal {
+  background: #b8392d;
+}
+
+#mobil-yerleştirme-iptal::before {
+  content: "\2715";
 }
 
 .dokunmatik .sağ-alt {
