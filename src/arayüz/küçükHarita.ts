@@ -23,6 +23,8 @@ const DIŞ_RENKLER: Record<DışArazi, [number, number, number]> = {
   kaya: [150, 143, 130],
   kar: [240, 242, 244],
 };
+/** Harita dışına tıklanınca nokta kenardan bu kadar içeri çekilir (karo). */
+const KENAR_İÇİ = 0.01;
 /** Oynanabilir alanın sınır çizgisi; kalınlığı karo cinsindendir. */
 const SINIR_RENGİ = "rgb(216 53 42)";
 const SINIR_KALINLIĞI = 0.9;
@@ -311,9 +313,11 @@ export class KüçükHarita {
     const py = ((ekranY - kutu.top) / kutu.height) * this.tuval.height;
     const nokta = this.matris().inverse().transformPoint({ x: px, y: py });
     const { harita } = this.oyun;
+    // Üst sınır son karonun içinde kalır: tam kenardaki nokta karoya yuvarlanınca
+    // haritanın dışına düşer ve komut sessizce reddedilirdi.
     return {
-      x: Math.min(Math.max(nokta.x, 0), harita.genişlik),
-      z: Math.min(Math.max(nokta.y, 0), harita.derinlik),
+      x: Math.min(Math.max(nokta.x, 0), harita.genişlik - KENAR_İÇİ),
+      z: Math.min(Math.max(nokta.y, 0), harita.derinlik - KENAR_İÇİ),
     };
   }
 }
