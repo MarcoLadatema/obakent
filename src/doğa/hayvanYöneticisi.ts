@@ -172,7 +172,12 @@ export class HayvanYöneticisi {
   /** Domuz kendisine vurana koşar ve onu ısırır; çok uzaklaşınca ya da hedef ölünce bırakır. */
   private saldır(ortam: DoğaOrtamı, h: Hayvan, dt: number): void {
     const hedef = h.hedef;
-    if (!hedef || !hedef.canlı || Math.hypot(h.x - h.yuva.x, h.z - h.yuva.z) > DOMUZ_KOVALAMA) {
+    if (
+      !hedef ||
+      !hedef.canlı ||
+      hedef.sığınak ||
+      Math.hypot(h.x - h.yuva.x, h.z - h.yuva.z) > DOMUZ_KOVALAMA
+    ) {
       this.eveDön(h);
       return;
     }

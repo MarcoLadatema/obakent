@@ -1,4 +1,4 @@
-import type { BirimTürü, DünyaNoktası, Takım } from "../birimler/birim";
+import type { Birim, BirimTürü, DünyaNoktası, Takım } from "../birimler/birim";
 import type { Harita, KaroKonumu } from "../dünya/harita";
 import type { Çağ } from "../çağlar/çağ";
 import type { GeliştirmeAdı } from "../çağlar/geliştirme";
@@ -246,6 +246,16 @@ export class Bina {
   taşınan: Bina | null = null;
   /** Bedeli ödenmeden konmuş temel (taşıma); iptal edilince iade yapılmaz. */
   bedelsiz = false;
+  /** Sığınaktaki birimler (oba, kale); sırayla girdikleri gibi. */
+  readonly sığınanlar: Birim[] = [];
+  /** Obanın zili çalıyor mu? Çalarken bölgedeki köylüler içeri çağrılmıştır. */
+  zilÇalıyor = false;
+  /** Sığınak doluyken yakında düşman askeri görüldü mü? Kendiliğinden çıkış buna bakar. */
+  tehlikeGörüldü = false;
+  /** Tehlike görüldükten sonra düşmansız geçen süre (saniye). */
+  güvenliSüre = 0;
+  /** Sığınağın sonraki tehlike taramasına kalan süre (saniye). */
+  tehlikeSayacı = 0;
 
   constructor(
     readonly kimlik: number,

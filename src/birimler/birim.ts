@@ -1,3 +1,4 @@
+import type { BeyÖzelliği } from "./bey";
 import type { Harita, KaroKonumu } from "../dünya/harita";
 import type { KaynakCinsi } from "../ekonomi/kaynak";
 import type { KurmaGörevi } from "../binalar/kurma";
@@ -7,10 +8,12 @@ import type { BeklemeGörevi } from "../oyun/toplanmaAlanı";
 import type { ElçiGörevi } from "../köyler/elçi";
 import type { KervanGörevi } from "../köyler/kervan";
 import type { SaldırıGörevi } from "../savaş/savaş";
+import type { Bina } from "../binalar/bina";
+import type { SığınmaGörevi } from "../oyun/sığınma";
 import { BİRİM_BİLGİSİ, type BirimBilgisi } from "./birimBilgisi";
 
 export type BirimTürü =
-  "köylü" | "kervan" | "mızraklı" | "okçu" | "atlı" | "kılıçlı" | "şövalye" | "mancınık";
+  "köylü" | "kervan" | "mızraklı" | "okçu" | "atlı" | "kılıçlı" | "şövalye" | "mancınık" | "bey";
 
 /** 0: oyuncu, 1: rakip. */
 export type Takım = 0 | 1;
@@ -40,7 +43,8 @@ export type Görev =
   | BeklemeGörevi
   | SaldırıGörevi
   | ElçiGörevi
-  | KervanGörevi;
+  | KervanGörevi
+  | SığınmaGörevi;
 
 /** Askerden darbe alan köylünün kaçışı; süre dolunca eski işine döner. */
 export interface Kaçış {
@@ -67,8 +71,6 @@ export class Birim {
   z: number;
   /** Bakış yönü (radyan, y ekseni etrafında). */
   yön = 0;
-  /** Saniyede yürüdüğü karo; türüne göre. */
-  readonly hız: number;
   can: number;
   /** Sonraki darbeye kalan süre; saldırmıyorken de geri sayar. */
   saldırıSayacı = 0;
@@ -97,6 +99,18 @@ export class Birim {
   yürüyüş: Yürüyüş | null = null;
   /** Yakındaki dostları yardıma çağırmadan önce beklenecek süre (saniye). */
   yardımSayacı = 0;
+  /**
+   * İçine sığındığı oba ya da kale. Sığınaktaki birim görünmez, seçilemez,
+   * vurulamaz ve yürümez; nüfusta sayılır.
+   */
+  sığınak: Bina | null = null;
+  /**
+   * Türün tablosundaki değerler yerine geçen bilgi: beyin çağa ve
+   * özelliklere göre değişen değerleri. Yoksa tablo kullanılır.
+   */
+  özelBilgi: BirimBilgisi | null = null;
+  /** Beyin tarafının seçtiği özellikler; bey değilse `null`. */
+  beyÖzellikleri: ReadonlySet<BeyÖzelliği> | null = null;
 
   constructor(
     readonly kimlik: number,
@@ -106,12 +120,21 @@ export class Birim {
   ) {
     this.x = konum.x;
     this.z = konum.z;
-    this.hız = BİRİM_BİLGİSİ[tür].hız;
     this.can = BİRİM_BİLGİSİ[tür].can;
   }
 
   get bilgi(): BirimBilgisi {
-    return BİRİM_BİLGİSİ[this.tür];
+    return this.özelBilgi ?? BİRİM_BİLGİSİ[this.tür];
+  }
+
+  /** Saniyede yürüdüğü karo. */
+  get hız(): number {
+    return this.bilgi.hız;
+  }
+
+  /** Dünyada mı (sığınakta değil)? Görülür, seçilir ve vurulur. */
+  get dışarıda(): boolean {
+    return this.sığınak === null;
   }
 
   /**

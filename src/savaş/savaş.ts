@@ -4,6 +4,7 @@ import { hasarHesapla, savaşçıMı } from "../birimler/birimBilgisi";
 import { Geçit } from "../dünya/geçit";
 import type { Harita } from "../dünya/harita";
 import { Köy } from "../köyler/köy";
+import { okEkHasarı, okSayısı } from "../oyun/sığınma";
 import { yolBul, yolBulEnYakına, yolBütçesiVarMı } from "../yolBulma/aYıldız";
 
 /** Boştaki askerin ve hedefi ölen birimin düşman aradığı yarıçap (karo). */
@@ -72,7 +73,7 @@ export function birimMi(hedef: SaldırıHedefi): hedef is Birim {
 }
 
 export function hedefAyaktaMı(hedef: SaldırıHedefi): boolean {
-  if (birimMi(hedef)) return hedef.canlı;
+  if (birimMi(hedef)) return hedef.canlı && hedef.sığınak === null;
   if (hedef instanceof Köy) return !hedef.teslim;
   return hedef instanceof Geçit ? hedef.yıkılabilir : !hedef.kaldırıldı;
 }
@@ -155,7 +156,7 @@ export function hedefSeç(
   let enİyi: Birim | null = null;
   let enİyiPuan = Infinity;
   for (const b of ortam.birimler) {
-    if (b.takım === birim.takım || b.can <= 0) continue;
+    if (b.takım === birim.takım || b.can <= 0 || b.sığınak) continue;
     const dx = b.x - mx;
     const dz = b.z - mz;
     if (dx * dx + dz * dz > r2) continue;
@@ -232,7 +233,7 @@ export function düşmanAra(
   let enYakın: Birim | null = null;
   let enYakınUzaklık = yarıçap * yarıçap;
   for (const b of ortam.birimler) {
-    if (b.takım === birim.takım) continue;
+    if (b.takım === birim.takım || b.sığınak) continue;
     const dx = b.x - birim.x;
     const dz = b.z - birim.z;
     const u = dx * dx + dz * dz;
@@ -387,7 +388,14 @@ export function nöbetGüncelle(ortam: SavaşOrtamı, birim: Birim, dt: number):
   yardımÇağır(ortam, birim, düşman);
 }
 
-/** Ok atan bitmiş bina, menzildeki en yakın düşman birimine ok atar. */
+/** Bir atışta seçilen hedefler; her atışta yeni dizi açılmasın diye yeniden yazılır. */
+const atışHedefleri: Birim[] = [];
+
+/**
+ * Ok atan bitmiş bina menzildeki düşman birimlerine ok atar. Sığınağında
+ * köylü olan oba birden çok ok atar: oklar en yakından başlayarak ayrı
+ * düşmanlara gider, düşman azsa birine birden çok ok düşer.
+ */
 export function binaAtışı(ortam: SavaşOrtamı, bina: Bina, dt: number): void {
   const ok = bina.bilgi.ok;
   if (!ok || !bina.tamamlandı) return;
@@ -396,13 +404,45 @@ export function binaAtışı(ortam: SavaşOrtamı, bina: Bina, dt: number): void
     return;
   }
   const merkez = bina.merkez;
-  const hedef = düşmanAra(
-    ortam,
-    { x: merkez.x, z: merkez.z, takım: bina.takım },
-    ok.menzil + bina.boyut / 2,
-  );
-  if (!hedef) return;
+  const menzil = ok.menzil + bina.boyut / 2;
+  const adet = okSayısı(bina);
+  atışHedefleri.length = 0;
+  for (let i = 0; i < adet; i++) {
+    const hedef = seçilmemişEnYakın(ortam, merkez.x, merkez.z, bina.takım, menzil);
+    if (!hedef) break;
+    atışHedefleri.push(hedef);
+  }
+  if (atışHedefleri.length === 0) return;
   bina.atışSayacı = ok.aralık;
-  ortam.atışEkle(merkez.x, merkez.z, hedef.x, hedef.z, false);
-  ortam.birimeHasar(bina, hedef, Math.max(1, ok.saldırı - hedef.bilgi.zırh.ok));
+  const saldırı = ok.saldırı + okEkHasarı(bina);
+  for (let i = 0; i < adet; i++) {
+    const hedef = atışHedefleri[i % atışHedefleri.length]!;
+    if (!hedef.canlı) continue;
+    ortam.atışEkle(merkez.x, merkez.z, hedef.x, hedef.z, false);
+    ortam.birimeHasar(bina, hedef, Math.max(1, saldırı - hedef.bilgi.zırh.ok));
+  }
+  atışHedefleri.length = 0;
+}
+
+/** Menzildeki, bu atışta henüz seçilmemiş en yakın düşman birimi. */
+function seçilmemişEnYakın(
+  ortam: SavaşOrtamı,
+  x: number,
+  z: number,
+  takım: number,
+  menzil: number,
+): Birim | null {
+  let enYakın: Birim | null = null;
+  let enYakınUzaklık = menzil * menzil;
+  for (const b of ortam.birimler) {
+    if (b.takım === takım || b.sığınak || atışHedefleri.includes(b)) continue;
+    const dx = b.x - x;
+    const dz = b.z - z;
+    const u = dx * dx + dz * dz;
+    if (u <= enYakınUzaklık) {
+      enYakın = b;
+      enYakınUzaklık = u;
+    }
+  }
+  return enYakın;
 }

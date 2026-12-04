@@ -23,8 +23,30 @@ import { köprüGüncelle, köprüKuranSayısı, köprüyeBaşlat } from "../bin
 import type { Birim, BirimTürü, Takım } from "../birimler/birim";
 import { BİRİM_BİLGİSİ, savaşçıMı } from "../birimler/birimBilgisi";
 import { BirimYöneticisi } from "../birimler/birimYöneticisi";
+import {
+  BEY_DIŞ_İYİLEŞMESİ,
+  BEY_DİNLENME,
+  BEY_ÖZELLİKLERİ,
+  beyBilgisi,
+  EFSANE_EKSİSİ,
+  EFSANE_YARIÇAPI,
+  HAZİNE_ALTINI,
+  HAZİNE_ARALIĞI,
+  indirimliBedel,
+  KALKAN_ÇARPANI,
+  SON_KALE_HASAR_ÇARPANI,
+  USTA_ELLER_ÇARPANI,
+  YARMA_ORANI,
+  YARMA_YARIÇAPI,
+  type BeyÖzelliği,
+} from "../birimler/bey";
 import { ÇAĞ_ATLAMA, sonrakiÇağ, type Çağ } from "../çağlar/çağ";
-import { GELİŞTİRME_BİLGİSİ, Gelişim, type GeliştirmeAdı } from "../çağlar/geliştirme";
+import {
+  GELİŞTİRME_BİLGİSİ,
+  GELİŞTİRMELER,
+  Gelişim,
+  type GeliştirmeAdı,
+} from "../çağlar/geliştirme";
 import { KÖPRÜ_BEDELİ, KÖPRÜ_CANI, KÖPRÜ_SÜRESİ, type Geçit } from "../dünya/geçit";
 import type { Harita, KaroKonumu } from "../dünya/harita";
 import {
@@ -67,6 +89,19 @@ import { al, sat, type TakasSonucu } from "../köyler/takas";
 import { Köy, KÖY_BOYUTU, KÖY_KİMLİK_TABANI, KÖY_NÜFUSU, type TakasCinsi } from "../köyler/köy";
 import { hediyeVer, köyeHasar, köyGüncelle, type KöyOrtamı } from "../köyler/köyYönetimi";
 import { HayvanYöneticisi, type DoğaOrtamı } from "../doğa/hayvanYöneticisi";
+import {
+  enYakınSığınak,
+  SIĞINMA_YARIÇAPI,
+  sığınakGüncelle,
+  sığınaktanÇıkar,
+  sığınmaGüncelle,
+  sığınmayaGönder,
+  yıkılanSığınağıBoşalt,
+  zilÇal,
+  sonKaleMi,
+  zilSustur,
+  type SığınmaOrtamı,
+} from "./sığınma";
 
 export const BAŞLANGIÇ_KAYNAKLARI: Maliyet = { yiyecek: 200, odun: 200, taş: 100 };
 /** Bina sayısı ne olursa olsun aşılamayan nüfus tavanı. */
@@ -75,6 +110,22 @@ export const NÜFUS_TAVANI = 200;
 export const TOPLANMA_GECİKMESİ = 1.5;
 /** Toplanma alanındaki yere bu kadar yaklaşan köylü varmış sayılır. */
 const TOPLANMA_VARIŞ_PAYI = 0.12;
+
+/** Tutumlulukla indirilmiş bedeller; her sorguda yeni nesne açılmasın diye bir kez hesaplanır. */
+const İNDİRİMLİ_BİNA = Object.fromEntries(
+  (Object.keys(BİNA_BİLGİSİ) as BinaTürü[]).map((t) => [
+    t,
+    indirimliBedel(BİNA_BİLGİSİ[t].maliyet),
+  ]),
+) as Record<BinaTürü, Maliyet>;
+const İNDİRİMLİ_GELİŞTİRME = Object.fromEntries(
+  GELİŞTİRMELER.map((ad) => [ad, indirimliBedel(GELİŞTİRME_BİLGİSİ[ad].maliyet)]),
+) as Record<GeliştirmeAdı, Maliyet>;
+
+const TAKIMLAR: readonly Takım[] = [0, 1];
+
+/** Maçın neden bittiği: rakibin her şeyi yok edildi ya da beyi öldü. */
+export type ZaferNedeni = "yıkım" | "bey";
 
 export type ÜretimSonucu = "tamam" | "kaynakYetersiz" | "sıraDolu" | "çağKilitli";
 
@@ -179,7 +230,14 @@ export type GeliştirmeSonucu =
  * Çizimden ve girdiden habersizdir; arayüz yalnızca buradaki komutları çağırır.
  */
 export class Oyun
-  implements KurmaOrtamı, SavaşOrtamı, DoğaOrtamı, ElçiOrtamı, KöyOrtamı, KervanOrtamı
+  implements
+    KurmaOrtamı,
+    SavaşOrtamı,
+    DoğaOrtamı,
+    ElçiOrtamı,
+    KöyOrtamı,
+    KervanOrtamı,
+    SığınmaOrtamı
 {
   readonly birimYöneticisi: BirimYöneticisi;
   readonly hayvanYöneticisi: HayvanYöneticisi;
@@ -205,6 +263,15 @@ export class Oyun
   zaman = 0;
   /** Maç bittiyse kazanan taraf; bitince oyun durur. */
   kazanan: Takım | null = null;
+  zaferNedeni: ZaferNedeni | null = null;
+  /** Açıksa beyi ölen taraf maçı kaybeder. */
+  beyKuralı = true;
+  /** Tarafların beyi; maç beysiz başladıysa ya da bey öldüyse `null`. */
+  readonly beyler: Record<Takım, Birim | null> = { 0: null, 1: null };
+  /** Hazine özelliğinin bir sonraki altınına kalan süre (saniye). */
+  private readonly hazineSayacı: Record<Takım, number> = { 0: HAZİNE_ARALIĞI, 1: HAZİNE_ARALIĞI };
+  /** Yarmanın çevreye verdiği hasar yeniden yarma doğurmasın. */
+  private yarmaSürüyor = false;
   /** Atışlar halka biçiminde tutulur; `atışSayısı` toplam atış sayısıdır. */
   readonly atışlar: Atış[] = Array.from({ length: ATIŞ_HALKASI }, () => ({
     x1: 0,
@@ -405,7 +472,7 @@ export class Oyun
     if (!this.binaAçıkMı(tür, takım)) return "çağKilitli";
     const yerleşim = this.yerleşimDenetle(tür, takım, x, z);
     if (yerleşim !== "uygun") return yerleşim;
-    if (!this.hazine(takım).harca(BİNA_BİLGİSİ[tür].maliyet)) return "kaynakYetersiz";
+    if (!this.hazine(takım).harca(this.binaBedeli(tür, takım))) return "kaynakYetersiz";
     const bina = this.binaEkle(tür, takım, x, z, 0);
     this.sesOlayıEkle("temel", bina.merkez.x, bina.merkez.z, takım);
     this.kurmayaGönder(köylüler, bina);
@@ -530,7 +597,10 @@ export class Oyun
     if (bina.bedelsiz) return;
     const kalan = 1 - bina.ilerleme;
     const iade: Partial<Record<KaynakCinsi, number>> = {};
-    for (const [cins, miktar] of Object.entries(bina.bilgi.maliyet) as [KaynakCinsi, number][]) {
+    for (const [cins, miktar] of Object.entries(this.binaBedeli(bina.tür, bina.takım)) as [
+      KaynakCinsi,
+      number,
+    ][]) {
       iade[cins] = Math.floor(miktar * kalan);
     }
     this.hazine(bina.takım).iadeEt(iade);
@@ -553,6 +623,13 @@ export class Oyun
   /** Birimi oyundan çıkarır; 5. fazda savaşta ölen birimler buradan geçer. */
   birimiKaldır(birim: Birim): void {
     this.birimYöneticisi.kaldır(birim);
+    if (birim.tür === "bey" && this.beyler[birim.takım] === birim) {
+      this.beyler[birim.takım] = null;
+      if (this.beyKuralı && this.kazanan === null) {
+        this.kazanan = birim.takım === 0 ? 1 : 0;
+        this.zaferNedeni = "bey";
+      }
+    }
     this.yenildiMi(birim.takım);
   }
 
@@ -570,6 +647,7 @@ export class Oyun
     if (yıkımSesi) this.sesOlayıEkle("yıkım", bina.merkez.x, bina.merkez.z, bina.takım);
     this.harita.binaKaldır(bina.kimlik);
     this.binalarDeğişti();
+    yıkılanSığınağıBoşalt(this, bina);
     this.yenildiMi(bina.takım);
     return true;
   }
@@ -743,7 +821,7 @@ export class Oyun
     if (bina.tür !== bilgi.bina || !bina.tamamlandı) return "sıraDolu";
     const durum = this.geliştirmeDurumu(bina.takım, ad);
     if (durum !== "uygun") return durum;
-    return this.sırayaKoy(bina, ad, bilgi.maliyet, bilgi.süre);
+    return this.sırayaKoy(bina, ad, this.geliştirmeBedeli(ad, bina.takım), bilgi.süre);
   }
 
   /**
@@ -853,9 +931,40 @@ export class Oyun
   /** Oyuncu komutu kaçışı ve yarıda kalan yürüyüşü bitirir: birim artık verilen işi yapar. */
   private komutVerildi(birimler: readonly Birim[]): void {
     for (const b of birimler) {
+      // Sığınaktaki ya da sığınmaya giden birim önce çıkar; sonra emri yapar.
+      if (b.sığınak || b.görev?.tür === "sığınma") sığınaktanÇıkar(this, b);
       b.kaçış = null;
       b.yürüyüş = null;
     }
+  }
+
+  /**
+   * Köylüleri ve beyi en yakın yeri olan sığınağa (oba; bey için oba ya da
+   * kale) yollar. Yola çıkan sayısını döndürür.
+   */
+  sığınmayaGönder(birimler: readonly Birim[]): number {
+    let başlayan = 0;
+    for (const b of birimler) {
+      if (b.sığınak) continue;
+      const bina = enYakınSığınak(this, b, Infinity);
+      if (bina && sığınmayaGönder(this, b, bina)) başlayan++;
+    }
+    return başlayan;
+  }
+
+  /** Sığınaktaki birimi çıkarır; eski işine döner. */
+  sığınaktanÇıkar(birim: Birim): void {
+    sığınaktanÇıkar(this, birim);
+  }
+
+  /** Obanın zilini çalar: bölgedeki köylüler içeri koşar. Çağrılan sayısını döndürür. */
+  zilÇal(oba: Bina): number {
+    return zilÇal(this, oba);
+  }
+
+  /** Zili susturur: içeridekiler ve yoldakiler son işlerine döner. */
+  zilSustur(oba: Bina): void {
+    zilSustur(this, oba);
   }
 
   atışEkle(x1: number, z1: number, x2: number, z2: number, taş: boolean): void {
@@ -886,7 +995,10 @@ export class Oyun
 
   birimeHasar(saldıran: Saldıran, hedef: Birim, miktar: number): void {
     if (!hedef.canlı || hedef.can <= 0) return;
+    if ("canlı" in saldıran) miktar = this.efsaneyeGöre(saldıran, miktar);
+    if (hedef.tür === "bey" && hedef.beyÖzellikleri?.has("kalkan")) miktar *= KALKAN_ÇARPANI;
     hedef.can -= miktar;
+    if ("canlı" in saldıran) this.yar(saldıran, hedef, miktar);
     hedef.sonHasar = this.zaman;
     this.sesOlayıEkle(this.uzaktanMı(saldıran) ? "isabet" : "vuruş", hedef.x, hedef.z, hedef.takım);
     if (hedef.can <= 0) {
@@ -899,7 +1011,7 @@ export class Oyun
       // Kervan hiç karşılık vermez, kaçar.
       if (hedef.tür === "köylü" && saldıranBirim?.tür === "köylü") {
         if (hedef.görev?.tür !== "saldırı") saldırıyaBaşlat(hedef, saldıranBirim, true);
-      } else {
+      } else if (!this.korunmayaKoş(hedef)) {
         this.kaç(hedef, saldıran);
       }
       return;
@@ -922,6 +1034,7 @@ export class Oyun
 
   binayaHasar(saldıran: Birim, hedef: Bina, miktar: number): void {
     if (hedef.kaldırıldı || hedef.can <= 0) return;
+    if (sonKaleMi(hedef)) miktar *= SON_KALE_HASAR_ÇARPANI;
     hedef.can -= miktar;
     hedef.sonHasar = this.zaman;
     const yarı = hedef.boyut / 2;
@@ -949,6 +1062,24 @@ export class Oyun
     geçit.can = KÖPRÜ_CANI;
     this.harita.köprüyüKapat(geçit);
     this.engelDeğişti(geçit);
+  }
+
+  /**
+   * Darbe alan köylü yakındaki yeri olan kendi obasına koşar; zaten
+   * sığınmaya gidiyorsa yoluna devam eder. Sığınak yoksa `false` döner.
+   */
+  private korunmayaKoş(köylü: Birim): boolean {
+    if (köylü.tür !== "köylü") return false;
+    if (köylü.görev?.tür === "sığınma") {
+      köylü.görev.bina.tehlikeGörüldü = true;
+      return true;
+    }
+    const oba = enYakınSığınak(this, köylü, SIĞINMA_YARIÇAPI);
+    if (!oba || !sığınmayaGönder(this, köylü, oba)) return false;
+    // Darbe alıp sığınan için düşman görülmüş sayılır: tehlike geçince çıkar.
+    oba.tehlikeGörüldü = true;
+    oba.güvenliSüre = 0;
+    return true;
   }
 
   /** Köylü saldırgandan uzağa koşar; kaçış sürerken darbe alırsa süre yenilenir. */
@@ -1019,7 +1150,10 @@ export class Oyun
       if (b.takım === takım) kendisi = true;
       else öbürü = true;
     }
-    if (!kendisi && öbürü) this.kazanan = takım === 0 ? 1 : 0;
+    if (!kendisi && öbürü) {
+      this.kazanan = takım === 0 ? 1 : 0;
+      this.zaferNedeni = "yıkım";
+    }
   }
 
   /** Bir tarafın hiç binası ve birimi kalmadıysa öbür taraf kazanır. */
@@ -1027,8 +1161,10 @@ export class Oyun
     const ayakta = [false, false];
     for (const b of this.binalar) ayakta[b.takım] = true;
     for (const b of this.birimler) ayakta[b.takım] = true;
+    if (this.kazanan !== null) return;
     if (!ayakta[0]) this.kazanan = 1;
     else if (!ayakta[1]) this.kazanan = 0;
+    if (this.kazanan !== null) this.zaferNedeni = "yıkım";
   }
 
   güncelle(dt: number): void {
@@ -1045,6 +1181,7 @@ export class Oyun
         this.üretimGüncelle(bina, dt);
         this.onarımİlerlet(bina, dt);
         binaAtışı(this, bina, dt);
+        sığınakGüncelle(this, bina, dt);
         if (bina.sökülüyor) this.sökümİlerlet(bina, dt);
       } else if (bina.taşınan?.kaldırıldı) {
         // Taşınan bina sökülmeden yıkıldı: yeni yerdeki temelin de anlamı kalmadı.
@@ -1062,14 +1199,121 @@ export class Oyun
       köprüGüncelle(this, birim, dt);
       elçiGüncelle(this, birim, dt);
       kervanGüncelle(this, birim, dt);
+      sığınmaGüncelle(this, birim, dt);
       saldırıGüncelle(this, birim, dt);
       nöbetGüncelle(this, birim, dt);
       this.kaçışGüncelle(birim, dt);
       this.beklemeGüncelle(birim, dt);
     }
+    this.beyleriGüncelle(dt);
     this.hayvanYöneticisi.güncelle(this, dt);
     this.kayıplarıKaldır();
     this.birimYöneticisi.güncelle(dt);
+  }
+
+  /**
+   * Tarafın beyini verilen binanın yanına koyar. Maç başında bir kez çağrılır;
+   * beyi olan tarafa ikinci bey gelmez.
+   */
+  beyDoğur(takım: Takım, oba: Bina): Birim | null {
+    if (this.beyler[takım]) return this.beyler[takım];
+    const merkez = { x: this.harita.genişlik / 2, z: this.harita.derinlik / 2 };
+    const yer = oba.çevreKaroları(this.harita, merkez)[0];
+    if (!yer) return null;
+    const bey = this.birimYöneticisi.ekle("bey", takım, { x: yer.x + 0.5, z: yer.z + 0.5 });
+    bey.beyÖzellikleri = this.gelişim(takım).beyÖzellikleri;
+    this.beyler[takım] = bey;
+    this.beyiGüncelle(takım);
+    return bey;
+  }
+
+  /** Tarafın seçtiği bey özelliği; bey ölse de tarafın özelliği olarak kalır. */
+  özellikVarMı(takım: Takım, özellik: BeyÖzelliği): boolean {
+    return this.gelişim(takım).beyÖzellikleri.has(özellik);
+  }
+
+  /**
+   * Özelliği seçilmemiş en eski çağ; hepsi seçildiyse `null`. Çağ atlayınca
+   * o çağın kartları açılır, seçilmeden kapatılırsa seçim burada bekler.
+   */
+  seçilecekÇağ(takım: Takım): Çağ | null {
+    const gelişim = this.gelişim(takım);
+    for (let çağ = 1; çağ <= gelişim.çağ; çağ++) {
+      let seçildi = false;
+      for (const ö of gelişim.beyÖzellikleri) if (BEY_ÖZELLİKLERİ[ö].çağ === çağ) seçildi = true;
+      if (!seçildi) return çağ as Çağ;
+    }
+    return null;
+  }
+
+  /** Özelliği seçer; çağı gelmediyse ya da o çağdan biri seçildiyse `false` döner. */
+  beyÖzelliğiSeç(takım: Takım, özellik: BeyÖzelliği): boolean {
+    const bilgi = BEY_ÖZELLİKLERİ[özellik];
+    const gelişim = this.gelişim(takım);
+    if (bilgi.çağ > gelişim.çağ) return false;
+    for (const ö of gelişim.beyÖzellikleri) if (BEY_ÖZELLİKLERİ[ö].çağ === bilgi.çağ) return false;
+    gelişim.beyÖzellikleri.add(özellik);
+    this.beyiGüncelle(takım);
+    return true;
+  }
+
+  /** Binanın tarafa göre bedeli (tutumluluk indirir). */
+  binaBedeli(tür: BinaTürü, takım: Takım): Maliyet {
+    return this.özellikVarMı(takım, "tutumluluk") ? İNDİRİMLİ_BİNA[tür] : BİNA_BİLGİSİ[tür].maliyet;
+  }
+
+  geliştirmeBedeli(ad: GeliştirmeAdı, takım: Takım): Maliyet {
+    return this.özellikVarMı(takım, "tutumluluk")
+      ? İNDİRİMLİ_GELİŞTİRME[ad]
+      : GELİŞTİRME_BİLGİSİ[ad].maliyet;
+  }
+
+  /** Beyin değerlerini çağa ve özelliklere göre yeniler; canın oranı korunur. */
+  private beyiGüncelle(takım: Takım): void {
+    const bey = this.beyler[takım];
+    if (!bey) return;
+    const oran = bey.can / bey.bilgi.can;
+    bey.özelBilgi = beyBilgisi(this.çağ(takım), this.gelişim(takım).beyÖzellikleri);
+    bey.can = bey.bilgi.can * oran;
+  }
+
+  /** Dışarıdaki bey dinlenince iyileşir; hazine özelliği altın getirir. */
+  private beyleriGüncelle(dt: number): void {
+    for (const takım of TAKIMLAR) {
+      const bey = this.beyler[takım];
+      if (bey && bey.dışarıda && this.zaman - bey.sonHasar >= BEY_DİNLENME) {
+        bey.can = Math.min(bey.bilgi.can, bey.can + BEY_DIŞ_İYİLEŞMESİ * dt);
+      }
+      if (!this.özellikVarMı(takım, "hazine")) continue;
+      this.hazineSayacı[takım] -= dt;
+      if (this.hazineSayacı[takım] > 0) continue;
+      this.hazineSayacı[takım] += HAZİNE_ARALIĞI;
+      this.hazine(takım).ekle("altın", HAZİNE_ALTINI);
+    }
+  }
+
+  /** Efsane: düşman beyinin yakınındaki birimin darbesi zayıflar. */
+  private efsaneyeGöre(saldıran: Birim, miktar: number): number {
+    const bey = this.beyler[saldıran.takım === 0 ? 1 : 0];
+    if (!bey || !bey.dışarıda || !bey.beyÖzellikleri?.has("efsane")) return miktar;
+    const u = Math.hypot(bey.x - saldıran.x, bey.z - saldıran.z);
+    return u <= EFSANE_YARIÇAPI ? Math.max(1, miktar - EFSANE_EKSİSİ) : miktar;
+  }
+
+  /** Yarma: beyin yakın darbesi hedefin çevresindeki düşmanlara yarı hasar verir. */
+  private yar(saldıran: Birim, hedef: Birim, miktar: number): void {
+    if (this.yarmaSürüyor || saldıran.tür !== "bey") return;
+    if (!saldıran.beyÖzellikleri?.has("yarma") || this.uzaktanMı(saldıran)) return;
+    this.yarmaSürüyor = true;
+    const yarma = Math.max(1, miktar * YARMA_ORANI);
+    const sınır = YARMA_YARIÇAPI * YARMA_YARIÇAPI;
+    for (const b of this.birimler) {
+      if (b === hedef || b.takım === saldıran.takım || !b.dışarıda || !b.canlı) continue;
+      const dx = b.x - hedef.x;
+      const dz = b.z - hedef.z;
+      if (dx * dx + dz * dz <= sınır) this.birimeHasar(saldıran, b, yarma);
+    }
+    this.yarmaSürüyor = false;
   }
 
   /**
@@ -1221,7 +1465,8 @@ export class Oyun
     const oran = (artış / bina.bilgi.can) * ONARIM_BEDEL_ORANI;
     const hazine = this.hazine(bina.takım);
     const bedel = this.onarımBedeli;
-    for (const cins of KAYNAK_CİNSLERİ) bedel[cins] = (bina.bilgi.maliyet[cins] ?? 0) * oran;
+    const maliyet = this.binaBedeli(bina.tür, bina.takım);
+    for (const cins of KAYNAK_CİNSLERİ) bedel[cins] = (maliyet[cins] ?? 0) * oran;
     bina.onarımBekliyor = !hazine.harca(bedel);
     if (!bina.onarımBekliyor) bina.can += artış;
   }
@@ -1260,8 +1505,9 @@ export class Oyun
   private kurmaİlerlet(bina: Bina, dt: number): void {
     // Taşınan bina daha sökülmedi: malzeme gelmeden temel kurulamaz.
     if (bina.taşınan) return;
-    const hız = kurmaHızı(kuranSayısı(this.birimler, bina));
+    let hız = kurmaHızı(kuranSayısı(this.birimler, bina));
     if (hız === 0) return;
+    if (this.özellikVarMı(bina.takım, "ustaEller")) hız *= USTA_ELLER_ÇARPANI;
     const önce = bina.ilerleme;
     bina.ilerleme = Math.min(1, bina.ilerleme + (dt / bina.bilgi.süre) * hız);
     // Kurulan kısım canı da artırır; temel hasar aldıysa aradaki fark korunur.
@@ -1304,6 +1550,7 @@ export class Oyun
   private engelDeğişti(alan: { içerirMi(x: number, z: number): boolean }): void {
     const { harita } = this;
     for (const birim of this.birimler) {
+      if (birim.sığınak) continue;
       const karo = birim.karo;
       if (alan.içerirMi(karo.x, karo.z)) {
         const [çıkış] = hedefleriDağıt(harita, karo, 1);
@@ -1350,6 +1597,7 @@ export class Oyun
       this.sesOlayıEkle("birimHazır", x, z, bina.takım);
     } else if (üretim.tür === "çağAtla") {
       gelişim.çağ = sonrakiÇağ(gelişim.çağ) ?? gelişim.çağ;
+      this.beyiGüncelle(bina.takım);
       this.sesOlayıEkle("çağ", x, z, bina.takım);
     } else gelişim.yapılanlar.add(üretim.tür);
   }

@@ -221,3 +221,35 @@ describe("Yapay zekâ: binalar", () => {
     expect(onaran.length).toBeGreaterThanOrEqual(2);
   });
 });
+
+describe("Yapay zekânın beyi", () => {
+  it("haritanın numarasından yol seçer, çağ atlayınca o yolun özelliğini alır", () => {
+    const { oyun, oba, zekâ } = küçükMaç();
+    oyun.beyDoğur(1, oba);
+    oyun.gelişim(1).çağ = 1;
+    oyna(oyun, [zekâ], 4);
+    expect(zekâ.beyYolu).toBe("savunma");
+    expect(oyun.özellikVarMı(1, "kalkan")).toBe(true);
+  });
+
+  it("Normal: canı yarıya inen ve düşman gören beyi sığındırır; düşman gidince bey çıkar", () => {
+    const { oyun, oba, zekâ } = küçükMaç();
+    const bey = oyun.beyDoğur(1, oba)!;
+    bey.can = 60;
+    const düşman = oyun.birimYöneticisi.ekle("kılıçlı", 0, { x: bey.x + 5, z: bey.z });
+    oyna(oyun, [zekâ], 6);
+    expect(bey.sığınak).toBe(oba);
+    oyun.birimiKaldır(düşman);
+    oyna(oyun, [zekâ], 8);
+    expect(bey.sığınak).toBeNull();
+  });
+
+  it("Kolay beyi sığındırmaz; saldırı dalgası beyi götürmez", () => {
+    const { oyun, oba, zekâ } = küçükMaç("kolay");
+    const bey = oyun.beyDoğur(1, oba)!;
+    bey.can = 60;
+    oyun.birimYöneticisi.ekle("kılıçlı", 0, { x: bey.x + 5, z: bey.z });
+    oyna(oyun, [zekâ], 6);
+    expect(bey.sığınak).toBeNull();
+  });
+});

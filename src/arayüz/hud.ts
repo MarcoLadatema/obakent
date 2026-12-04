@@ -12,6 +12,12 @@ import { KÖPRÜ_BEDELİ, KÖPRÜ_CANI, type Geçit } from "../dünya/geçit";
 import type { İşTürü, Üretim } from "../binalar/bina";
 import { ÇAĞ_ANAHTARLARI, ÇAĞ_ATLAMA, sonrakiÇağ, type Çağ } from "../çağlar/çağ";
 import { GELİŞTİRMELER, GELİŞTİRME_BİLGİSİ, type GeliştirmeAdı } from "../çağlar/geliştirme";
+import {
+  BEY_ÖZELLİKLERİ,
+  BEY_ÖZELLİK_ADLARI,
+  çağınÖzellikleri,
+  type BeyÖzelliği,
+} from "../birimler/bey";
 import type { Birim, BirimTürü, Takım } from "../birimler/birim";
 import {
   BİRİM_BİLGİSİ,
@@ -38,6 +44,7 @@ import {
 } from "../köyler/köy";
 import { alışBedeli, satışGeliri, TAKAS_MİKTARI, takasYaparMı } from "../köyler/takas";
 import type { Seçim } from "../girdi/seçimDenetleyici";
+import { okEkHasarı, okSayısı, sığınakYeri } from "../oyun/sığınma";
 import type { Oyun } from "../oyun/oyun";
 import type { Zorluk } from "../yapayZekâ/zorluk";
 import { PanelDüğmesi } from "./panelGizleme";
@@ -79,6 +86,15 @@ export interface HudEylemleri {
   takasYap(köy: Köy, cins: TakasCinsi, yön: "sat" | "al"): void;
   /** Seçili askerler için saldırarak yürüme yerini seçme kipini açar. */
   saldırarakYürü(): void;
+  /** Obanın zilini çalar ya da susturur. */
+  zil(oba: Bina): void;
+  /** Seçili köylüleri ve beyi en yakın sığınağa yollar. */
+  sığın(): void;
+  /** Sığınaktaki birimi çıkarır. */
+  sığınaktanÇıkar(birim: Birim): void;
+  /** Beyi seçer; bey zaten seçiliyse kamerayı ona götürür. */
+  beyiSeç(): void;
+  beyÖzelliğiSeç(özellik: BeyÖzelliği): void;
 }
 
 /** Kurma menüsündeki kısayollar; harfin değil klavyedeki yerin karşılığıdır. */
@@ -123,6 +139,7 @@ const KISAYOLLAR: readonly [MetinAnahtarı | { sabit: string }, MetinAnahtarı][
   [{ sabit: "Delete" }, "eylem.temeliİptal"],
   [{ sabit: "M" }, "eylem.taşı"],
   [{ sabit: "J" }, "eylem.saldırarakYürü"],
+  [{ sabit: "P" }, "eylem.sığın"],
   [{ sabit: "H" }, "eylem.obaSeç"],
   [{ sabit: "." }, "eylem.boştaki"],
   ["tuş.esc", "eylem.menü"],
@@ -155,7 +172,9 @@ type KöylüDurumu =
   | "onarıyor"
   | "köprüyeGidiyor"
   | "köprüKuruyor"
-  | "elçi";
+  | "elçi"
+  | "sığınmayaGidiyor"
+  | "sığınakta";
 
 type SayaçAdı = KaynakCinsi | "nüfus" | "bölge";
 
@@ -173,6 +192,13 @@ export class Hud {
   /** Sayaçlara en son yazılan değerler; değişmeyen sayaç yeniden yazılmaz. */
   private readonly sonSayılar = new Map<SayaçAdı, number>();
   private readonly boştakiDeğeri: HTMLElement;
+  private readonly beyDüğmesi: HTMLButtonElement;
+  private readonly beyDeğeri: HTMLElement;
+  private readonly beySeçimDüğmesi: HTMLButtonElement;
+  private readonly beyKartları: HTMLElement;
+  /** Bey düğmesine en son yazılan durum: can, sığınak ve ölüm tek sayıda. */
+  private sonBeyDurumu = Number.NaN;
+  private sonSeçilecekÇağ: Çağ | null = null;
   private sonBoştaki = -1;
   private readonly çağYazısı: HTMLElement;
   private readonly duyuruÖğesi: HTMLElement;
@@ -211,6 +237,14 @@ export class Hud {
     this.boştakiDüğmesi = öğe("boştakiler") as HTMLButtonElement;
     this.boştakiDüğmesi.addEventListener("click", () => eylemler.boştakiniSeç());
     this.boştakiDeğeri = this.boştakiDüğmesi.querySelector(".değer")!;
+    this.beyDüğmesi = öğe("bey-düğmesi") as HTMLButtonElement;
+    this.beyDüğmesi.querySelector(".bey-simgesi")!.innerHTML = BİRİM_SİMGELERİ.bey;
+    this.beyDeğeri = this.beyDüğmesi.querySelector(".değer")!;
+    this.beyDüğmesi.addEventListener("click", () => eylemler.beyiSeç());
+    this.beySeçimDüğmesi = öğe("bey-seçimi") as HTMLButtonElement;
+    this.beySeçimDüğmesi.addEventListener("click", () => this.beyKartlarınıAç());
+    this.beyKartları = öğe("bey-kartları");
+    öğe("bey-sonra").addEventListener("click", () => (this.beyKartları.hidden = true));
     this.çağYazısı = öğe("çağ");
     this.duyuruÖğesi = öğe("duyuru");
     this.duyuruÖğesi.addEventListener("animationend", () => (this.duyuruÖğesi.hidden = true));
@@ -274,7 +308,10 @@ export class Hud {
       this.çağYazısı.textContent = ad;
       // İlk karede (Taş Devri) duyuru yapılmaz.
       if (çağ > 0) this.büyükDuyuru(this.çevirmen.metin("duyuru.çağ", { çağ: ad }));
+      // Çağ atlayınca beyin özellik kartları açılır; oyun durmaz.
+      if (çağ > 0 && this.oyun.seçilecekÇağ(0) !== null) this.beyKartlarınıAç();
     }
+    this.beyiYaz();
 
     if (this.oyun.kazanan !== null && !this.maçSonuGösterildi) this.maçSonunuGöster();
 
@@ -282,10 +319,84 @@ export class Hud {
     this.paneliGüncelle(seçim, yerleştirilen);
   }
 
+  /** Bey düğmesi ve bekleyen özellik seçimi; yalnızca değişince yazılır. */
+  private beyiYaz(): void {
+    const bey = this.oyun.beyler[0];
+    const durum = bey ? Math.ceil(bey.can) * 2 + (bey.sığınak ? 1 : 0) : -1;
+    if (durum !== this.sonBeyDurumu) {
+      this.sonBeyDurumu = durum;
+      this.beyDüğmesi.classList.toggle("öldü", !bey);
+      this.beyDüğmesi.classList.toggle("sığınakta", !!bey?.sığınak);
+      this.beyDüğmesi.disabled = !bey;
+      this.beyDeğeri.textContent = bey
+        ? String(Math.ceil(bey.can))
+        : this.çevirmen.metin("bey.öldü");
+      const oran = bey ? Math.max(0, bey.can / bey.bilgi.can) : 0;
+      this.beyDüğmesi.style.setProperty("--can", `${Math.round(oran * 100)}%`);
+      this.beyDüğmesi.title = this.çevirmen.metin(bey?.sığınak ? "bey.sığınakta" : "bey.ipucu");
+    }
+    const seçilecek = this.oyun.seçilecekÇağ(0);
+    if (seçilecek !== this.sonSeçilecekÇağ) {
+      this.sonSeçilecekÇağ = seçilecek;
+      this.beySeçimDüğmesi.hidden = seçilecek === null;
+      if (seçilecek === null) this.beyKartları.hidden = true;
+    }
+  }
+
+  /** Özelliği seçilmemiş en eski çağın üç kartını açar. */
+  private beyKartlarınıAç(): void {
+    const çağ = this.oyun.seçilecekÇağ(0);
+    if (çağ === null) {
+      this.beyKartları.hidden = true;
+      return;
+    }
+    öğe("bey-kartları-başlık").textContent = this.çevirmen.metin("bey.kartBaşlığı", {
+      çağ: this.çağAdı(çağ),
+    });
+    const dizi = this.beyKartları.querySelector(".bey-kartları-dizisi")!;
+    dizi.replaceChildren(
+      ...çağınÖzellikleri(çağ).map((özellik) => {
+        const kart = yap("button", "bey-kartı") as HTMLButtonElement;
+        kart.type = "button";
+        kart.dataset["yol"] = BEY_ÖZELLİKLERİ[özellik].yol;
+        kart.append(
+          yap(
+            "span",
+            "bey-kartı-yolu",
+            this.çevirmen.metin(`beyYolu.${BEY_ÖZELLİKLERİ[özellik].yol}`),
+          ),
+          yap("strong", "", this.çevirmen.metin(`beyÖzelliği.${özellik}`)),
+          yap(
+            "span",
+            "bey-kartı-açıklaması",
+            this.çevirmen.metin(`beyÖzelliğiAçıklaması.${özellik}`),
+          ),
+        );
+        kart.addEventListener("click", () => {
+          this.eylemler.beyÖzelliğiSeç(özellik);
+          // Birden çok çağ beklediyse sıradakinin kartları açılır.
+          this.beyKartlarınıAç();
+        });
+        return kart;
+      }),
+    );
+    this.beyKartları.hidden = false;
+  }
+
   private maçSonunuGöster(): void {
     this.maçSonuGösterildi = true;
     öğe("maç-sonu-başlık").textContent = this.çevirmen.metin(
       this.oyun.kazanan === 0 ? "zafer.kazandın" : "zafer.kaybettin",
+    );
+    const kazandı = this.oyun.kazanan === 0;
+    öğe("maç-sonu-neden").textContent = this.çevirmen.metin(
+      this.oyun.zaferNedeni === "bey"
+        ? kazandı
+          ? "zafer.rakipBeyiÖldü"
+          : "zafer.beyinÖldü"
+        : kazandı
+          ? "zafer.rakipYokOldu"
+          : "zafer.yokOldun",
     );
     const saniye = Math.floor(this.oyun.zaman);
     const süre = `${Math.floor(saniye / 60)}:${String(saniye % 60).padStart(2, "0")}`;
@@ -369,7 +480,7 @@ export class Hud {
 
   private paneliDenetle(seçim: Seçim, yerleştirilen: BinaTürü | null): void {
     const imza = yerleştirilen
-      ? `yerleştirme:${yerleştirilen}:${this.taşımaYerleştirmesi || this.karşılarMı(BİNA_BİLGİSİ[yerleştirilen].maliyet)}`
+      ? `yerleştirme:${yerleştirilen}:${this.taşımaYerleştirmesi || this.karşılarMı(this.oyun.binaBedeli(yerleştirilen, 0))}`
       : this.imza(seçim);
     if (imza !== this.panelİmzası) {
       this.panelİmzası = imza;
@@ -434,7 +545,7 @@ export class Hud {
     let imza = "";
     for (const t of KURULABİLİR_BİNALAR) {
       if (!this.oyun.binaAçıkMı(t, 0)) imza += "-";
-      else imza += this.karşılarMı(BİNA_BİLGİSİ[t].maliyet) ? "1" : "0";
+      else imza += this.karşılarMı(this.oyun.binaBedeli(t, 0)) ? "1" : "0";
     }
     return imza;
   }
@@ -493,10 +604,11 @@ export class Hud {
         .join("");
       const işler = b.kuyruk.map((ü) => ü.tür).join(",");
       const geliştirmeler = this.geliştirmeler(b)
-        .map((ad) => `${ad}${this.karşılarMı(GELİŞTİRME_BİLGİSİ[ad].maliyet) ? 1 : 0}`)
+        .map((ad) => `${ad}${this.karşılarMı(this.oyun.geliştirmeBedeli(ad, 0)) ? 1 : 0}`)
         .join(",");
       const çağ = b.tür === "oba" ? this.çağAtlamaİmzası() : "";
-      return `bina:${b.kimlik}:${Math.ceil(b.can)}:${this.onarımİmzası(b)}:${işler}:${b.bekliyor}:${karşılar}:${b.toplanmaNoktası !== null}:${geliştirmeler}:${çağ}`;
+      const sığınak = `${b.sığınanlar.length}:${b.zilÇalıyor}`;
+      return `bina:${b.kimlik}:${Math.ceil(b.can)}:${this.onarımİmzası(b)}:${işler}:${b.bekliyor}:${karşılar}:${b.toplanmaNoktası !== null}:${geliştirmeler}:${çağ}:${sığınak}`;
     }
     const birimler = [...seçim.birimler];
     if (birimler.length === 0) return "boş";
@@ -613,8 +725,102 @@ export class Hud {
       this.başlık(BİRİM_SİMGELERİ[birim.tür], this.çevirmen.metin(`birim.${birim.tür}`)),
       satır,
       yap("p", "panel-not", this.çevirmen.metin(`birimAçıklaması.${birim.tür}`)),
+      ...this.beySatırları(birim),
       this.saldırıYürüyüşüDüğmesi(),
     ];
+  }
+
+  /** Beyin seçilen özellikleri ve sığın düğmesi; bey değilse boş. */
+  private beySatırları(birim: Birim): Node[] {
+    if (birim.tür !== "bey") return [];
+    const düğümler: Node[] = [];
+    const özellikler = birim.beyÖzellikleri;
+    if (özellikler && özellikler.size > 0) {
+      const satır = yap("div", "panel-satır");
+      for (const ö of BEY_ÖZELLİK_ADLARI) {
+        if (!özellikler.has(ö)) continue;
+        satır.append(
+          this.rozet(
+            "",
+            this.çevirmen.metin(`beyÖzelliği.${ö}`),
+            this.çevirmen.metin(`beyÖzelliğiAçıklaması.${ö}`),
+          ),
+        );
+      }
+      düğümler.push(satır);
+    }
+    if (birim.takım === 0) düğümler.push(this.sığınDüğmesi());
+    return düğümler;
+  }
+
+  /** Köylüler ya da bey seçiliyken: en yakın sığınağa koş. */
+  private sığınDüğmesi(): HTMLElement {
+    const düğme = yap("button", "üret-düğmesi sığın-düğmesi") as HTMLButtonElement;
+    düğme.type = "button";
+    düğme.title = this.çevirmen.metin("sığınak.sığınİpucu");
+    düğme.append(
+      yap("span", "üret-adı", this.çevirmen.metin("sığınak.sığın")),
+      yap("kbd", "", "P"),
+    );
+    düğme.addEventListener("click", () => this.eylemler.sığın());
+    return düğme;
+  }
+
+  /** Oba ya da kale: içeridekiler, okların gücü, zil ve beyi çıkarma. */
+  private sığınakSatırları(bina: Bina): Node[] {
+    const yer = sığınakYeri(bina);
+    if (yer === 0) return [];
+    const düğümler: Node[] = [];
+    const satır = yap("div", "panel-satır");
+    satır.append(
+      this.rozet("", this.çevirmen.metin("sığınak.içeride", { adet: bina.sığınanlar.length, yer })),
+    );
+    if (bina.tür === "oba") {
+      const ok = bina.bilgi.ok;
+      if (ok) {
+        satır.append(
+          this.rozet(
+            "",
+            this.çevirmen.metin("sığınak.oklar", {
+              ok: okSayısı(bina),
+              hasar: ok.saldırı + okEkHasarı(bina),
+            }),
+          ),
+        );
+      }
+      if (bina.takım === 0) {
+        const çalıyor = bina.zilÇalıyor || bina.sığınanlar.length > 0;
+        const düğme = yap("button", "üret-düğmesi zil-düğmesi") as HTMLButtonElement;
+        düğme.type = "button";
+        düğme.classList.toggle("çalıyor", çalıyor);
+        düğme.title = this.çevirmen.metin(
+          çalıyor ? "sığınak.zilSusturİpucu" : "sığınak.zilÇalİpucu",
+        );
+        düğme.append(
+          yap(
+            "span",
+            "üret-adı",
+            this.çevirmen.metin(çalıyor ? "sığınak.zilSustur" : "sığınak.zilÇal"),
+          ),
+          yap("kbd", "", "P"),
+        );
+        düğme.addEventListener("click", () => this.eylemler.zil(bina));
+        satır.append(düğme);
+      }
+    }
+    düğümler.push(satır);
+    const bey = bina.sığınanlar.find((b) => b.tür === "bey");
+    if (bey && bina.takım === 0) {
+      const düğme = yap("button", "üret-düğmesi") as HTMLButtonElement;
+      düğme.type = "button";
+      düğme.append(yap("span", "üret-adı", this.çevirmen.metin("sığınak.beyiÇıkar")));
+      düğme.addEventListener("click", () => this.eylemler.sığınaktanÇıkar(bey));
+      düğümler.push(düğme);
+    }
+    if (bina.zilÇalıyor && bina.takım === 0) {
+      düğümler.push(yap("p", "panel-not", this.çevirmen.metin("sığınak.zilÇalıyor")));
+    }
+    return düğümler;
   }
 
   /** Askerler seçiliyken: bir yere yürü, yolda gördüğün düşmanla savaş. */
@@ -685,6 +891,8 @@ export class Hud {
       köprüyeGidiyor: "durum.köprüyeGidiyor",
       köprüKuruyor: "durum.köprüKuruyor",
       elçi: "durum.elçi",
+      sığınmayaGidiyor: "durum.sığınmayaGidiyor",
+      sığınakta: "durum.sığınakta",
     };
     const satır = yap("div", "panel-satır");
     satır.append(yap("span", "panel-durum", this.çevirmen.cümle(metinler[durum], değişkenler)));
@@ -697,6 +905,7 @@ export class Hud {
     return [
       this.başlık(KÖYLÜ_SİMGESİ, this.çevirmen.metin("birim.köylü")),
       satır,
+      this.sığınDüğmesi(),
       this.kurmaSatırı(),
     ];
   }
@@ -720,8 +929,9 @@ export class Hud {
         düğme.append(yap("span", "üret-adı", this.çevirmen.metin(`bina.${tür}`)));
         if (açık) {
           düğme.title = this.çevirmen.metin(`binaAçıklaması.${tür}`);
-          düğme.classList.toggle("yetersiz", !this.karşılarMı(bilgi.maliyet));
-          düğme.append(this.bedel(bilgi.maliyet));
+          const bedel = this.oyun.binaBedeli(tür, 0);
+          düğme.classList.toggle("yetersiz", !this.karşılarMı(bedel));
+          düğme.append(this.bedel(bedel));
           düğme.addEventListener("click", () => this.eylemler.yerleştirmeyeBaşla(tür));
         } else {
           const çağ = this.çağAdı(bilgi.çağ);
@@ -759,7 +969,7 @@ export class Hud {
     if (this.taşımaYerleştirmesi) {
       satır.append(yap("span", "panel-durum", this.çevirmen.metin("taşıma.yerleştirme")));
     } else {
-      satır.append(this.bedel(BİNA_BİLGİSİ[tür].maliyet));
+      satır.append(this.bedel(this.oyun.binaBedeli(tür, 0)));
       satır.append(yap("span", "panel-durum", this.çevirmen.metin(`binaAçıklaması.${tür}`)));
     }
     return [
@@ -927,6 +1137,7 @@ export class Hud {
         this.çevirmen.metin("birim.köylüSayısı", { adet: birimler.length }),
       ),
       satır,
+      this.sığınDüğmesi(),
       this.kurmaSatırı(),
     ];
   }
@@ -1419,12 +1630,11 @@ export class Hud {
     }
 
     for (const ad of this.geliştirmeler(bina)) {
-      const bilgi = GELİŞTİRME_BİLGİSİ[ad];
       düğmeler.append(
         this.işDüğmesi(
           GELİŞTİRME_SİMGELERİ[ad],
           this.çevirmen.metin(`geliştirme.${ad}`),
-          bilgi.maliyet,
+          this.oyun.geliştirmeBedeli(ad, 0),
           this.çevirmen.metin(`geliştirmeAçıklaması.${ad}`),
           null,
           () => this.eylemler.geliştir(bina, ad),
@@ -1473,7 +1683,7 @@ export class Hud {
     başlık.append(this.canRozeti(bina.can, bina.enYüksekCan), ...this.binaDüğmeleri(bina));
     const onarım = this.onarımNotu(bina);
     if (onarım) notlar.unshift(onarım);
-    return [başlık, düğmeler, kuyrukSatırı, ...notlar];
+    return [başlık, düğmeler, kuyrukSatırı, ...this.sığınakSatırları(bina), ...notlar];
   }
 
   /** Tarla: kalan yiyecek ve çalışan köylü. */
@@ -1566,6 +1776,9 @@ export class Hud {
 
 function köylüDurumu(b: Birim): KöylüDurumu {
   if (b.kaçış) return "kaçıyor";
+  if (b.görev?.tür === "sığınma") {
+    return b.görev.aşama === "içeride" ? "sığınakta" : "sığınmayaGidiyor";
+  }
   if (b.görev?.tür === "saldırı") return "saldırıyor";
   if (b.görev?.tür === "toplama" && b.görev.tarla && b.görev.aşama === "topluyor") {
     return b.görev.tarla.ekimBekliyor ? "ekiyor" : "tarlada";

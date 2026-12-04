@@ -15,7 +15,7 @@ import { KüçükHarita } from "./arayüz/küçükHarita";
 import { MobilKontroller } from "./arayüz/mobilKontroller";
 import { AyarlarPaneli } from "./arayüz/ayarlarPaneli";
 import { PanelDüğmesi } from "./arayüz/panelGizleme";
-import { açılışKararı, Menü, yenilenenSayfayıAyarla } from "./arayüz/menü";
+import { açılışKararı, beyKuralı, Menü, yenilenenSayfayıAyarla } from "./arayüz/menü";
 import { SesAyarlarıPaneli } from "./arayüz/sesAyarları";
 import { tamEkranDüğmeleriniKur } from "./arayüz/tamEkran";
 import { BİNA_BİLGİSİ, KURULABİLİR_BİNALAR, type Bina } from "./binalar/bina";
@@ -87,6 +87,8 @@ async function başlat(): Promise<void> {
   };
   oyun.birimYöneticisi.kümeHalindeEkle("köylü", 0, oyuncuBaşlangıcı, BAŞLANGIÇ_KÖYLÜ_SAYISI);
   oyun.birimYöneticisi.kümeHalindeEkle("köylü", 1, rakipBaşlangıcı, BAŞLANGIÇ_KÖYLÜ_SAYISI);
+  oyun.beyDoğur(0, obalar[0]);
+  oyun.beyDoğur(1, obalar[1]);
 
   const { çizici, sahne, kamera, güneş } = sahneKur(kap, harita);
   const dışKuşak = dışKuşakÜret(harita);
@@ -234,6 +236,37 @@ async function başlat(): Promise<void> {
       seçim.saldırıYürüyüşünüAyarla(true);
       hud.uyar("uyarı.saldırıYeriSeç");
     },
+    zil: (oba) => {
+      if (oba.zilÇalıyor || oba.sığınanlar.length > 0) oyun.zilSustur(oba);
+      else oyun.zilÇal(oba);
+    },
+    sığın: () => {
+      const birimler = [...seçim.seçim.birimler].filter(
+        (b) => b.takım === 0 && (b.tür === "köylü" || b.tür === "bey"),
+      );
+      if (birimler.length === 0) return;
+      if (oyun.sığınmayaGönder(birimler) === 0) hud.uyar("sığınak.yerYok");
+    },
+    sığınaktanÇıkar: (birim) => oyun.sığınaktanÇıkar(birim),
+    beyiSeç: () => {
+      const bey = oyun.beyler[0];
+      if (!bey) {
+        hud.uyar("uyarı.beyYok");
+        return;
+      }
+      emirBekleniyor = false;
+      // Sığınaktaki bey seçilemez; sığındığı bina seçilir.
+      if (bey.sığınak) {
+        const zatenSeçili = seçim.seçim.bina === bey.sığınak;
+        seçim.binaSeç(bey.sığınak);
+        if (zatenSeçili) kameraDenetleyici.odakla(bey.sığınak.merkez);
+        return;
+      }
+      const zatenSeçili = seçim.seçim.birimler.size === 1 && seçim.seçim.birimler.has(bey);
+      seçim.birimleriSeç([bey]);
+      if (zatenSeçili) kameraDenetleyici.odakla(bey.karo);
+    },
+    beyÖzelliğiSeç: (özellik) => oyun.beyÖzelliğiSeç(0, özellik),
   };
   let yıkmaOnayı: { bina: Bina; zaman: number } | null = null;
   const hud = new Hud(çevirmen, oyun, eylemler);
@@ -409,6 +442,14 @@ async function başlat(): Promise<void> {
       case "KeyJ":
         if (!o.repeat) eylemler.saldırarakYürü();
         break;
+      case "KeyP": {
+        // Oba seçiliyse zil, köylü ya da bey seçiliyse sığın.
+        if (o.repeat) break;
+        const bina = seçim.seçim.bina;
+        if (bina?.tür === "oba" && bina.tamamlandı && bina.takım === 0) eylemler.zil(bina);
+        else eylemler.sığın();
+        break;
+      }
       case "KeyT": {
         const bina = seçim.seçim.bina;
         if (bina?.tür === "oba" && bina.takım === 0 && !o.repeat) eylemler.çağAtla(bina);
@@ -449,6 +490,7 @@ async function başlat(): Promise<void> {
   // Maç başlayana kadar rakip yoktur ve oyun zamanı ilerlemez; harita menünün arkasında görünür.
   let rakip: YapayZekâ | null = null;
   const maçıBaşlat = (zorluk: Zorluk) => {
+    oyun.beyKuralı = beyKuralı();
     rakip = new YapayZekâ(oyun, 1, zorluk);
     hud.zorluk = zorluk;
   };

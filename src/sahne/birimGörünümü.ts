@@ -10,6 +10,7 @@ import {
   Group,
   IcosahedronGeometry,
   Mesh,
+  DoubleSide,
   MeshBasicMaterial,
   MeshStandardMaterial,
   OctahedronGeometry,
@@ -101,7 +102,25 @@ const TÜR_ÖLÇÜLERİ: Record<BirimTürü, { halka: number; çubukY: number }>
   atlı: { halka: 1.5, çubukY: 1.25 },
   şövalye: { halka: 1.55, çubukY: 1.35 },
   mancınık: { halka: 1.6, çubukY: 1.0 },
+  bey: { halka: 1.5, çubukY: 1.4 },
 };
+
+/** Beyin başındaki altın taç; atlıyken binicinin başına, yayayken kendi başına oturur. */
+const taçGeometrisi = new CylinderGeometry(0.12, 0.1, 0.1, 6, 1, true);
+const taçMalzemesi = new MeshStandardMaterial({
+  color: "#e8b730",
+  metalness: 0.4,
+  roughness: 0.35,
+  flatShading: true,
+  side: DoubleSide,
+});
+/** Taçın yüksekliği: yaya ve atlı bey için. */
+const TAÇ_YÜKSEKLİĞİ = { yaya: 0.98, atlı: 1.3 };
+
+/** Bey çağ atlayınca ata biner; modeli bu değişince yeniden kurulur. */
+function beyAtlıMı(birim: Birim): boolean {
+  return birim.bilgi.sınıf === "atlı";
+}
 
 /** Modelli birimin ayağının altındaki ince takım halkası; modelin rengi takımı göstermez. */
 const takımHalkasıGeometrisi = new RingGeometry(0.19, 0.25, 24).rotateX(-Math.PI / 2);
@@ -182,6 +201,8 @@ interface BirimModeli {
   takımHalkası: Mesh | null;
   /** Ekran dışındayken güncellenmeyen karelerde biriken animasyon süresi. */
   biriken: number;
+  /** Bey modeli atlı mı kuruldu? Öbür birimlerde `false`. */
+  atlı: boolean;
 }
 
 /** Birimin ekranda sayılması için çevresinde bırakılan pay (karo). */
@@ -235,8 +256,17 @@ export class BirimGörünümü {
       görüş.setFromProjectionMatrix(görüşMatrisi);
     }
     for (const birim of birimler) {
-      const model = this.modeller.get(birim.kimlik) ?? this.modelAl(birim);
+      let model = this.modeller.get(birim.kimlik);
+      // Bey ata bindi: yaya modeli havuza döner, atlı model kurulur.
+      if (model && birim.tür === "bey" && model.atlı !== beyAtlıMı(birim)) {
+        this.havuzaKoy(model);
+        model = undefined;
+      }
+      model ??= this.modelAl(birim);
       model.kare = kare;
+      // Sığınaktaki birim görünmez; çıkınca yerinde belirir.
+      model.kök.visible = birim.sığınak === null;
+      if (!model.kök.visible) continue;
       const zemin = this.harita.zeminYüksekliği(birim.x, birim.z);
       model.y += (zemin - model.y) * Math.min(1, dt * 12);
 
@@ -343,17 +373,28 @@ export class BirimGörünümü {
       const gömülme = Math.max(0, (model.ölüm - başı) / GÖMÜLME_SÜRESİ);
       model.kök.position.y = model.y - GÖMÜLME_DERİNLİĞİ * Math.min(1, gömülme);
       if (model.ölüm < son) continue;
-      model.kök.visible = false;
       this.ölenler.splice(i, 1);
-      const liste = this.havuz.get(model.anahtar) ?? [];
-      liste.push(model);
-      this.havuz.set(model.anahtar, liste);
+      this.havuzaKoy(model);
     }
+  }
+
+  /** Modeli gizler ve anahtarının havuzuna koyar. */
+  private havuzaKoy(model: BirimModeli): void {
+    model.kök.visible = false;
+    for (const [kimlik, m] of this.modeller) if (m === model) this.modeller.delete(kimlik);
+    const liste = this.havuz.get(model.anahtar) ?? [];
+    liste.push(model);
+    this.havuz.set(model.anahtar, liste);
+  }
+
+  private modelAnahtarı(birim: Birim): string {
+    const biçim = birim.tür === "bey" && beyAtlıMı(birim) ? "atlı" : "";
+    return `${birim.tür}${biçim}:${birim.takım}`;
   }
 
   /** Birime model verir: önce takımının havuzundan, havuz boşsa yeni kurar. */
   private modelAl(birim: Birim): BirimModeli {
-    const model = this.havuz.get(`${birim.tür}:${birim.takım}`)?.pop();
+    const model = this.havuz.get(this.modelAnahtarı(birim))?.pop();
     if (!model) return this.modelKur(birim);
     model.kök.visible = true;
     model.beden.rotation.set(0, 0, 0);
@@ -370,7 +411,18 @@ export class BirimGörünümü {
   private modelKur(birim: Birim): BirimModeli {
     const kök = new Group();
     const modelli = modelliBedenKur(birim);
-    const { beden, yükler } = modelli ?? birimBedeniKur(birim.tür, birim.takım);
+    const atlı = birim.tür === "bey" && beyAtlıMı(birim);
+    const { beden, yükler } = modelli ?? birimBedeniKur(birim.tür, birim.takım, atlı);
+    if (birim.tür === "bey") {
+      const taç = parça(
+        taçGeometrisi,
+        taçMalzemesi,
+        0,
+        atlı ? TAÇ_YÜKSEKLİĞİ.atlı : TAÇ_YÜKSEKLİĞİ.yaya,
+        0,
+      );
+      beden.add(taç);
+    }
     const ölçü = TÜR_ÖLÇÜLERİ[birim.tür];
     let takımHalkası: Mesh | null = null;
     if (modelli) {
@@ -395,7 +447,7 @@ export class BirimGörünümü {
       yükler,
       halka,
       çubuk,
-      anahtar: `${birim.tür}:${birim.takım}`,
+      anahtar: this.modelAnahtarı(birim),
       y: this.harita.zeminYüksekliği(birim.x, birim.z),
       evre: birim.kimlik * 1.7,
       takım: birim.takım,
@@ -405,6 +457,7 @@ export class BirimGörünümü {
       binici: modelli?.binici ?? null,
       takımHalkası,
       biriken: 0,
+      atlı,
     };
     this.modeller.set(birim.kimlik, model);
     return model;
@@ -523,6 +576,23 @@ function modelliBedenKur(birim: Birim): {
       const yükler = tür === "köylü" ? yükleriKur(beden, 0.36, -0.13) : null;
       return { beden, yükler, canlı, binici: null };
     }
+    case "bey": {
+      if (!beyAtlıMı(birim)) {
+        const canlı = canlıKopyası("kılıçlı");
+        if (!canlı) return null;
+        beden.add(canlı.kök);
+        saldırıHızınıAyarla(canlı, birim);
+        return { beden, yükler: null, canlı, binici: null };
+      }
+      const at = canlıKopyası("akAt");
+      const binici = canlıKopyası("kılıçlı", BİNİCİ_BACAKLARI);
+      if (!at || !binici) return null;
+      bacaklarıGizle(binici.kök);
+      eyereOtur(at, binici);
+      saldırıHızınıAyarla(binici, birim);
+      beden.add(at.kök);
+      return { beden, yükler: null, canlı: at, binici };
+    }
     case "atlı":
     case "şövalye": {
       const şövalye = tür === "şövalye";
@@ -564,9 +634,17 @@ function saldırıHızınıAyarla(canlı: CanlıÖrneği, birim: Birim): void {
 function birimBedeniKur(
   tür: BirimTürü,
   takım: Takım,
+  atlı = false,
 ): { beden: Group; yükler: Record<KaynakCinsi, Mesh> | null } {
   const beden = new Group();
   switch (tür) {
+    case "bey": {
+      const binici = kişi(takım, atlı ? 0.42 : 0);
+      binici.add(parça(parçalar.kılıç, demir, 0.2, 0, 0.08));
+      if (atlı) beden.add(at(atBeyazı), parça(parçalar.örtü, takımMalzemeleri[takım]));
+      beden.add(binici);
+      break;
+    }
     case "köylü": {
       beden.add(
         kişi(takım),

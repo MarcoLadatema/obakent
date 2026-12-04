@@ -1,5 +1,6 @@
 import { BİNA_BİLGİSİ, type Bina, type BinaTürü } from "../binalar/bina";
 import { hasarlıMı, kuranSayısı } from "../binalar/kurma";
+import { BEY_YOLLARI, yolunÖzelliği, type BeyYolu } from "../birimler/bey";
 import type { Birim, BirimTürü, Takım } from "../birimler/birim";
 import { BİRİM_BİLGİSİ, savaşçıMı, type BirimSınıfı } from "../birimler/birimBilgisi";
 import { ÇAĞ_ATLAMA, sonrakiÇağ, type Çağ } from "../çağlar/çağ";
@@ -113,6 +114,10 @@ const ALIŞ_PAYI = 300;
 const KÖY_KURTARICI = 6;
 /** Kaleden üretilecek en fazla mancınık. */
 const MANCINIK_SINIRI = 2;
+/** Beyin çevresinde düşman askeri bu kadar yakınsa bey tehlikededir (karo). */
+const BEY_TEHLİKESİ = 8;
+/** Saldırı dalgası oyuncunun beyini bu kadar yakında görürse ona yüklenir (karo). */
+const BEYE_YÜKLENME = 10;
 
 /** Her karar başında toplanan, kararların okuduğu bilgi. */
 interface Durum {
@@ -122,6 +127,8 @@ interface Durum {
   köylüler: Birim[];
   askerler: Birim[];
   kervanlar: Birim[];
+  /** Kendi beyimiz; askerlere katılmaz, ayrıca yönetilir. */
+  bey: Birim | null;
   /** Sırada bekleyen köylü ve asker sayısı. */
   sıradakiKöylü: number;
   sıradakiAsker: number;
@@ -176,6 +183,8 @@ export class YapayZekâ {
   private readonly ölçüm: KöprüÖlçümü;
   /** Zor'un yandan saldırı için seçtiği bitmiş köprü; dalga önce oradan karşıya geçer. */
   private yanGeçit: Geçit | null = null;
+  /** Her çağda özelliği alınan yol; haritanın numarasından seçilir. */
+  readonly beyYolu: BeyYolu;
 
   constructor(
     private readonly oyun: Oyun,
@@ -185,6 +194,7 @@ export class YapayZekâ {
     this.ayar = ZORLUK_AYARLARI[zorluk];
     this.ölçüm = new KöprüÖlçümü(oyun.harita);
     this.sonrakiSaldırı = this.ayar.ilkSaldırıDakikası * 60;
+    this.beyYolu = BEY_YOLLARI[oyun.harita.tohum % BEY_YOLLARI.length]!;
   }
 
   güncelle(dt: number): void {
@@ -195,6 +205,7 @@ export class YapayZekâ {
     this.biriktir = {};
     this.erişimiGüncelle(d);
     this.savun(d);
+    this.beyiYönet(d);
     this.çağAtla(d);
     this.köylüÜret(d);
     this.köylüleriDağıt(d);
@@ -215,6 +226,7 @@ export class YapayZekâ {
       köylüler: [],
       askerler: [],
       kervanlar: [],
+      bey: null,
       sıradakiKöylü: 0,
       sıradakiAsker: 0,
       sıradakiKervan: 0,
@@ -246,9 +258,11 @@ export class YapayZekâ {
       if (b.takım === takım) {
         if (b.tür === "köylü") d.köylüler.push(b);
         else if (b.tür === "kervan") d.kervanlar.push(b);
+        else if (b.tür === "bey") d.bey = b;
         else d.askerler.push(b);
         continue;
       }
+      if (b.sığınak) continue;
       if (savaşçıMı(b.tür) || b.görev?.tür === "saldırı") d.düşmanlar.push(b);
     }
     const köylerimiz = oyun.köyler.filter((k) => k.sahip === takım && !k.teslim);
@@ -777,6 +791,7 @@ export class YapayZekâ {
   /** Binalara yaklaşan düşmana evdeki bütün askerleri saldırtır. */
   private savun(d: Durum): void {
     if (d.saldırganlar.length === 0) return;
+    if (this.ayar.zilÇalar) this.zilÇal(d);
     for (const asker of d.askerler) {
       if (this.saldıranlar.has(asker) || !this.evdeMi(d, asker)) continue;
       const görev = asker.görev;
@@ -784,6 +799,74 @@ export class YapayZekâ {
       const hedef = enYakın(d.saldırganlar, asker);
       if (hedef) this.oyun.saldırtGönder([asker], hedef);
     }
+  }
+
+  /**
+   * Düşman askeri bir obanın bölgesine ya da yakınına girdiyse o obanın zilini
+   * çalar. Zili, tehlike geçince sığınak kendiliğinden susturur.
+   */
+  private zilÇal(d: Durum): void {
+    const { oyun } = this;
+    for (const oba of d.obalar) {
+      if (oba.zilÇalıyor) continue;
+      const bölge = oyun.binanınBölgesi(oba);
+      const tehdit = d.saldırganlar.some(
+        (b) =>
+          savaşçıMı(b.tür) &&
+          (oba.uzaklık(b) <= TEHDİT_YARIÇAPI ||
+            oyun.harita.bölge(Math.floor(b.x), Math.floor(b.z)) === bölge),
+      );
+      if (tehdit) oyun.zilÇal(oba);
+    }
+  }
+
+  /**
+   * Bey: yolun özelliğini seçer, tehlikedeyse sığındırır, saldırıda canı
+   * yarıya inen beyi eve döndürür.
+   */
+  private beyiYönet(d: Durum): void {
+    const { oyun, takım } = this;
+    const çağ = oyun.seçilecekÇağ(takım);
+    if (çağ !== null && çağ > 0) {
+      oyun.beyÖzelliğiSeç(takım, yolunÖzelliği(this.beyYolu, çağ as Exclude<Çağ, 0>));
+    }
+    const bey = d.bey;
+    if (!bey || bey.sığınak || bey.görev?.tür === "sığınma") return;
+    const yarıCan = bey.can < bey.bilgi.can / 2;
+    if (this.saldıranlar.has(bey)) {
+      if (!yarıCan) return;
+      this.saldıranlar.delete(bey);
+      const oba = d.obalar[0];
+      if (oba) oyun.yürüt([bey], merkezKaro(oba));
+      return;
+    }
+    if (!this.ayar.beyiSığındırır) return;
+    let düşman = 0;
+    for (const b of d.düşmanlar) {
+      if (savaşçıMı(b.tür) && Math.hypot(b.x - bey.x, b.z - bey.z) <= BEY_TEHLİKESİ) düşman++;
+    }
+    if (düşman === 0) return;
+    let dost = 0;
+    for (const a of d.askerler) if (Math.hypot(a.x - bey.x, a.z - bey.z) <= BEY_TEHLİKESİ) dost++;
+    if (!yarıCan && !(this.ayar.beyiKollar && düşman > dost)) return;
+    if (oyun.sığınmayaGönder([bey]) === 0) return;
+    // Tehlike görülmüş sayılır: düşman gidince bey kendiliğinden çıkar.
+    const görev = bey.görev as Birim["görev"];
+    if (görev?.tür === "sığınma") görev.bina.tehlikeGörüldü = true;
+  }
+
+  /** Zor ve saldırı yolu: Demir Çağı'ndan sonra canı yerinde olan bey dalgaya katılır. */
+  private beyDalgayaKatılır(d: Durum): boolean {
+    const bey = d.bey;
+    return (
+      bey !== null &&
+      this.ayar.beyiSaldırtır &&
+      this.beyYolu === "saldırı" &&
+      this.oyun.çağ(this.takım) >= 2 &&
+      bey.dışarıda &&
+      bey.görev?.tür !== "sığınma" &&
+      bey.can >= bey.bilgi.can * 0.8
+    );
   }
 
   private saldır(d: Durum): void {
@@ -797,6 +880,7 @@ export class YapayZekâ {
     ) {
       this.sonrakiSaldırı = oyun.zaman + this.ayar.saldırıAralığı;
       for (const b of evdekiler) this.saldıranlar.add(b);
+      if (this.beyDalgayaKatılır(d)) this.saldıranlar.add(d.bey!);
       this.dalgaBoyu = this.saldıranlar.size;
     }
     if (this.saldıranlar.size === 0) return;
@@ -813,8 +897,18 @@ export class YapayZekâ {
     const yan = this.yanGeçit?.açık ? this.yanGeçit : null;
     const evYakası = d.obalar[0] ? this.ölçüm.yaka(d.obalar[0].merkez) : -1;
     const geçecekler: Birim[] = [];
+    const düşmanBeyi = this.ayar.beyeYüklenir ? oyun.beyler[this.takım === 0 ? 1 : 0] : null;
     for (const asker of ordu) {
       const görev = asker.görev;
+      // Yakında görülen oyuncu beyine yüklenilir: onu öldürmek maçı bitirir.
+      if (
+        düşmanBeyi?.dışarıda &&
+        Math.hypot(düşmanBeyi.x - asker.x, düşmanBeyi.z - asker.z) <= BEYE_YÜKLENME &&
+        !(görev?.tür === "saldırı" && görev.hedef === düşmanBeyi)
+      ) {
+        oyun.saldırtGönder([asker], düşmanBeyi);
+        continue;
+      }
       const birimeSaldırıyor = görev?.tür === "saldırı" && "canlı" in görev.hedef;
       if (birimeSaldırıyor) continue;
       // Yolda ya da bina yıkarken yakına gelen düşman askeriyle önce savaşılır.
@@ -1301,7 +1395,14 @@ export class YapayZekâ {
   /** Noktaya en yakın, kurmayan ve kaçmayan köylüler. */
   private yakınKöylüler(d: Durum, nokta: { x: number; z: number }, adet: number): Birim[] {
     return d.köylüler
-      .filter((k) => !k.kaçış && k.görev?.tür !== "kurma" && k.görev?.tür !== "köprü")
+      .filter(
+        (k) =>
+          !k.kaçış &&
+          !k.sığınak &&
+          k.görev?.tür !== "kurma" &&
+          k.görev?.tür !== "köprü" &&
+          k.görev?.tür !== "sığınma",
+      )
       .sort(
         (a, b) =>
           Math.hypot(a.x - nokta.x, a.z - nokta.z) - Math.hypot(b.x - nokta.x, b.z - nokta.z),
@@ -1319,7 +1420,8 @@ export class YapayZekâ {
   }
 
   private nüfusDolu(d: Durum): boolean {
-    return d.köylüler.length + d.askerler.length >= this.oyun.nüfusSınırı(this.takım);
+    const bey = d.bey ? 1 : 0;
+    return d.köylüler.length + d.askerler.length + bey >= this.oyun.nüfusSınırı(this.takım);
   }
 
   private evdeMi(d: Durum, asker: Birim): boolean {
@@ -1378,7 +1480,7 @@ function enYakın<T extends Birim | Bina | Köy>(
 /** Oyuncunun binası kalmadıysa avlanacak en yakın birim (köylüler dahil). */
 function enYakınBirim(birimler: readonly Birim[], nokta: Birim, takım: Takım): Birim | null {
   return enYakın(
-    birimler.filter((b) => b.takım !== takım),
+    birimler.filter((b) => b.takım !== takım && !b.sığınak),
     nokta,
   );
 }

@@ -107,7 +107,8 @@ export class SeçimDenetleyici {
   get seçim(): Seçim {
     const k = this.seçiliKaynak;
     if (k && this.oyun.harita.kaynak(k.x, k.z) === null) this.seçiliKaynak = null;
-    for (const b of this.seçiliBirimler) if (!b.canlı) this.seçiliBirimler.delete(b);
+    // Ölen ya da sığınağa giren birim seçimden düşer.
+    for (const b of this.seçiliBirimler) if (!b.canlı || b.sığınak) this.seçiliBirimler.delete(b);
     if (this.seçiliBina && !this.oyun.binalar.includes(this.seçiliBina)) this.seçiliBina = null;
     if (this.seçiliHayvan?.kaldırıldı) this.seçiliHayvan = null;
     this.seçimNesnesi.bina = this.seçiliBina;
@@ -565,7 +566,7 @@ export class SeçimDenetleyici {
     let enYakın: Birim | null = null;
     let enYakınUzaklık = DÜNYA_SEÇİM_YARIÇAPI;
     for (const b of this.oyun.birimler) {
-      if (b.takım === 0) continue;
+      if (b.takım === 0 || b.sığınak) continue;
       const u = Math.hypot(b.x - x, b.z - z);
       if (u < enYakınUzaklık) {
         enYakın = b;
@@ -599,7 +600,7 @@ export class SeçimDenetleyici {
   }
 
   private oyuncununBirimleri(): Birim[] {
-    return this.oyun.birimler.filter((b) => b.takım === 0);
+    return this.oyun.birimler.filter((b) => b.takım === 0 && !b.sığınak);
   }
 
   /** Ekranda tıklanan oyuncu birimi; `kendi` yanlışsa düşman birimi. */
@@ -607,7 +608,7 @@ export class SeçimDenetleyici {
     let enYakın: Birim | null = null;
     let enYakınMesafe = TIKLAMA_YARIÇAPI;
     for (const birim of this.oyun.birimler) {
-      if ((birim.takım === 0) !== kendi) continue;
+      if ((birim.takım === 0) !== kendi || birim.sığınak) continue;
       const konum = this.ekrandakiKonum(birim);
       if (!konum) continue;
       const mesafe = Math.hypot(konum.x - ekranX, konum.y - ekranY);

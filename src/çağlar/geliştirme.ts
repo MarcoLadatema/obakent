@@ -1,3 +1,4 @@
+import type { BeyÖzelliği } from "../birimler/bey";
 import type { BinaTürü } from "../binalar/bina";
 import type { KaynakCinsi, Maliyet } from "../ekonomi/kaynak";
 import type { Çağ } from "./çağ";
@@ -51,6 +52,8 @@ const HIZ_EKİ = 0.2;
 export class Gelişim {
   çağ: Çağ = 0;
   readonly yapılanlar = new Set<GeliştirmeAdı>();
+  /** Çağ atlayınca seçilen bey özellikleri; bey ölse de taraf için sürer. */
+  readonly beyÖzellikleri = new Set<BeyÖzelliği>();
 
   yapıldıMı(ad: GeliştirmeAdı): boolean {
     return this.yapılanlar.has(ad);

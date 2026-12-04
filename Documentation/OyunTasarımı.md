@@ -246,7 +246,82 @@ Kısayollar: `R` kışla, `F` atış alanı, `G` ahır, `Y` gözcü kulesi, `U` 
 
 ### Zafer
 
-Tek bir koşul vardır, rakibi yok etmek: bütün binaları (temeller dahil) yıkılan ve bütün birimleri ölen taraf kaybeder. Maç bitince oyun durur; "Kazandın" ya da "Kaybettin" yazısı, maç süresi ve "Yeni maç" düğmesi görünür. Bölgeler zafer getirmez; kaynak, nüfus ve yer sağlar.
+İki yoldan kazanılır:
+
+- **Rakibi yok etmek:** bütün binaları (temeller dahil) yıkılan ve bütün birimleri ölen taraf kaybeder.
+- **Beyi öldürmek (9b):** beyi ölen taraf kaybeder. Bu kural Yeni maç sayfasından kapatılabilir; kapalıyken bey ölünce maç sürer, bey geri gelmez.
+
+Maç bitince oyun durur; "Kazandın" ya da "Kaybettin" yazısı, nedeni ("Beyin öldü", "Rakibin beyi öldü"), maç süresi ve "Yeni maç" düğmesi görünür. Bölgeler zafer getirmez; kaynak, nüfus ve yer sağlar.
+
+## Savunma ve bey (9. faz)
+
+Kullanıcıyla birlikte seçildi: oba sığınağı ve zil, bey ve çağ özellikleri, duvarlar. Üç parçada yapılır: 9a sığınma, 9b bey, 9c duvarlar.
+
+### Obaya sığınma ve zil (9a)
+
+- **Sığınak:** bitmiş oba en fazla 20 birim alır (köylüler ve bey). İçerideki birim görünmez, seçilemez, vurulamaz ve çalışmaz; nüfusta sayılır.
+- **İyileşme:** içerideki köylü saniyede 2, bey saniyede 4 can kazanır.
+- **Oklar:** boş oba 1 ok atar (4 hasar, menzil 6, 2 sn). İçerideki her 5 köylü 1 ok ve her oka 2 hasar ekler: 20 köylüyle 5 ok, okların her biri 12 hasar. Oklar menzildeki ayrı düşmanlara, en yakından başlayarak atılır; düşman azsa birine birden çok ok gider. Bey ok sayısına katılmaz.
+- **Darbe alan köylü sığınır:** askerden, oktan ya da binadan darbe alan köylü, 20 karo içinde yeri olan kendi obası varsa oraya koşar ve içeri girer. Yoksa eskisi gibi saldırgandan uzağa kaçar. Köylüden darbe alan köylü yine karşılık verir.
+- **Zil:** oba seçiliyken "Zil çal" düğmesi (kısayol `P`) obanın bölgesindeki bütün kendi köylülerini obaya çağırır. Yer kalmazsa fazlası 30 karo içinde yeri olan başka bir obaya gider, o da yoksa işine devam eder. Zil çalarken düğme "Zili sustur" olur: basınca içeridekiler ve yoldakiler çıkıp son işlerine döner.
+- **Sığın düğmesi:** köylü ya da bey seçiliyken paneldeki "Sığın" (kısayol `P`) onları en yakın yeri olan obaya (bey için oba ya da kale) yollar.
+- **Kendiliğinden çıkış:** obanın bölgesinde ya da 12 karo yakınında düşman askeri görüldükten sonra 5 saniye boyunca hiç düşman askeri kalmazsa içeridekiler çıkar, son işlerine döner ve zil susar. Darbe alıp sığınan köylü için düşman görülmüş sayılır. Zil düşman yokken çalındıysa köylüler zil susturulana ya da bir düşman gelip gidene kadar içeride kalır.
+- **Yıkılınca:** oba yıkılırsa içeridekiler çevresine çıkar ve en yakın başka obaya sığınmaya koşar.
+- Oba seçiliyken panelde içerideki sayı ("İçeride 12/20") ve okların gücü ("3 ok, 8 hasar") yazar. İçerideki birimler küçük haritada görünmez.
+- **Yapay zekâ** (Normal ve Zor): savunma başlayınca, saldırı altındaki obanın zilini çalar; zili kendiliğinden çıkış susturur. Kolay zil çalmaz; köylüleri yalnızca darbe alınca sığınır.
+
+### Bey (9b)
+
+Her tarafın bir **beyi** vardır. Maç başında obanın yanında doğar, 1 nüfus tutar ve üretilemez; ölürse yenisi gelmez.
+
+| Çağ   | Biçim | Can | Saldırı | Aralık | Zırh (yakın/ok) | Hız | Binaya |
+| ----- | ----- | --- | ------- | ------ | --------------- | --- | ------ |
+| Taş   | Yaya  | 160 | 9       | 1,6 sn | 1/1             | 2,4 | 6      |
+| Tunç  | Atlı  | 220 | 11      | 1,6 sn | 2/2             | 3,4 | 6      |
+| Demir | Atlı  | 260 | 13      | 1,6 sn | 2/3             | 3,4 | 8      |
+| Orta  | Atlı  | 300 | 15      | 1,6 sn | 3/3             | 3,4 | 10     |
+
+- Yaya bey "piyade", atlı bey "atlı" sınıfındandır (mızraklının atlıya üstünlüğü ona da işler). Çağ atlanınca canının oranı korunur.
+- **İyileşme:** 10 saniye darbe almazsa saniyede 1 can kazanır; sığınakta saniyede 4.
+- **Sığınak:** obaya (köylülerle aynı 20 yer) ya da kaleye (yalnızca bey) girer. Seçiliyken "Sığın" düğmesi en yakın yeri olan obaya ya da kaleye yollar; sığınaktaki bey o binanın panelindeki "Beyi çıkar" ile çıkar.
+- Bey kendiliğinden savaşır, asker gibi saldırarak yürür ve yardıma gelir.
+- Üst şeritte beyin canını gösteren bir düğme vardır: tık beyi seçer, ikinci tık kamerayı ona götürür. Sığınaktaysa düğme bunu gösterir.
+
+**Çağ özellikleri:** çağ atlama bitince (Tunç, Demir, Orta) ekranın ortasında üç kart açılır; her biri bir yolun o çağdaki özelliğidir. Oyun durmaz. Seçmeden kapatılırsa üst şeritte "Bey özelliği seç" düğmesi kalır. Seçim kalıcıdır; yollar karıştırılabilir. Özellikler tarafındır: kural kapalıyken bey öldüyse beyle ilgili olanlar boşa gider, ötekiler sürer.
+
+| Çağ   | Savunma (sur beyi)                                                                         | Saldırı (tek başına savaşçı)                                                      | Ekonomi (usta beyi)                               |
+| ----- | ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- | ------------------------------------------------- |
+| Tunç  | **Kalkan:** bey %30 az hasar alır                                                          | **Pehlivan:** beyin canı %50 artar                                                | **Usta eller:** binalar %30 hızlı kurulur         |
+| Demir | **Sur ustası:** duvar, kapı ve kulelerin canı %50 artar, köylüler onları 2 kat hızlı kurar | **Yarma:** bey vurduğu düşmanın 1,5 karo çevresindeki düşmanlara yarı hasar verir | **Tutumluluk:** binalar ve geliştirmeler %20 ucuz |
+| Orta  | **Son kale:** beyin sığındığı oba ya da kale 2 kat ok atar ve yarı hasar alır              | **Efsane:** beyin 5 karo çevresindeki düşman birimlerinin saldırısı 2 azalır      | **Hazine:** her dakika 100 altın gelir            |
+
+**Yapay zekâ:** maç başında haritanın numarasından bir yol seçer (savunma, saldırı ya da ekonomi) ve her çağda o yolun özelliğini alır.
+
+- Kolay: beyi obanın yanında bekletir; sığındırmaz.
+- Normal ve Zor: beyin 8 karo yakınında düşman askeri varken canı yarının altına inerse (Zor: düşman askerleri yanındaki dost askerlerden fazlaysa hemen) beyi obaya ya da kaleye sığındırır.
+- Zor ve saldırı yolu: Demir Çağı'ndan sonra beyi saldırı dalgasına katar; canı yarıya inince eve döndürür.
+- Normal ve Zor saldırı dalgası 10 karo içinde oyuncunun beyini görürse ona yüklenir.
+
+**Yeni maç sayfası:** "Bey ölürse kaybet" seçeneği (varsayılan açık); son seçim tarayıcıda hatırlanır.
+
+### Duvarlar (9c)
+
+| Parça      | Çağ   | Bedel (parça başına)      | Kurma | Can  | Ok                      |
+| ---------- | ----- | ------------------------- | ----- | ---- | ----------------------- |
+| Duvar      | Taş   | 3 odun (taş duvar: 4 taş) | 4 sn  | 200  |                         |
+| Taş duvar  | Demir | Geliştirmeyle             | 6 sn  | 700  |                         |
+| Ahşap kule | Tunç  | 60 odun                   | 25 sn | 350  | 4 hasar, menzil 6, 2 sn |
+| Taş kule   | Demir | 100 taş, 50 odun          | 40 sn | 1000 | 7 hasar, menzil 7, 2 sn |
+
+- **Kurma:** köylü seçiliyken bina menüsündeki Savunma grubunda "Duvar" (kısayol `I`). Başlangıç karosuna basılıp sürüklenir; bırakınca aradaki çizgi boyunca 1 × 1 parçalar konur. Çizgi dörtlü komşulukla basamaklanır, köşegende sızılacak boşluk kalmaz. Bir çizimde en çok 40 parça. Kurulamayan karolar atlanır; hazine yettiği kadar parça konur. `Shift` ile kip açık kalır. Dokunmatikte ilk dokunuş başlangıcı, ikinci dokunuş sonu seçer, ✓ kurar.
+- **Yer:** kendi bölgesinde ya da sahipsiz bölgede kurulur; rakibin bölgesinde kurulmaz. Duvar yürüme payı istemez: binaya, köye ve başka duvara bitişik kurulabilir; öbür binalar da duvarı yürüme payında saymaz.
+- Seçili köylüler en yakın parçadan başlar; biten parçadan 8 karo içindeki sonraki parçaya geçerler.
+- **Taş duvar:** Demir Çağı'nda obada "Taş duvar" geliştirmesi açılır (150 taş, 100 odun, 40 sn). Bitince bütün duvar, kapı ve kuleler taşa döner (can oranları korunur); yeni parçalar taş olur. Taş parçaya gelen yakın dövüş hasarı yarıya iner (mancınık tam vurur).
+- **Kapı:** bitmiş duvar seçiliyken "Kapı yap" (kısayol `K`, bedel yok, hemen olur). Kendi birimleri kapıdan geçer, düşman geçemez. Kapı canı duvarınkidir.
+- **Kule:** bitmiş duvar seçiliyken "Kuleye çevir" (kısayol `L`). Tahta duvar Tunç Çağı'ndan sonra ahşap kuleye, taş duvar taş kuleye çevrilir. Bedel düşer, parça kule temeli olur ve seçili köylüler (yoksa en yakın köylü) gidip kurar; temelin canı duvarınkinden aşağı düşmez. İptal edilirse parça duvara döner ve bedelin kalan kısmı geri verilir.
+- Duvar taşınamaz; köylüler onarır. Sahipsiz bölgedeki duvar bölgeyi sahiplenmez.
+- **Duvar kırma:** hedefine yol bulamayan birim (oyuncunun ya da rakibin) yolunu kesen en yakın düşman duvarına, kapısına ya da kulesine saldırır; yıkınca hedefine devam eder.
+- Rakip bu fazda duvar kurmaz; yalnızca duvar kırar.
 
 ## Harita
 
@@ -461,3 +536,6 @@ Oyun kendi deposunda yaşar. Kişisel site (`MarcoLadatema.github.io`) yalnızca
 | 8b        | Oyun içi arayüzün yeniden tasarımı, gizlenebilir paneller (önce taslak) | ✅    |
 | 8 ara     | Savaş güncellemesi, kamera sınırı, kaide rengi, küçük kusurlar          | ✅    |
 | 8c        | Sitedeki "Oyna" düğmesi ve çerçeve sayfası                              |       |
+| 9a        | Obaya sığınma ve zil                                                    |       |
+| 9b        | Bey, beyi öldürerek kazanma, çağ özellikleri                            |       |
+| 9c        | Duvarlar, kapı, taş duvar, duvar kuleleri                               |       |

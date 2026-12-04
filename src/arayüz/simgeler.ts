@@ -169,6 +169,10 @@ export const BİRİM_SİMGELERİ: Record<BirimTürü, string> = {
      <circle cx="15.5" cy="3" r="1.6" fill="#9b9ba6"/>
      <path d="M6 11.5 9 7.5l3 4" fill="none" stroke="#6b4a32" stroke-width="1.2"/>`,
   ),
+  bey: atlıÇizimi(
+    "#efe6d2",
+    `<path d="M7.6 4.6 8.2 2.4l1.1 1.3.7-1.6.7 1.6 1.1-1.3.6 2.2Z" fill="#e8b730" stroke="#8a6a1a" stroke-width=".4"/>`,
+  ),
 };
 
 export const GELİŞTİRME_SİMGELERİ: Record<GeliştirmeAdı, string> = {
