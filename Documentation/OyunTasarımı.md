@@ -318,10 +318,11 @@ Her tarafın bir **beyi** vardır. Maç başında obanın yanında doğar, 1 nü
 - Seçili köylüler en yakın parçadan başlar; biten parçadan 8 karo içindeki sonraki parçaya geçerler.
 - **Taş duvar:** Demir Çağı'nda obada "Taş duvar" geliştirmesi açılır (150 taş, 100 odun, 40 sn). Bitince bütün duvar, kapı ve kuleler taşa döner (can oranları korunur); yeni parçalar taş olur. Taş parçaya gelen yakın dövüş hasarı yarıya iner (mancınık tam vurur).
 - **Kapı:** bitmiş duvar seçiliyken "Kapı yap" (kısayol `K`, bedel yok, hemen olur). Kendi birimleri kapıdan geçer, düşman geçemez. Kapı canı duvarınkidir.
-- **Kule:** bitmiş duvar seçiliyken "Kuleye çevir" (kısayol `L`). Tahta duvar Tunç Çağı'ndan sonra ahşap kuleye, taş duvar taş kuleye çevrilir. Bedel düşer, parça kule temeli olur ve seçili köylüler (yoksa en yakın köylü) gidip kurar; temelin canı duvarınkinden aşağı düşmez. İptal edilirse parça duvara döner ve bedelin kalan kısmı geri verilir.
+- **Kule:** bitmiş duvar seçiliyken "Kuleye çevir" (kısayol `L`). Tahta duvar Tunç Çağı'ndan sonra ahşap kuleye, taş duvar taş kuleye çevrilir. Bedel düşer, parça kule temeli olur ve en yakın köylü gidip kurar (seçim duvarda olduğundan başka köylüler sağ tıkla eklenir); temelin canı duvarınkinden aşağı düşmez. İptal edilirse parça duvara döner ve bedelin kalan kısmı geri verilir.
 - Duvar taşınamaz; köylüler onarır. Sahipsiz bölgedeki duvar bölgeyi sahiplenmez.
 - **Duvar kırma:** hedefine yol bulamayan birim (oyuncunun ya da rakibin) yolunu kesen en yakın düşman duvarına, kapısına ya da kulesine saldırır; yıkınca hedefine devam eder.
 - Rakip bu fazda duvar kurmaz; yalnızca duvar kırar.
+- **Görünüş:** her parça ortada bir direk ve dört yöne uzanabilen kollardır; kol yalnızca o yanda kendi duvarı (kapı, kule ya da temel dahil) varsa görünür, böylece çizgi kesintisiz durur. Tek başına parça x yönünde kısa bir duvardır. Kapı, duvar çizgisinin yönüne döner. Duvar ailesi öbür binalar gibi harita ortasına dönmez. Yerleştirirken her karo ayrı bir kutu hayaletidir: kurulamayan ya da hazinenin yetmediği parçalar kırmızıdır.
 
 ## Harita
 
@@ -536,6 +537,6 @@ Oyun kendi deposunda yaşar. Kişisel site (`MarcoLadatema.github.io`) yalnızca
 | 8b        | Oyun içi arayüzün yeniden tasarımı, gizlenebilir paneller (önce taslak) | ✅    |
 | 8 ara     | Savaş güncellemesi, kamera sınırı, kaide rengi, küçük kusurlar          | ✅    |
 | 8c        | Sitedeki "Oyna" düğmesi ve çerçeve sayfası                              |       |
-| 9a        | Obaya sığınma ve zil                                                    |       |
-| 9b        | Bey, beyi öldürerek kazanma, çağ özellikleri                            |       |
-| 9c        | Duvarlar, kapı, taş duvar, duvar kuleleri                               |       |
+| 9a        | Obaya sığınma ve zil                                                    | ✅    |
+| 9b        | Bey, beyi öldürerek kazanma, çağ özellikleri                            | ✅    |
+| 9c        | Duvarlar, kapı, taş duvar, duvar kuleleri                               | ✅    |

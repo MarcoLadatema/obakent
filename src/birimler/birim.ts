@@ -162,7 +162,7 @@ export class Birim {
       if (noktalar.length > 0) noktalar[noktalar.length - 1] = { ...varış };
       else noktalar.push({ ...varış });
     }
-    this.yol = yoluDüzleştir(harita, { x: this.x, z: this.z }, noktalar);
+    this.yol = yoluDüzleştir(harita, { x: this.x, z: this.z }, noktalar, this.takım);
     this.bekleyenVarış = null;
   }
 
@@ -231,7 +231,7 @@ export class Birim {
       const ara = this.yol[0]!;
       const sonraki = this.yol[1]!;
       const yakın = Math.hypot(ara.x - this.x, ara.z - this.z) < ARA_NOKTA_PAYI;
-      if (!yakın && !doğruAçıkMı(harita, this, sonraki)) return;
+      if (!yakın && !doğruAçıkMı(harita, this, sonraki, this.takım)) return;
       this.yol.shift();
     }
   }
@@ -240,7 +240,7 @@ export class Birim {
   yoluKesildiMi(harita: Harita): boolean {
     let önceki: DünyaNoktası = { x: this.x, z: this.z };
     for (const nokta of this.yol) {
-      if (!doğruAçıkMı(harita, önceki, nokta)) return true;
+      if (!doğruAçıkMı(harita, önceki, nokta, this.takım)) return true;
       önceki = nokta;
     }
     return false;
@@ -272,6 +272,7 @@ export function yoluDüzleştir(
   harita: Harita,
   başlangıç: DünyaNoktası,
   noktalar: DünyaNoktası[],
+  takım = -1,
 ): DünyaNoktası[] {
   if (noktalar.length <= 1) return noktalar;
   const sonuç: DünyaNoktası[] = [];
@@ -281,7 +282,7 @@ export function yoluDüzleştir(
     // Çıpadan görülebilen en uzak noktayı bul.
     let enUzak = i;
     for (let j = noktalar.length - 1; j > i; j--) {
-      if (doğruAçıkMı(harita, çıpa, noktalar[j]!)) {
+      if (doğruAçıkMı(harita, çıpa, noktalar[j]!, takım)) {
         enUzak = j;
         break;
       }
@@ -298,7 +299,7 @@ export function yoluDüzleştir(
  * İki nokta arasındaki doğru, birimin gövde genişliği hesaba katılarak
  * yalnızca geçilebilir karolardan mı geçiyor?
  */
-export function doğruAçıkMı(harita: Harita, a: DünyaNoktası, b: DünyaNoktası): boolean {
+export function doğruAçıkMı(harita: Harita, a: DünyaNoktası, b: DünyaNoktası, takım = -1): boolean {
   const uzunluk = Math.hypot(b.x - a.x, b.z - a.z);
   const adım = 0.2;
   const adımSayısı = Math.max(1, Math.ceil(uzunluk / adım));
@@ -312,7 +313,7 @@ export function doğruAçıkMı(harita: Harita, a: DünyaNoktası, b: DünyaNokt
     for (const yan of [-BİRİM_YARIÇAPI, 0, BİRİM_YARIÇAPI]) {
       const qx = px + nx * yan;
       const qz = pz + nz * yan;
-      if (!harita.geçilebilirMi(Math.floor(qx), Math.floor(qz))) return false;
+      if (!harita.geçilebilirMi(Math.floor(qx), Math.floor(qz), takım)) return false;
     }
   }
   return true;

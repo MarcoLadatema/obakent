@@ -726,6 +726,14 @@ kbd {
   color: var(--uyarı);
 }
 
+/* Duvarın malzemesi: tahta ya da taş. */
+.duvar-malzemesi {
+  padding: 1px 8px;
+  border: 1px solid var(--çizgi);
+  border-radius: 10px;
+  font-size: 0.85rem;
+}
+
 /* Çağ atlama gibi büyük olayların duyurusu: üst şeridin altında belirip söner. */
 .duyuru {
   position: fixed;

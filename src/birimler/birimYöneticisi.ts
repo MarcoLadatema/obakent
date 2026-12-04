@@ -74,7 +74,7 @@ export class BirimYöneticisi {
         başarılı++;
         return;
       }
-      const yol = yolBul(this.harita, birim.karo, varış);
+      const yol = yolBul(this.harita, birim.karo, varış, birim.takım);
       if (yol === null) return;
       birim.yolAta(this.harita, yol);
       başarılı++;
@@ -88,7 +88,7 @@ export class BirimYöneticisi {
       const varış = birim.bekleyenVarış;
       if (!varış) continue;
       if (!yolBütçesiVarMı()) return;
-      const yol = yolBul(this.harita, birim.karo, varış);
+      const yol = yolBul(this.harita, birim.karo, varış, birim.takım);
       if (yol === null) birim.dur();
       else birim.yolAta(this.harita, yol);
     }
@@ -205,7 +205,7 @@ export class BirimYöneticisi {
   private it(birim: Birim, dx: number, dz: number): void {
     const yeniX = birim.x + dx;
     const yeniZ = birim.z + dz;
-    if (this.harita.geçilebilirMi(Math.floor(yeniX), Math.floor(yeniZ))) {
+    if (this.harita.geçilebilirMi(Math.floor(yeniX), Math.floor(yeniZ), birim.takım)) {
       birim.x = yeniX;
       birim.z = yeniZ;
     }

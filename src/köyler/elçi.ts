@@ -112,7 +112,7 @@ export function elçiGüncelle(ortam: ElçiOrtamı, birim: Birim, dt: number): v
 function yereYürü(ortam: ElçiOrtamı, birim: Birim, görev: ElçiGörevi): boolean {
   const { harita } = ortam;
   if (görev.yer) {
-    const yol = yolBul(harita, birim.karo, görev.yer.karo);
+    const yol = yolBul(harita, birim.karo, görev.yer.karo, birim.takım);
     if (yol !== null) {
       birim.yolAta(harita, yol, görev.yer.nokta);
       return true;
@@ -124,7 +124,7 @@ function yereYürü(ortam: ElçiOrtamı, birim: Birim, görev: ElçiGörevi): bo
     .çevreKaroları(harita, birim)
     .filter((k) => !tutulan.has(`${k.x},${k.z}`))
     .map((karo) => ({ karo }));
-  const bulunan = yolBulEnYakına(harita, birim.karo, adaylar);
+  const bulunan = yolBulEnYakına(harita, birim.karo, adaylar, birim.takım);
   if (!bulunan) return false;
   const karo = adaylar[bulunan.hedef]!.karo;
   görev.yer = { karo, nokta: duruşNoktası(görev.köy, karo) };

@@ -119,6 +119,25 @@ export const BİNA_SİMGELERİ: Record<BinaTürü, string> = {
      <path d="M10 8V2.5" stroke="#6b4a32" stroke-width=".9"/>
      <path d="M10 2.5h4l-1.2 1.3L14 5h-4Z" fill="#3d7be0"/>`,
   ),
+  duvar: çerçeve(
+    `<rect x="2" y="8" width="16" height="8.5" fill="#b07a4f"/>
+     <path d="M2 8V5.5h2.6V8M6.5 8V5.5h2.6V8M11 8V5.5h2.6V8M15.4 8V5.5H18V8" fill="#b07a4f"/>
+     <path d="M2 11h16M2 13.8h16M6 8v3M12 8v3M9 11v2.8M15 11v2.8M6 13.8v2.7M12 13.8v2.7" stroke="#6b4a32" stroke-width=".7"/>`,
+  ),
+  kapı: çerçeve(
+    `<rect x="2" y="6" width="5" height="10.5" fill="#b07a4f"/>
+     <rect x="13" y="6" width="5" height="10.5" fill="#b07a4f"/>
+     <path d="M7 16.5V10a3 3 0 0 1 6 0v6.5Z" fill="#6b4a32"/>
+     <path d="M10 8v8.5" stroke="#3a2a1c" stroke-width=".7"/>
+     <rect x="1.6" y="4" width="5.8" height="2.2" fill="#3d7be0"/>
+     <rect x="12.6" y="4" width="5.8" height="2.2" fill="#3d7be0"/>`,
+  ),
+  kule: çerçeve(
+    `<rect x="5.5" y="6" width="9" height="11" fill="#9a958c"/>
+     <path d="M4.5 6V3h2.2v1.4h1.6V3h3.4v1.4h1.6V3h2.2v3Z" fill="#7a756c"/>
+     <rect x="8.8" y="8.5" width="2.4" height="3.2" rx="1.2" fill="#3a3530"/>
+     <path d="M5.5 13.5h9" stroke="#7a756c" stroke-width=".7"/>`,
+  ),
 };
 
 /** Birim simgeleri: başı, takım renginde gövdesi ve elindeki silahı. */
@@ -202,6 +221,10 @@ export const GELİŞTİRME_SİMGELERİ: Record<GeliştirmeAdı, string> = {
   kazma: çerçeve(
     `<path d="M6 17.5 12 6" stroke="#8a5a3b" stroke-width="1.8" stroke-linecap="round"/>
      <path d="M3 5.5c3.5-2.6 9.5-3 14-.5-4-.6-8.6-.1-14 .5Z" fill="#6e6e78" stroke="#6e6e78" stroke-width="1.4" stroke-linejoin="round"/>`,
+  ),
+  taşDuvar: çerçeve(
+    `<rect x="2" y="7" width="16" height="9.5" fill="#9a958c"/>
+     <path d="M2 10.2h16M2 13.4h16M7 7v3.2M13 7v3.2M4.5 10.2v3.2M10 10.2v3.2M15.5 10.2v3.2M7 13.4v3.1M13 13.4v3.1" stroke="#6a655c" stroke-width=".8"/>`,
   ),
 };
 

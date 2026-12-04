@@ -1,5 +1,6 @@
 import {
   BİNA_BİLGİSİ,
+  duvarMı,
   EKİM_BEDELİ,
   KURULABİLİR_BİNALAR,
   ÜRETİM_SIRASI_SINIRI,
@@ -95,6 +96,10 @@ export interface HudEylemleri {
   /** Beyi seçer; bey zaten seçiliyse kamerayı ona götürür. */
   beyiSeç(): void;
   beyÖzelliğiSeç(özellik: BeyÖzelliği): void;
+  /** Bitmiş duvarı kapıya çevirir. */
+  kapıYap(bina: Bina): void;
+  /** Bitmiş duvarı kule temeline çevirir; en yakın köylü kurar. */
+  kuleyeÇevir(bina: Bina): void;
 }
 
 /** Kurma menüsündeki kısayollar; harfin değil klavyedeki yerin karşılığıdır. */
@@ -110,13 +115,17 @@ export const KURMA_TUŞLARI: Record<BinaTürü, { kod: string; yazı: string }> 
   ahır: { kod: "KeyG", yazı: "G" },
   gözcüKulesi: { kod: "KeyY", yazı: "Y" },
   kale: { kod: "KeyU", yazı: "U" },
+  duvar: { kod: "KeyI", yazı: "I" },
+  // Kapı ve kule duvardan çevrilir; menüde yer almazlar, tuşları duvar panelindedir.
+  kapı: { kod: "", yazı: "" },
+  kule: { kod: "", yazı: "" },
 };
 
 /** Kurma menüsünün grupları; her bina tam bir gruptadır (testi var). */
 export const KURMA_GRUPLARI: readonly [KurmaGrubu, readonly BinaTürü[]][] = [
   ["ekonomi", ["çadır", "ambar", "oba", "tarla", "değirmen", "demirci"]],
   ["askerî", ["kışla", "atışAlanı", "ahır"]],
-  ["savunma", ["gözcüKulesi", "kale"]],
+  ["savunma", ["gözcüKulesi", "kale", "duvar"]],
 ];
 type KurmaGrubu = "ekonomi" | "askerî" | "savunma";
 
@@ -134,7 +143,7 @@ const KISAYOLLAR: readonly [MetinAnahtarı | { sabit: string }, MetinAnahtarı][
   ["tuş.shift", "eylem.ekle"],
   ["tuş.sağTık", "eylem.sağTık"],
   [{ sabit: "K, L" }, "eylem.birimÜret"],
-  [{ sabit: "Z X C V B N R F G Y U" }, "eylem.kur"],
+  [{ sabit: "Z X C V B N R F G Y U I" }, "eylem.kur"],
   [{ sabit: "T" }, "eylem.çağAtla"],
   [{ sabit: "Delete" }, "eylem.temeliİptal"],
   [{ sabit: "M" }, "eylem.taşı"],
@@ -608,6 +617,10 @@ export class Hud {
         .join(",");
       const çağ = b.tür === "oba" ? this.çağAtlamaİmzası() : "";
       const sığınak = `${b.sığınanlar.length}:${b.zilÇalıyor}`;
+      if (duvarMı(b.tür)) {
+        const kule = `${this.oyun.binaAçıkMı("kule", 0)}:${this.karşılarMı(this.oyun.binaBedeli("kule", 0))}`;
+        return `duvar:${b.kimlik}:${b.tür}:${b.taşMı}:${Math.ceil(b.can)}:${this.onarımİmzası(b)}:${kule}`;
+      }
       return `bina:${b.kimlik}:${Math.ceil(b.can)}:${this.onarımİmzası(b)}:${işler}:${b.bekliyor}:${karşılar}:${b.toplanmaNoktası !== null}:${geliştirmeler}:${çağ}:${sığınak}`;
     }
     const birimler = [...seçim.birimler];
@@ -631,6 +644,7 @@ export class Hud {
       if (!b.tamamlandı) return this.temelPaneli(b);
       if (b.sökülüyor) return this.sökümPaneli(b);
       if (b.tür === "tarla") return this.tarlaPaneli(b);
+      if (duvarMı(b.tür) && !b.bilgi.ok) return this.duvarPaneli(b);
       return b.bilgi.üretim || this.geliştirmeBinasıMı(b)
         ? this.işPaneli(b)
         : this.binaBilgiPaneli(b);
@@ -965,6 +979,7 @@ export class Hud {
 
   /** Oyuncu binanın yerini seçerken: hangi bina, bedeli ve nasıl kurulacağı. */
   private yerleştirmePaneli(tür: BinaTürü): Node[] {
+    const duvarKipi = tür === "duvar" && !this.taşımaYerleştirmesi;
     const satır = yap("div", "panel-satır");
     if (this.taşımaYerleştirmesi) {
       satır.append(yap("span", "panel-durum", this.çevirmen.metin("taşıma.yerleştirme")));
@@ -975,8 +990,16 @@ export class Hud {
     return [
       this.başlık(BİNA_SİMGELERİ[tür], this.çevirmen.metin(`bina.${tür}`)),
       satır,
-      yap("p", "panel-not yerleştirme-fare-ipucu", this.çevirmen.metin("yerleştirme.ipucu")),
-      yap("p", "panel-not yerleştirme-mobil-ipucu", this.çevirmen.metin("mobil.yerleştirme")),
+      yap(
+        "p",
+        "panel-not yerleştirme-fare-ipucu",
+        this.çevirmen.metin(duvarKipi ? "duvar.çizNotu" : "yerleştirme.ipucu"),
+      ),
+      yap(
+        "p",
+        "panel-not yerleştirme-mobil-ipucu",
+        this.çevirmen.metin(duvarKipi ? "duvar.dokunNotu" : "mobil.yerleştirme"),
+      ),
     ];
   }
 
@@ -1042,9 +1065,48 @@ export class Hud {
     return not ? [başlık, satır, not] : [başlık, satır];
   }
 
-  /** Bitmiş kendi binasının başlığındaki düğmeler: taşı (oba dışında) ve yık. */
+  /** Duvar ya da kapı: malzemesi, canı; kendi duvarında kapı ve kule düğmeleri. */
+  private duvarPaneli(bina: Bina): Node[] {
+    const satır = yap("div", "panel-satır");
+    satır.append(
+      yap("span", "panel-durum", this.çevirmen.metin(`binaAçıklaması.${bina.tür}`)),
+      yap("span", "duvar-malzemesi", this.çevirmen.metin(bina.taşMı ? "duvar.taş" : "duvar.tahta")),
+      this.canRozeti(bina.can, bina.enYüksekCan),
+    );
+    const düğmeler = yap("div", "panel-satır");
+    if (bina.takım === 0 && bina.tür === "duvar") {
+      const kapı = yap("button", "üret-düğmesi") as HTMLButtonElement;
+      kapı.type = "button";
+      kapı.title = this.çevirmen.metin("duvar.kapıYapİpucu");
+      kapı.append(
+        yap("span", "üret-adı", this.çevirmen.metin("duvar.kapıYap")),
+        yap("kbd", "", "K"),
+      );
+      kapı.addEventListener("click", () => this.eylemler.kapıYap(bina));
+
+      const kule = yap("button", "üret-düğmesi") as HTMLButtonElement;
+      kule.type = "button";
+      const açık = this.oyun.binaAçıkMı("kule", 0);
+      const bedel = this.oyun.binaBedeli("kule", 0);
+      kule.title = this.çevirmen.metin(açık ? "duvar.kuleyeÇevirİpucu" : "duvar.kuleKilitli");
+      kule.classList.toggle("yetersiz", !açık || !this.karşılarMı(bedel));
+      kule.append(
+        yap("span", "üret-adı", this.çevirmen.metin("duvar.kuleyeÇevir")),
+        this.bedel(bedel),
+        yap("kbd", "", "L"),
+      );
+      kule.addEventListener("click", () => this.eylemler.kuleyeÇevir(bina));
+      düğmeler.append(kapı, kule);
+    }
+    düğmeler.append(this.yıkDüğmesi(bina));
+    const not = this.onarımNotu(bina);
+    const başlık = this.başlık(BİNA_SİMGELERİ[bina.tür], this.çevirmen.metin(`bina.${bina.tür}`));
+    return not ? [başlık, satır, düğmeler, not] : [başlık, satır, düğmeler];
+  }
+
+  /** Bitmiş kendi binasının başlığındaki düğmeler: taşı (oba ve duvar dışında) ve yık. */
   private binaDüğmeleri(bina: Bina): HTMLElement[] {
-    if (bina.takım !== 0 || bina.tür === "oba") return [this.yıkDüğmesi(bina)];
+    if (bina.takım !== 0 || bina.tür === "oba" || duvarMı(bina.tür)) return [this.yıkDüğmesi(bina)];
     return [this.taşıDüğmesi(bina), this.yıkDüğmesi(bina)];
   }
 

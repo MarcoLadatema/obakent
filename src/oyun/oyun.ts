@@ -1,6 +1,10 @@
 import {
   BİNA_BİLGİSİ,
   Bina,
+  duvarBilgisi,
+  duvarMı,
+  TAŞ_DUVAR_BİLGİSİ,
+  TEMEL_CAN_ORANI,
   EKİM_BEDELİ,
   SÖKÜM_ORANI,
   ÜRETİM_SIRASI_SINIRI,
@@ -110,17 +114,60 @@ export const NÜFUS_TAVANI = 200;
 export const TOPLANMA_GECİKMESİ = 1.5;
 /** Toplanma alanındaki yere bu kadar yaklaşan köylü varmış sayılır. */
 const TOPLANMA_VARIŞ_PAYI = 0.12;
+/** Sur ustası: köylüler duvar ailesini bu kat hızlı kurar. */
+const SUR_USTASI_HIZI = 2;
 
-/** Tutumlulukla indirilmiş bedeller; her sorguda yeni nesne açılmasın diye bir kez hesaplanır. */
-const İNDİRİMLİ_BİNA = Object.fromEntries(
-  (Object.keys(BİNA_BİLGİSİ) as BinaTürü[]).map((t) => [
-    t,
-    indirimliBedel(BİNA_BİLGİSİ[t].maliyet),
-  ]),
-) as Record<BinaTürü, Maliyet>;
-const İNDİRİMLİ_GELİŞTİRME = Object.fromEntries(
-  GELİŞTİRMELER.map((ad) => [ad, indirimliBedel(GELİŞTİRME_BİLGİSİ[ad].maliyet)]),
-) as Record<GeliştirmeAdı, Maliyet>;
+/**
+ * Tutumlulukla indirilmiş bedeller (asıl bedel nesnesinden indirimliye); her
+ * sorguda yeni nesne açılmasın diye bir kez hesaplanır.
+ */
+const İNDİRİMLİ = new Map<Maliyet, Maliyet>();
+for (const b of [...Object.values(BİNA_BİLGİSİ), ...Object.values(TAŞ_DUVAR_BİLGİSİ)]) {
+  İNDİRİMLİ.set(b.maliyet, indirimliBedel(b.maliyet));
+}
+for (const ad of GELİŞTİRMELER) {
+  İNDİRİMLİ.set(GELİŞTİRME_BİLGİSİ[ad].maliyet, indirimliBedel(GELİŞTİRME_BİLGİSİ[ad].maliyet));
+}
+
+/** Bir çizimde konabilecek en çok duvar parçası. */
+export const DUVAR_ÇİZGİ_SINIRI = 40;
+/** Taş parçaya gelen yakın dövüş hasarının çarpanı. */
+export const TAŞ_YAKIN_HASAR_ÇARPANI = 0.5;
+
+/**
+ * İki karo arasındaki çizgi, dörtlü komşulukla: art arda iki karo hep bir
+ * kenarı paylaşır, köşegende sızılacak boşluk kalmaz. En çok `sınır` karo.
+ */
+export function duvarÇizgisi(
+  a: KaroKonumu,
+  b: KaroKonumu,
+  sınır = DUVAR_ÇİZGİ_SINIRI,
+): KaroKonumu[] {
+  const karolar: KaroKonumu[] = [{ x: a.x, z: a.z }];
+  const dx = Math.abs(b.x - a.x);
+  const dz = Math.abs(b.z - a.z);
+  const sx = Math.sign(b.x - a.x);
+  const sz = Math.sign(b.z - a.z);
+  let x = a.x;
+  let z = a.z;
+  let ix = 0;
+  let iz = 0;
+  while ((ix < dx || iz < dz) && karolar.length < sınır) {
+    // Hangi adım çizgiye daha yakın kalıyorsa o atılır.
+    if ((0.5 + ix) / dx < (0.5 + iz) / dz) {
+      x += sx;
+      ix++;
+    } else {
+      z += sz;
+      iz++;
+    }
+    karolar.push({ x, z });
+  }
+  return karolar;
+}
+
+/** Kuleye çevirmenin sonucu. */
+export type KuleSonucu = "tamam" | "olmaz" | "çağKilitli" | "kaynakYetersiz";
 
 const TAKIMLAR: readonly Takım[] = [0, 1];
 
@@ -496,6 +543,11 @@ export class Oyun
       }
     }
     if (bölge === null) return "engel";
+    // Duvar yürüme payı istemez; rakibin bölgesine kurulmaz, sahipsiz bölgeye kurulur.
+    if (duvarMı(tür)) {
+      const sahip = this.bölgeSahibi(bölge);
+      return sahip === null || sahip === takım ? "uygun" : "bölgeSeninDeğil";
+    }
     // Yürüme payı: binanın çevresindeki bir karoluk halkada başka bina olamaz.
     // Böylece en sık dizilişte bile her binanın dört yanında yürünecek yol kalır.
     // Tarlanın üstünden yürünür: tarla payı gerektirmez, tarlanın yanına da
@@ -506,7 +558,12 @@ export class Oyun
         if (dx >= 0 && dz >= 0 && dx < boyut && dz < boyut) continue;
         const kx = x + dx;
         const kz = z + dz;
-        if (harita.binaKimliği(kx, kz) !== 0 && !harita.yürünebilirBinaMı(kx, kz)) {
+        // Duvar parçaları da yürüme payında sayılmaz.
+        if (
+          harita.binaKimliği(kx, kz) !== 0 &&
+          !harita.yürünebilirBinaMı(kx, kz) &&
+          harita.duvarTakımı(kx, kz) < 0
+        ) {
           return "bitişik";
         }
       }
@@ -579,6 +636,10 @@ export class Oyun
 
   /** Temeli kaldırır ve yapılmamış kısmın bedelini geri verir. Bitmiş binaya dokunmaz. */
   temeliİptalEt(bina: Bina): void {
+    if (bina.dönüşenden && !bina.tamamlandı && !bina.kaldırıldı) {
+      this.dönüşümüİptalEt(bina);
+      return;
+    }
     if (bina.tamamlandı || !this.binaKaldır(bina)) return;
     // Taşıma temeli: eski bina yerinde kalır, söküm sıfırlanır.
     const eski = bina.taşınan;
@@ -1035,6 +1096,7 @@ export class Oyun
   binayaHasar(saldıran: Birim, hedef: Bina, miktar: number): void {
     if (hedef.kaldırıldı || hedef.can <= 0) return;
     if (sonKaleMi(hedef)) miktar *= SON_KALE_HASAR_ÇARPANI;
+    if (hedef.taşMı && !this.uzaktanMı(saldıran)) miktar *= TAŞ_YAKIN_HASAR_ÇARPANI;
     hedef.can -= miktar;
     hedef.sonHasar = this.zaman;
     const yarı = hedef.boyut / 2;
@@ -1106,7 +1168,7 @@ export class Oyun
     );
     const [varış] = hedefleriDağıt(harita, hedef, 1);
     if (!varış || !yolBütçesiVarMı()) return;
-    const yol = yolBul(harita, köylü.karo, varış);
+    const yol = yolBul(harita, köylü.karo, varış, köylü.takım);
     if (yol) köylü.yolAta(harita, yol);
   }
 
@@ -1254,18 +1316,130 @@ export class Oyun
     for (const ö of gelişim.beyÖzellikleri) if (BEY_ÖZELLİKLERİ[ö].çağ === bilgi.çağ) return false;
     gelişim.beyÖzellikleri.add(özellik);
     this.beyiGüncelle(takım);
+    if (özellik === "surUstası") this.duvarlarıGüncelle(takım);
     return true;
   }
 
-  /** Binanın tarafa göre bedeli (tutumluluk indirir). */
+  /** Binanın tarafa göre bedeli: taş duvar sonrası duvar taştandır, tutumluluk indirir. */
   binaBedeli(tür: BinaTürü, takım: Takım): Maliyet {
-    return this.özellikVarMı(takım, "tutumluluk") ? İNDİRİMLİ_BİNA[tür] : BİNA_BİLGİSİ[tür].maliyet;
+    const asıl =
+      duvarMı(tür) && this.taşDuvarMı(takım)
+        ? TAŞ_DUVAR_BİLGİSİ[tür].maliyet
+        : BİNA_BİLGİSİ[tür].maliyet;
+    return this.özellikVarMı(takım, "tutumluluk") ? (İNDİRİMLİ.get(asıl) ?? asıl) : asıl;
   }
 
   geliştirmeBedeli(ad: GeliştirmeAdı, takım: Takım): Maliyet {
-    return this.özellikVarMı(takım, "tutumluluk")
-      ? İNDİRİMLİ_GELİŞTİRME[ad]
-      : GELİŞTİRME_BİLGİSİ[ad].maliyet;
+    const asıl = GELİŞTİRME_BİLGİSİ[ad].maliyet;
+    return this.özellikVarMı(takım, "tutumluluk") ? (İNDİRİMLİ.get(asıl) ?? asıl) : asıl;
+  }
+
+  /** Taraf "Taş duvar" geliştirmesini yaptı mı? */
+  taşDuvarMı(takım: Takım): boolean {
+    return this.gelişim(takım).yapıldıMı("taşDuvar");
+  }
+
+  /**
+   * İki karo arasındaki çizgiye duvar temelleri koyar ve köylüleri en yakın
+   * parçaya yollar. Kurulamayan karolar atlanır; hazine yettiği kadar parça
+   * konur. Konan parça sayısını döndürür.
+   */
+  duvarÇiz(
+    takım: Takım,
+    başlangıç: KaroKonumu,
+    bitiş: KaroKonumu,
+    köylüler: readonly Birim[] = [],
+  ): number {
+    const konanlar: Bina[] = [];
+    for (const k of duvarÇizgisi(başlangıç, bitiş)) {
+      if (this.yerleşimDenetle("duvar", takım, k.x, k.z) !== "uygun") continue;
+      if (!this.hazine(takım).harca(this.binaBedeli("duvar", takım))) break;
+      konanlar.push(this.binaEkle("duvar", takım, k.x, k.z, 0));
+    }
+    const ilk = konanlar[0];
+    if (!ilk) return 0;
+    this.sesOlayıEkle("temel", ilk.merkez.x, ilk.merkez.z, takım);
+    if (köylüler.length === 0) return konanlar.length;
+    // Her köylü kendine en yakın parçadan başlar; biten parçadan sonrakine geçer.
+    this.komutVerildi(köylüler);
+    for (const köylü of köylüler) {
+      let enYakın = ilk;
+      for (const b of konanlar) if (b.uzaklık(köylü) < enYakın.uzaklık(köylü)) enYakın = b;
+      kurmayaBaşlat(köylü, enYakın);
+    }
+    return konanlar.length;
+  }
+
+  /** Bitmiş duvarı kapıya çevirir: bedeli yoktur, hemen olur. */
+  kapıYap(bina: Bina): boolean {
+    if (bina.tür !== "duvar" || !bina.tamamlandı || bina.kaldırıldı) return false;
+    const oran = bina.can / bina.bilgi.can;
+    bina.tür = "kapı";
+    bina.can = bina.bilgi.can * oran;
+    this.harita.duvarİşaretle(bina.x, bina.z, bina.takım, true);
+    this.binalarDeğişti();
+    return true;
+  }
+
+  /**
+   * Bitmiş duvarı kule temeline çevirir: bedel düşer, köylüler gidip kurar.
+   * Temelin canı duvarınkinden aşağı düşmez; iptal edilirse parça duvara döner.
+   */
+  kuleyeÇevir(bina: Bina, köylüler: readonly Birim[] = []): KuleSonucu {
+    if (bina.tür !== "duvar" || !bina.tamamlandı || bina.kaldırıldı) return "olmaz";
+    if (!this.binaAçıkMı("kule", bina.takım)) return "çağKilitli";
+    if (!this.hazine(bina.takım).harca(this.binaBedeli("kule", bina.takım))) {
+      return "kaynakYetersiz";
+    }
+    bina.dönüşenden = { tür: "duvar", can: bina.bilgi.can };
+    bina.tür = "kule";
+    bina.ilerleme = 0;
+    this.binalarDeğişti();
+    this.sesOlayıEkle("temel", bina.merkez.x, bina.merkez.z, bina.takım);
+    this.kurmayaGönder(köylüler, bina);
+    return "tamam";
+  }
+
+  /** Kuleye çevirme iptal: parça duvara döner, bedelin kalan kısmı geri verilir. */
+  private dönüşümüİptalEt(bina: Bina): void {
+    const önceki = bina.dönüşenden!;
+    const kalan = 1 - bina.ilerleme;
+    const bedel = this.binaBedeli(bina.tür, bina.takım);
+    bina.tür = önceki.tür;
+    bina.dönüşenden = null;
+    bina.ilerleme = 1;
+    bina.can = Math.min(bina.can, bina.bilgi.can);
+    for (const b of this.birimler) {
+      if (b.görev?.tür === "kurma" && b.görev.bina === bina) {
+        b.dur();
+        b.görev = null;
+      }
+    }
+    const iade: Partial<Record<KaynakCinsi, number>> = {};
+    for (const [cins, miktar] of Object.entries(bedel) as [KaynakCinsi, number][]) {
+      iade[cins] = Math.floor(miktar * kalan);
+    }
+    this.hazine(bina.takım).iadeEt(iade);
+    this.binalarDeğişti();
+  }
+
+  /**
+   * Tarafın duvar parçalarını taş duvara ve sur ustasına göre yeniler; can
+   * oranları korunur.
+   */
+  private duvarlarıGüncelle(takım: Takım): void {
+    const taş = this.taşDuvarMı(takım);
+    const güçlü = this.özellikVarMı(takım, "surUstası");
+    for (const b of this.binalar) {
+      if (b.takım !== takım || !duvarMı(b.tür)) continue;
+      if (b.taşMı === taş && b.güçlü === güçlü) continue;
+      const oran = b.can / b.bilgi.can;
+      b.taşMı = taş;
+      b.güçlü = güçlü;
+      b.can = b.bilgi.can * oran;
+      if (b.dönüşenden) b.dönüşenden.can = duvarBilgisi("duvar", taş, güçlü).can;
+    }
+    this.binalarDeğişti();
   }
 
   /** Beyin değerlerini çağa ve özelliklere göre yeniler; canın oranı korunur. */
@@ -1374,7 +1548,7 @@ export class Oyun
     if (birim.hareketEdiyorMu || görev.bekleme > 0 || !yolBütçesiVarMı()) return;
     görev.aşama = "alanaGidiyor";
     görev.yer ??= this.toplanmaYeriSeç(birim, görev.oba);
-    const yol = görev.yer ? yolBul(harita, birim.karo, görev.yer.karo) : null;
+    const yol = görev.yer ? yolBul(harita, birim.karo, görev.yer.karo, birim.takım) : null;
     if (görev.yer && yol !== null) {
       birim.yolAta(harita, yol, görev.yer.nokta);
       return;
@@ -1508,13 +1682,17 @@ export class Oyun
     let hız = kurmaHızı(kuranSayısı(this.birimler, bina));
     if (hız === 0) return;
     if (this.özellikVarMı(bina.takım, "ustaEller")) hız *= USTA_ELLER_ÇARPANI;
+    if (duvarMı(bina.tür) && this.özellikVarMı(bina.takım, "surUstası")) hız *= SUR_USTASI_HIZI;
     const önce = bina.ilerleme;
     bina.ilerleme = Math.min(1, bina.ilerleme + (dt / bina.bilgi.süre) * hız);
     // Kurulan kısım canı da artırır; temel hasar aldıysa aradaki fark korunur.
     if (bina.ilerleme > Math.max(önce, 0.1)) {
       bina.can += bina.bilgi.can * (bina.ilerleme - Math.max(önce, 0.1));
+      // Kuleye çevrilen duvarın canı duvarınkinden başlar; bitmiş kuleyi aşmaz.
+      if (bina.dönüşenden) bina.can = Math.min(bina.can, bina.enYüksekCan);
     }
     if (!bina.tamamlandı) return;
+    bina.dönüşenden = null;
     this.binalarDeğişti();
     this.sesOlayıEkle("binaBitti", bina.merkez.x, bina.merkez.z, bina.takım);
     // Bölgede ilk biten oba bölgeyi alır; oradaki öbür oba temelleri iptal edilir.
@@ -1536,6 +1714,12 @@ export class Oyun
     // Tarlanın üstünden yürünür; içinde kalan birimler çıkarılmaz.
     const yürünebilir = tür === "tarla";
     this.harita.binaYerleştir(bina.kimlik, x, z, bina.boyut, yürünebilir);
+    if (duvarMı(tür)) {
+      bina.taşMı = this.taşDuvarMı(takım);
+      bina.güçlü = this.özellikVarMı(takım, "surUstası");
+      bina.can = bina.bilgi.can * Math.max(TEMEL_CAN_ORANI, ilerleme);
+      this.harita.duvarİşaretle(x, z, takım, tür === "kapı");
+    }
     this.binalar.push(bina);
     this.binalarDeğişti();
     if (!yürünebilir) this.engelDeğişti(bina);
@@ -1566,11 +1750,13 @@ export class Oyun
       // bütçe bitince kalanların yolu sonraki karelerde aranır.
       if (!yolBütçesiVarMı()) {
         birim.dur();
-        if (harita.geçilebilirMi(varışKarosu.x, varışKarosu.z)) birim.bekleyenVarış = varışKarosu;
+        if (harita.geçilebilirMi(varışKarosu.x, varışKarosu.z, birim.takım)) {
+          birim.bekleyenVarış = varışKarosu;
+        }
         continue;
       }
-      const yol = harita.geçilebilirMi(varışKarosu.x, varışKarosu.z)
-        ? yolBul(harita, birim.karo, varışKarosu)
+      const yol = harita.geçilebilirMi(varışKarosu.x, varışKarosu.z, birim.takım)
+        ? yolBul(harita, birim.karo, varışKarosu, birim.takım)
         : null;
       // Yol bulunamazsa birim durur; işi varsa iş mantığı yeni yer arar.
       if (yol === null) birim.dur();
@@ -1599,7 +1785,10 @@ export class Oyun
       gelişim.çağ = sonrakiÇağ(gelişim.çağ) ?? gelişim.çağ;
       this.beyiGüncelle(bina.takım);
       this.sesOlayıEkle("çağ", x, z, bina.takım);
-    } else gelişim.yapılanlar.add(üretim.tür);
+    } else {
+      gelişim.yapılanlar.add(üretim.tür);
+      if (üretim.tür === "taşDuvar") this.duvarlarıGüncelle(bina.takım);
+    }
   }
 
   /** Üretilen birimi binanın toplanma noktasına bakan yanına koyar ve oraya yollar. */

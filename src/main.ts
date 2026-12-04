@@ -20,7 +20,7 @@ import { SesAyarlarıPaneli } from "./arayüz/sesAyarları";
 import { tamEkranDüğmeleriniKur } from "./arayüz/tamEkran";
 import { BİNA_BİLGİSİ, KURULABİLİR_BİNALAR, type Bina } from "./binalar/bina";
 import { binanınBirimleri } from "./birimler/birimBilgisi";
-import type { Takım } from "./birimler/birim";
+import type { Birim, Takım } from "./birimler/birim";
 import { yeniTohum } from "./çekirdek/rastgele";
 import { dışKuşakÜret } from "./dünya/dışKuşak";
 import { haritaÜret } from "./dünya/haritaÜreteci";
@@ -229,6 +229,20 @@ async function başlat(): Promise<void> {
       yerleştirme.taşımayaBaşla(bina);
     },
     taşımayıİptalEt: (bina) => oyun.taşımayıİptalEt(bina),
+    kapıYap: (bina) => {
+      if (!oyun.kapıYap(bina)) hud.uyar("uyarı.kuleOlmaz");
+    },
+    kuleyeÇevir: (bina) => {
+      // Seçim duvardır; kuleyi ona en yakın, sığınakta olmayan köylü kurar.
+      let enYakın: Birim | null = null;
+      for (const b of oyun.birimler) {
+        if (b.takım !== 0 || b.tür !== "köylü" || b.sığınak || !b.canlı) continue;
+        if (!enYakın || bina.uzaklık(b) < bina.uzaklık(enYakın)) enYakın = b;
+      }
+      const sonuç = oyun.kuleyeÇevir(bina, enYakın ? [enYakın] : []);
+      if (sonuç === "olmaz") hud.uyar("uyarı.kuleOlmaz");
+      else if (sonuç !== "tamam") hud.uyar(`uyarı.${sonuç}`);
+    },
     saldırarakYürü: () => {
       if (!seçim.saldırıYürüyüşüVerilebilirMi) return;
       emirBekleniyor = false;
@@ -421,8 +435,15 @@ async function başlat(): Promise<void> {
         break;
       case "KeyK":
       case "KeyL": {
-        // Seçili binanın ilk (K) ya da ikinci (L) birimi.
         const bina = seçim.seçim.bina;
+        // Seçili duvar: K kapı yapar, L kuleye çevirir.
+        if (bina?.tür === "duvar" && bina.tamamlandı && bina.takım === 0) {
+          if (o.repeat) break;
+          if (o.code === "KeyK") eylemler.kapıYap(bina);
+          else eylemler.kuleyeÇevir(bina);
+          break;
+        }
+        // Seçili binanın ilk (K) ya da ikinci (L) birimi.
         const tür = bina?.tamamlandı
           ? binanınBirimleri(bina.tür)[o.code === "KeyK" ? 0 : 1]
           : undefined;

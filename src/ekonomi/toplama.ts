@@ -483,7 +483,7 @@ function kaynakTükendi(
 function yereYürü(ortam: ToplamaOrtamı, birim: Birim, görev: ToplamaGörevi): boolean {
   const { harita } = ortam;
   if (görev.yer) {
-    const yol = yolBul(harita, birim.karo, görev.yer.karo);
+    const yol = yolBul(harita, birim.karo, görev.yer.karo, birim.takım);
     if (yol !== null) {
       birim.yolAta(harita, yol, görev.yer.nokta);
       return true;
@@ -498,7 +498,7 @@ function yereYürü(ortam: ToplamaOrtamı, birim: Birim, görev: ToplamaGörevi)
   const adaylar = yerAdayları(ortam, birim, görev)
     .sort((a, b) => a.tahmin - b.tahmin)
     .slice(0, İNCELENEN_ADAY);
-  const bulunan = yolBulEnYakına(harita, birim.karo, adaylar);
+  const bulunan = yolBulEnYakına(harita, birim.karo, adaylar, birim.takım);
   if (!bulunan) return false;
 
   const aday = adaylar[bulunan.hedef]!;
@@ -525,7 +525,7 @@ function tarlaYerineYürü(
   const { harita } = ortam;
   const merkez = tarla.merkez;
   const karo = harita.karoBul(merkez.x, merkez.z);
-  const yol = yolBul(harita, birim.karo, karo);
+  const yol = yolBul(harita, birim.karo, karo, birim.takım);
   if (yol === null) return false;
   // Köylü merkezin hemen gerisinde durup ekine bakar.
   const nokta = { x: merkez.x - TARLA_İÇİ_KAYMASI, z: merkez.z };
@@ -573,7 +573,7 @@ function avla(ortam: ToplamaOrtamı, birim: Birim, görev: ToplamaGörevi, hayva
   if (birim.hareketEdiyorMu && görev.bekleme > 0) return;
   if (!yolBütçesiVarMı()) return;
   görev.bekleme = AV_YOL_YENİLEME;
-  const yol = yolBul(ortam.harita, birim.karo, hayvan.karo);
+  const yol = yolBul(ortam.harita, birim.karo, hayvan.karo, birim.takım);
   if (yol !== null) {
     görev.denemeler = 0;
     birim.yolAta(ortam.harita, yol, { x: hayvan.x, z: hayvan.z });
@@ -608,7 +608,7 @@ function leşYerineYürü(
     if (tutulan.some((t) => Math.hypot(t.x - nokta.x, t.z - nokta.z) < 0.3)) continue;
     adaylar.push({ karo, nokta, ceza: 0 });
   }
-  const bulunan = yolBulEnYakına(harita, birim.karo, adaylar);
+  const bulunan = yolBulEnYakına(harita, birim.karo, adaylar, birim.takım);
   if (!bulunan) return false;
   const aday = adaylar[bulunan.hedef]!;
   görev.yer = { karo: aday.karo, nokta: aday.nokta };
@@ -796,7 +796,7 @@ function bırakmaYerineYolAta(ortam: ToplamaOrtamı, birim: Birim, cins: KaynakC
     .sort((a, b) => a.uzaklık(birim) - b.uzaklık(birim))
     .slice(0, BIRAKMA_ADAYI);
   const hedefler = binalar.flatMap((b) => b.çevreKaroları(harita, birim).map((karo) => ({ karo })));
-  const bulunan = yolBulEnYakına(harita, birim.karo, hedefler);
+  const bulunan = yolBulEnYakına(harita, birim.karo, hedefler, birim.takım);
   if (!bulunan) return false;
   birim.yolAta(harita, bulunan.yol);
   return true;

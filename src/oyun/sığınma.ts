@@ -168,7 +168,7 @@ export function sığınmaGüncelle(ortam: SığınmaOrtamı, birim: Birim, dt: 
   görev.yenileme = YENİDEN_DENEME;
   const { harita } = ortam;
   const adaylar = bina.çevreKaroları(harita, birim).map((karo) => ({ karo }));
-  const bulunan = yolBulEnYakına(harita, birim.karo, adaylar);
+  const bulunan = yolBulEnYakına(harita, birim.karo, adaylar, birim.takım);
   if (!bulunan) {
     işeDön(birim, görev);
     return;

@@ -101,7 +101,7 @@ export function köprüGüncelle(ortam: ToplamaOrtamı, birim: Birim, dt: number
 function yereYürü(ortam: ToplamaOrtamı, birim: Birim, görev: KöprüGörevi): boolean {
   const { harita } = ortam;
   if (görev.yer) {
-    const yol = yolBul(harita, birim.karo, görev.yer.karo);
+    const yol = yolBul(harita, birim.karo, görev.yer.karo, birim.takım);
     if (yol !== null) {
       birim.yolAta(harita, yol, görev.yer.nokta);
       return true;
@@ -113,7 +113,7 @@ function yereYürü(ortam: ToplamaOrtamı, birim: Birim, görev: KöprüGörevi)
     .uçKaroları()
     .filter((k) => harita.geçilebilirMi(k.x, k.z) && !tutulan.has(`${k.x},${k.z}`))
     .map((karo) => ({ karo }));
-  const bulunan = yolBulEnYakına(harita, birim.karo, adaylar);
+  const bulunan = yolBulEnYakına(harita, birim.karo, adaylar, birim.takım);
   if (!bulunan) return false;
   const karo = adaylar[bulunan.hedef]!.karo;
   görev.yer = { karo, nokta: duruşNoktası(görev.geçit, karo) };

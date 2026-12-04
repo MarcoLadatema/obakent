@@ -93,6 +93,7 @@ export function kervanGüncelle(ortam: KervanOrtamı, birim: Birim, dt: number):
       harita,
       birim.karo,
       görev.köy.çevreKaroları(harita, birim).map((karo) => ({ karo })),
+      birim.takım,
     );
     if (bulunan) {
       görev.denemeler = 0;
@@ -121,6 +122,7 @@ export function kervanGüncelle(ortam: KervanOrtamı, birim: Birim, dt: number):
         harita,
         birim.karo,
         oba.çevreKaroları(harita, birim).map((karo) => ({ karo })),
+        birim.takım,
       )
     : null;
   if (doğrudan) {
@@ -150,6 +152,6 @@ function obayaYol(ortam: KervanOrtamı, birim: Birim): { oba: Bina; yol: KaroKon
     }
   }
   if (hedefler.length === 0) return null;
-  const bulunan = yolBulEnYakına(harita, birim.karo, hedefler);
+  const bulunan = yolBulEnYakına(harita, birim.karo, hedefler, birim.takım);
   return bulunan ? { oba: sahipleri[bulunan.hedef]!, yol: bulunan.yol } : null;
 }

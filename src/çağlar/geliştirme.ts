@@ -3,7 +3,7 @@ import type { BinaTürü } from "../binalar/bina";
 import type { KaynakCinsi, Maliyet } from "../ekonomi/kaynak";
 import type { Çağ } from "./çağ";
 
-export type GeliştirmeAdı = "sepet" | "saban" | "balta" | "kazma" | "heybe" | "pulluk";
+export type GeliştirmeAdı = "sepet" | "saban" | "balta" | "kazma" | "heybe" | "pulluk" | "taşDuvar";
 
 export interface GeliştirmeBilgisi {
   /** Araştırıldığı bina. */
@@ -37,6 +37,8 @@ export const GELİŞTİRME_BİLGİSİ: Record<GeliştirmeAdı, GeliştirmeBilgis
   },
   balta: { bina: "demirci", çağ: 2, maliyet: { yiyecek: 150, altın: 75 }, süre: 40 },
   kazma: { bina: "demirci", çağ: 2, maliyet: { yiyecek: 150, altın: 100 }, süre: 40 },
+  /** Bütün duvar, kapı ve kuleleri taşa çevirir; yeni parçalar taş olur. */
+  taşDuvar: { bina: "oba", çağ: 2, maliyet: { taş: 150, odun: 100 }, süre: 40 },
 };
 
 export const GELİŞTİRMELER = Object.keys(GELİŞTİRME_BİLGİSİ) as GeliştirmeAdı[];

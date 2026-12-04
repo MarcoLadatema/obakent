@@ -5,7 +5,13 @@ import { Geçit } from "../dünya/geçit";
 import type { Harita } from "../dünya/harita";
 import { Köy } from "../köyler/köy";
 import { okEkHasarı, okSayısı } from "../oyun/sığınma";
-import { yolBul, yolBulEnYakına, yolBütçesiVarMı } from "../yolBulma/aYıldız";
+import {
+  yolBul,
+  yolBulEnYakına,
+  yolBütçesiVarMı,
+  yoldakiDuvar,
+  type YolHedefi,
+} from "../yolBulma/aYıldız";
 
 /** Boştaki askerin ve hedefi ölen birimin düşman aradığı yarıçap (karo). */
 export const GÖRÜŞ = 6;
@@ -53,6 +59,11 @@ export interface SaldırıGörevi {
   yenileme: number;
   /** Toplama ve kurmadaki duruş yeriyle aynı alan; saldırıda kullanılmaz. */
   yer: null;
+  /**
+   * Yolu duvarla kesilen birimin asıl hedefi: birim önce yoldaki duvarı
+   * yıkar (`hedef`), sonra buna döner.
+   */
+  asılHedef: SaldırıHedefi | null;
 }
 
 /** Savaş mantığının oyundan ihtiyaç duyduğu her şey. Hasarın sonucunu oyun uygular. */
@@ -64,6 +75,8 @@ export interface SavaşOrtamı {
   binayaHasar(saldıran: Birim, hedef: Bina, miktar: number): void;
   köprüyeHasar(saldıran: Birim, hedef: Geçit, miktar: number): void;
   köyeHasar(saldıran: Birim, hedef: Köy, miktar: number): void;
+  /** Kimliği verilen bina; yoksa `null`. Duvar kırma, yolu kesen parçayı bununla bulur. */
+  binaBul(kimlik: number): Bina | null;
   /** Görünüm için bir ok ya da mancınık taşı uçuşu. */
   atışEkle(x1: number, z1: number, x2: number, z2: number, taş: boolean): void;
 }
@@ -118,6 +131,7 @@ export function saldırıyaBaşlat(
     yolHedefi: null,
     yenileme: 0,
     yer: null,
+    asılHedef: null,
   };
   birim.yerindeBekle = false;
   return true;
@@ -306,9 +320,9 @@ function hedefeYürü(ortam: SavaşOrtamı, birim: Birim, görev: SaldırıGöre
   görev.yenileme = YOL_YENİLEME;
 
   if (birimMi(hedef)) {
-    const yol = yolBul(harita, birim.karo, hedef.karo);
+    const yol = yolBul(harita, birim.karo, hedef.karo, birim.takım);
     if (yol === null) {
-      birim.görev = null;
+      if (!duvaraYönel(ortam, birim, görev, [{ karo: hedef.karo }])) birim.görev = null;
       return;
     }
     görev.yolHedefi = { x: hedef.x, z: hedef.z };
@@ -316,9 +330,9 @@ function hedefeYürü(ortam: SavaşOrtamı, birim: Birim, görev: SaldırıGöre
     return;
   }
   const hedefler = hedef.çevreKaroları(harita, birim).map((karo) => ({ karo }));
-  const bulunan = yolBulEnYakına(harita, birim.karo, hedefler);
+  const bulunan = yolBulEnYakına(harita, birim.karo, hedefler, birim.takım);
   if (!bulunan) {
-    birim.görev = null;
+    if (!duvaraYönel(ortam, birim, görev, hedefler)) birim.görev = null;
     return;
   }
   görev.yolHedefi = hedef.merkez;
@@ -326,10 +340,46 @@ function hedefeYürü(ortam: SavaşOrtamı, birim: Birim, görev: SaldırıGöre
 }
 
 /**
- * Hedef öldü ya da yıkıldı: yakındaki bir düşmana geç; yoksa yarıda kalan
- * yürüyüşü sürdür, yerine dön ya da dur.
+ * Hedefe yol yok: düşman duvarları bedelle geçilebilir sayılarak yeniden
+ * aranır ve yoldaki ilk duvar parçası hedef olur. Duvar yıkılınca birim
+ * asıl hedefine döner. Yolda duvar da yoksa `false`.
+ */
+function duvaraYönel(
+  ortam: SavaşOrtamı,
+  birim: Birim,
+  görev: SaldırıGörevi,
+  hedefler: readonly YolHedefi[],
+): boolean {
+  if (!yolBütçesiVarMı()) return true;
+  const karo = yoldakiDuvar(ortam.harita, birim.karo, hedefler, birim.takım);
+  if (!karo) return false;
+  const duvar = ortam.binaBul(ortam.harita.binaKimliği(karo.x, karo.z));
+  if (!duvar) return false;
+  görev.asılHedef ??= görev.hedef;
+  görev.hedef = duvar;
+  görev.aşama = "yaklaşıyor";
+  görev.yolHedefi = null;
+  görev.yenileme = 0;
+  return true;
+}
+
+/**
+ * Hedef öldü ya da yıkıldı: yolu açmak için yıkılan duvarsa asıl hedefe
+ * dön; değilse yakındaki bir düşmana geç, yoksa yarıda kalan yürüyüşü
+ * sürdür, yerine dön ya da dur.
  */
 function hedefBitti(ortam: SavaşOrtamı, birim: Birim, görev: SaldırıGörevi): void {
+  const asıl = görev.asılHedef;
+  if (asıl) {
+    görev.asılHedef = null;
+    if (hedefAyaktaMı(asıl) && asıl.takım !== birim.takım) {
+      görev.hedef = asıl;
+      görev.aşama = "yaklaşıyor";
+      görev.yolHedefi = null;
+      görev.yenileme = 0;
+      return;
+    }
+  }
   const yeni = hedefSeç(ortam, birim, birim.x, birim.z, GÖRÜŞ);
   if (yeni) {
     saldırıyaBaşlat(birim, yeni, görev.kendiliğinden);
@@ -354,7 +404,7 @@ function yerineDön(ortam: SavaşOrtamı, birim: Birim, yer: DünyaNoktası): vo
   birim.yerindeBekle = true;
   birim.taramaSayacı = TARAMA_ARALIĞI * 2;
   const karo = ortam.harita.karoBul(yer.x, yer.z);
-  const yol = yolBul(ortam.harita, birim.karo, karo);
+  const yol = yolBul(ortam.harita, birim.karo, karo, birim.takım);
   if (yol) birim.yolAta(ortam.harita, yol, yer);
 }
 
@@ -365,7 +415,12 @@ function yürüyüşeDön(ortam: SavaşOrtamı, birim: Birim): void {
   birim.görev = null;
   birim.yerindeBekle = true;
   birim.taramaSayacı = TARAMA_ARALIĞI;
-  const yol = yolBul(ortam.harita, birim.karo, ortam.harita.karoBul(yürüyüş.x, yürüyüş.z));
+  const yol = yolBul(
+    ortam.harita,
+    birim.karo,
+    ortam.harita.karoBul(yürüyüş.x, yürüyüş.z),
+    birim.takım,
+  );
   if (yol) birim.yolAta(ortam.harita, yol, { x: yürüyüş.x, z: yürüyüş.z });
   else birim.yürüyüş = null;
 }
