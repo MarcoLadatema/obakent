@@ -220,13 +220,38 @@ describe("Yıkım", () => {
 });
 
 describe("Temellerin çakışması", () => {
-  it("art arda konan temeller birbirinin içine giremez, bitişik konabilir", () => {
+  it("art arda konan temeller birbirinin içine giremez, aralarında yürüme payı kalır", () => {
     const oyun = kur();
     expect(oyun.temelKoy("çadır", 0, 12, 20)).toBe("uygun");
     expect(oyun.temelKoy("çadır", 0, 13, 21)).toBe("engel");
     expect(oyun.temelKoy("ambar", 0, 11, 19)).toBe("engel");
-    expect(oyun.temelKoy("çadır", 0, 14, 20)).toBe("uygun");
+    // Bitişik konamaz; bir karo boşluk bırakılınca konur.
+    expect(oyun.temelKoy("çadır", 0, 14, 20)).toBe("bitişik");
+    expect(oyun.temelKoy("çadır", 0, 15, 20)).toBe("uygun");
     expect(oyun.temelKoy("çadır", 0, 39, 5)).toBe("engel");
+  });
+
+  // Ne kadar sık kurulursa kurulsun, her binanın çevresindeki halka yürünebilir kalır.
+  it("binalar en sık dizilişte bile çevrelerinde yürünecek yol bırakır", () => {
+    const oyun = kur();
+    const konanlar = [];
+    for (let z = 14; z <= 30; z++) {
+      for (let x = 8; x <= 30; x++) {
+        if (oyun.yerleşimDenetle("çadır", 0, x, z) !== "uygun") continue;
+        oyun.binaKur("çadır", 0, { x: x + 1, z: z + 1 });
+        konanlar.push({ x, z });
+      }
+    }
+    expect(konanlar.length).toBeGreaterThan(5);
+    const { harita } = oyun;
+    for (const { x, z } of konanlar) {
+      for (let dz = -1; dz <= 2; dz++) {
+        for (let dx = -1; dx <= 2; dx++) {
+          if (dx >= 0 && dz >= 0 && dx < 2 && dz < 2) continue;
+          expect(harita.binaKimliği(x + dx, z + dz)).toBe(0);
+        }
+      }
+    }
   });
 });
 

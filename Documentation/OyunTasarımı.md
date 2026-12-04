@@ -129,8 +129,9 @@ Taş Devri'nde üç bina kurulur; Tunç ve Demir Çağı ekonomi binalarını a�
 **Kurma akışı:**
 
 - Köylü seçiliyken panelde bina düğmeleri görünür. Kısayollar klavyedeki yerlerine göre seçilir: `Z` çadır, `X` ambar, `C` oba, `V` tarla, `B` değirmen, `N` demirci. Yalnızca açılmış binalar görünür.
-- Bina seçilince imlecin altında yarı saydam bir hayalet belirir: kurulabilecek yerde yeşil, kurulamayacak yerde kırmızıdır.
-- Sol tık temeli koyar. `Shift` basılıysa aynı binadan bir tane daha koymak için hayalet kalır. Sağ tık ya da `Esc` vazgeçer.
+- Bina seçilince imlecin altında yarı saydam bir hayalet belirir: kurulabilecek yerde yeşil, kurulamayacak yerde kırmızıdır. Hayalet her zaman karo ızgarasına oturur; çevresinde ızgara çizgileri ve yürüme payı halkası görünür (7d-2).
+- İlk sol tık hayaleti o yere sabitler; sabit hayalet daha belirgin çizilir ve imleci izlemez. Sabit hayaletin üstüne bir kez daha tıklamak temeli koyar, başka bir yere tıklamak hayaleti oraya taşır. Kurulamayan yere sabitlenince nedeni hemen yazılır. `Shift` ile tık beklemeden kurar ve aynı binadan bir tane daha koymak için hayalet kalır. Sağ tık ya da `Esc` vazgeçer (7d-2).
+- **Yürüme payı (7d-2):** Binanın çevresindeki bir karoluk halkada başka bina (köyler dahil) olamaz; böylece binaların arasında her zaman yürünecek yer kalır. Kurulamazsa "Binaların arasında yürüyecek yer kalmalı" uyarısı çıkar. Yapay zekâ bu kurala zaten uyuyordu.
 - Bedel temel konunca düşer. Temel karoları hemen kapatır; içinde kalan birimler en yakın boş karoya çıkar, yolu temelden geçen birimler yeni yol bulur.
 - Seçili köylüler temele yürür ve kurar. Tek köylü binayı tablodaki sürede bitirir; her ek köylü hızı tek köylünün %60'ı kadar artırır (2 köylü 1,6 kat, 3 köylü 2,2 kat).
 - Köylü seçiliyken kendi temeline sağ tıklamak köylüleri kurmaya yollar.
@@ -233,7 +234,7 @@ Tek bir koşul vardır, rakibi yok etmek: bütün binaları (temeller dahil) yı
 
 - 128 × 128 karo. İki başlangıç haritanın karşılıklı köşelerine yakındır; aralarında yaklaşık 125 karo vardır (yürüyerek bir dakika kadar).
 - Göl ve koylar, ormanlar, taş yatakları, meyve çalıları ve altın madenleri gürültüyle dağıtılır. Her başlangıcın çevresi aynı kaynak setiyle, ayna simetrisiyle donatılır.
-- **Dış kuşak (7d-1):** Oynanabilir alanın çevresinde 120 karoluk oynanamayan bir kuşak vardır. Kuşak haritanın kendi zemin gürültülerini, ormanlarını ve nehrini sürdürür: sınırın hemen dışı haritanın devamı gibi ova, göl, kıyı ve ormandır. Dağlar kenardan 10 karo uzaklaştıktan sonra yer yer, yavaş yavaş yükselir; göl ve nehir kıyısında vadiler açılır. Harita kenarı bu yüzden artık suyla çevrili değildir. Kamera odağı, harita kenarından kameranın uzaklığının 0,32 katı kadar içeride kalır: uzaklaştıkça odak içeri çekilir, en uzak görünümde köşeye gidildiğinde bile ekranın yaklaşık %70'i oynanabilir alandır. Kuşağın dış ucu hiçbir açıdan görünmez. Dağlar kenardan uzaklaştıkça kameranın bakış açısından daha yavaş yükselir, bu yüzden kenara bakan kameranın önünü kapatmaz.
+- **Dış kuşak (7d-1):** Oynanabilir alanın çevresinde 120 karoluk oynanamayan bir kuşak vardır. Kuşak haritanın kendi zemin gürültülerini, ormanlarını ve nehrini sürdürür: sınırın hemen dışı haritanın devamı gibi ova, göl, kıyı ve ormandır. Dağlar kenardan 10 karo uzaklaştıktan sonra yer yer, yavaş yavaş yükselir; göl ve nehir kıyısında vadiler açılır. Harita kenarı bu yüzden artık suyla çevrili değildir. Kamera sınırı ekranın zemindeki görüş alanından hesaplanır: her yönde odak, o yöndeki ekran kenarı harita kenarına gelince durur; harita kenarı ekranın kenarından kamera uzaklığının 0,08 katı kadar içeri girebilir, böylece kırmızı çizgi ve dışındaki birkaç karo görünür. Açı, yakınlık ve ekran oranı (telefonun dikey ekranı dahil) ne olursa olsun oynanabilir alanın her yeri ekrana girer. Ekranın zemindeki izi yamuk olduğu için çapraz bakarken köşe kenar sınırlarıyla görünmez; köşe yakınında odak, köşeyi ekrana alacak kadar ileri gidebilir. Bu yüzden köşede çapraz bakarken kuşak daha çok görünür (7d-2 düzeltmesi; önceki kural sabit 0,32 katı paydı ve dar ekranlarda kenarı göstermiyordu). Kuşağın dış ucu hiçbir açıdan görünmez. Dağlar kenardan uzaklaştıkça kameranın bakış açısından daha yavaş yükselir, bu yüzden kenara bakan kameranın önünü kapatmaz.
 - **Sınır çizgisi (7d-1):** Oynanabilir alanın kenarında zemini izleyen ince kırmızı bir kare durur; küçük haritada da ince kırmızı bir çizgidir.
 - **Kamera açısı (7d-1):** Kamera haritanın kenarlarına dik bakarak başlar: oyuncunun köşesi sol altta, rakibinki sağ üsttedir. Q ve E ile serbestçe döner. Binalar çeyrek dönüşlere oturur, hiçbiri çapraz durmaz.
 - **Küçük harita** sağ üst köşededir: araziyi, kaynakları, binaları, birimleri ve kameranın gördüğü alanı gösterir. Sol tık ya da sürükleme kamerayı oraya götürür; sağ tık seçili birimleri oraya yürütür. Küçük harita kamerayla birlikte döner ama ölçeği hiç değişmez. Kamera kenarlara dik bakarken harita küçük haritanın karesini tam doldurur. Kamera döndükçe haritanın köşeleri küçük haritanın dışına taşar, küçük haritanın köşelerinde dış kuşak görünür; boş arka plan kalmaz.
@@ -381,7 +382,7 @@ Oyun mantığı (harita, yol bulma, birim durumu) Three.js'e bağlı değildir; 
 - Tek parmakla sürükleme kamerayı taşır. İki parmağı açıp kapatmak yakınlaştırır veya uzaklaştırır. İki parmağı çevirmek kamerayı döndürür ve yakınlaştırmayla aynı anda çalışır. Küçük harita da kamerayı taşır.
 - Haritada kısa süre basılı tutup kutu görünce sürüklemek, kutunun içindeki oyuncu birimlerini seçer.
 - Birime, binaya veya kaynağa dokunmak seçim yapar. Emir ver düğmesinden sonra haritaya dokunmak seçili birimi yürütür, kaynak toplatır veya kurmaya gönderir. Oba seçiliyken aynı işlem toplanma noktasını belirler.
-- Bina menüsünden tür seçildikten sonra haritaya dokunmak konumu önizler. Kur düğmesi temeli koyar, Vazgeç düğmesi yerleştirmeyi kapatır.
+- Bina menüsünden tür seçilince hayalet ekranın ortasındaki karoya konur. Hayaleti parmakla sürüklemek onu ızgarada taşır; hayaletin dışından başlayan sürükleme kamerayı kaydırır. Başka bir yere dokunmak hayaleti oraya koyar. Hayaletin sağında iki yuvarlak düğme durur: yeşil ✓ temeli koyar, kırmızı ✕ yerleştirmeyi kapatır. Düğmeler hayaletle birlikte kayar ve alttaki paneli örtmez (7d-2).
 - Oyun yatay ve dikey ekranda çalışır. Obaya dön, boştaki köylüyü seç ve seçimi temizle işlemlerine ekrandan ulaşılır.
 
 ## Site ile ilişki
@@ -405,7 +406,7 @@ Oyun kendi deposunda yaşar. Kişisel site (`MarcoLadatema.github.io`) yalnızca
 | 6c-2      | Köylerle ticaret: takas ve kervan                                      | ✅    |
 | 7a        | Bina, köy ve kaynak modelleri, iki dönem                               | ✅    |
 | 7b        | Birim ve hayvan modelleri, animasyonlar                                | ✅    |
-| 7d-1      | Dış kuşak (dağlar, açık deniz), küçük harita kuşağı, karesel kamera    |       |
+| 7d-1      | Dış kuşak (dağlar, açık deniz), küçük harita kuşağı, karesel kamera    | ✅    |
 | 7d-2      | Bina ızgarası, yeni yerleştirme, binalar arası yürüme payı             |       |
 | 7d-3      | Tarlada ekim aşaması, tarlanın içinde çalışan köylü                    |       |
 | 7c        | Ses efektleri ve müzik                                                 |       |

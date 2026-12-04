@@ -12,6 +12,10 @@ interface DokunmatikEylemler {
   kutuyuÇiz(x1: number, y1: number, x2: number, y2: number): void;
   kutuyuSeç(x1: number, y1: number, x2: number, y2: number): void;
   kutuyuGizle(): void;
+  /** Parmak bu noktada bir şeyi tutuyor mu (yerleştirilen binanın hayaleti)? */
+  tutulabilirMi(x: number, y: number): boolean;
+  /** Tutulan şeyi parmağın altına taşır. */
+  taşı(x: number, y: number): void;
 }
 
 interface Parmak {
@@ -27,7 +31,7 @@ interface ParmakÇifti {
   dönüyor: boolean;
 }
 
-type Kip = "bekliyor" | "kaydır" | "seçim" | "çoklu";
+type Kip = "bekliyor" | "kaydır" | "seçim" | "çoklu" | "taşı";
 
 export class DokunmatikDenetleyici {
   private readonly parmaklar = new Map<number, Parmak>();
@@ -98,6 +102,11 @@ export class DokunmatikDenetleyici {
     this.kip = "bekliyor";
     this.başlangıçX = parmak.x;
     this.başlangıçY = parmak.y;
+    // Hayaletin üstünden başlayan sürükleme kamerayı değil hayaleti taşır.
+    if (this.eylemler.tutulabilirMi(parmak.x, parmak.y)) {
+      this.kip = "taşı";
+      return;
+    }
     if (!this.eylemler.kutuSeçilebilirMi()) return;
     this.basılıTutma = setTimeout(() => {
       if (!this.eylemler.kutuSeçilebilirMi()) return;
@@ -132,6 +141,7 @@ export class DokunmatikDenetleyici {
       this.kip = "kaydır";
     }
     if (this.kip === "kaydır") this.eylemler.kaydır(dx, dy);
+    if (this.kip === "taşı") this.eylemler.taşı(x, y);
     if (this.kip === "seçim") this.eylemler.kutuyuÇiz(this.başlangıçX, this.başlangıçY, x, y);
     if (this.çift) this.çiftDeğişti = true;
     parmak.x = x;
@@ -148,7 +158,8 @@ export class DokunmatikDenetleyici {
     if (this.kip === "seçim") {
       if (sürüklendi) this.eylemler.kutuyuSeç(this.başlangıçX, this.başlangıçY, x, y);
       this.eylemler.kutuyuGizle();
-    } else if (this.kip === "bekliyor" && !sürüklendi) this.eylemler.dokun(x, y);
-    else if (this.kip === "çoklu") this.çokluyaGeç();
+    } else if ((this.kip === "bekliyor" || this.kip === "taşı") && !sürüklendi) {
+      this.eylemler.dokun(x, y);
+    } else if (this.kip === "çoklu") this.çokluyaGeç();
   }
 }

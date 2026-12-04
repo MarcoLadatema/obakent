@@ -13,6 +13,9 @@ export class MobilKontroller {
   private readonly emir = document.querySelector<HTMLButtonElement>("#mobil-emir")!;
   private readonly kur = document.querySelector<HTMLButtonElement>("#mobil-kur")!;
   private öncekiKip = false;
+  /** Düğmelerin en son yazılan yeri; piksel değişmedikçe DOM'a dokunulmaz. */
+  private düğmeX = NaN;
+  private düğmeY = NaN;
 
   constructor(eylemler: MobilEylemler) {
     this.temizle.addEventListener("click", eylemler.seçimTemizle);
@@ -43,16 +46,34 @@ export class MobilKontroller {
     emirVerilebilir: boolean,
     emirBekleniyor: boolean,
     yerleştiriliyor: boolean,
-    yerSeçildi: boolean,
+    kurulabilir: boolean,
   ): void {
     if (this.oynama.hidden !== yerleştiriliyor) this.oynama.hidden = yerleştiriliyor;
-    if (this.yerleştirme.hidden === yerleştiriliyor) this.yerleştirme.hidden = !yerleştiriliyor;
+    if (!yerleştiriliyor && !this.yerleştirme.hidden) this.yerleştirme.hidden = true;
     if (this.temizle.disabled === seçimVar) this.temizle.disabled = !seçimVar;
     if (this.emir.disabled === emirVerilebilir) this.emir.disabled = !emirVerilebilir;
-    if (this.kur.disabled === yerSeçildi) this.kur.disabled = !yerSeçildi;
+    if (this.kur.disabled === kurulabilir) this.kur.disabled = !kurulabilir;
     if (this.öncekiKip !== emirBekleniyor) {
       this.öncekiKip = emirBekleniyor;
       this.emir.setAttribute("aria-pressed", String(emirBekleniyor));
     }
+  }
+
+  /**
+   * Kur ve vazgeç düğmelerini hayaletin sağına, ekran noktası (x, y)'ye koyar;
+   * `null` gelirse gizler. Her karede çağrılır, yalnızca yer değişince yazar.
+   */
+  düğmeleriKonumla(x: number | null, y: number): void {
+    if (x === null) {
+      if (!this.yerleştirme.hidden) this.yerleştirme.hidden = true;
+      return;
+    }
+    if (this.yerleştirme.hidden) this.yerleştirme.hidden = false;
+    const kutuX = Math.round(x);
+    const kutuY = Math.round(y);
+    if (kutuX === this.düğmeX && kutuY === this.düğmeY) return;
+    this.düğmeX = kutuX;
+    this.düğmeY = kutuY;
+    this.yerleştirme.style.transform = `translate(${kutuX}px, ${kutuY}px)`;
   }
 }

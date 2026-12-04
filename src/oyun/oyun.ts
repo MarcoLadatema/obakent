@@ -99,8 +99,12 @@ export interface Atış {
  * - `obaVar`: bölgede bitmiş bir oba var;
  * - `obaTemelinVar`: bu taraf bölgeye zaten bir oba temeli koymuş.
  */
+/** İki binanın kapladığı karolar arasında en az bu kadar boş karo kalır. */
+export const YÜRÜME_PAYI = 1;
+
+/** `bitişik`: başka bir binaya ya da köye bir karodan yakın; aradan yürünemez. */
 export type YerleşimSonucu =
-  "uygun" | "engel" | "sınırda" | "bölgeSeninDeğil" | "obaVar" | "obaTemelinVar";
+  "uygun" | "engel" | "bitişik" | "sınırda" | "bölgeSeninDeğil" | "obaVar" | "obaTemelinVar";
 /** `çağKilitli`: binanın çağına henüz geçilmedi. */
 export type KurmaSonucu = YerleşimSonucu | "kaynakYetersiz" | "çağKilitli";
 
@@ -362,6 +366,16 @@ export class Oyun
       }
     }
     if (bölge === null) return "engel";
+    // Yürüme payı: binanın çevresindeki bir karoluk halkada başka bina olamaz.
+    // Böylece en sık dizilişte bile her binanın dört yanında yürünecek yol kalır.
+    for (let dz = -YÜRÜME_PAYI; dz < boyut + YÜRÜME_PAYI; dz++) {
+      for (let dx = -YÜRÜME_PAYI; dx < boyut + YÜRÜME_PAYI; dx++) {
+        if (dx >= 0 && dz >= 0 && dx < boyut && dz < boyut) continue;
+        if (harita.içindeMi(x + dx, z + dz) && harita.binaKimliği(x + dx, z + dz) !== 0) {
+          return "bitişik";
+        }
+      }
+    }
     const sahip = this.bölgeSahibi(bölge);
     if (tür !== "oba") return sahip === takım ? "uygun" : "bölgeSeninDeğil";
     if (sahip !== null) return "obaVar";
