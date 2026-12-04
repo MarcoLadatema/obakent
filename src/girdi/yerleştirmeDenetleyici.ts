@@ -1,5 +1,5 @@
-import { BİNA_BİLGİSİ, type BinaTürü } from "../binalar/bina";
-import type { KurmaSonucu, Oyun } from "../oyun/oyun";
+import { BİNA_BİLGİSİ, type Bina, type BinaTürü } from "../binalar/bina";
+import type { KurmaSonucu, Oyun, TaşımaSonucu } from "../oyun/oyun";
 import type { YerleştirmeHayaleti } from "../sahne/yerleştirmeHayaleti";
 import type { SeçimDenetleyici } from "./seçimDenetleyici";
 
@@ -21,10 +21,15 @@ interface Alan {
  * parmakla sürüklemek onu taşır, başka bir yere dokunmak onu oraya koyar.
  * Temeli hayaletin yanındaki "Kur" düğmesi koyar.
  *
+ * Taşıma: `taşımayaBaşla` aynı kipi taşınan binanın türüyle açar. Köylü
+ * seçimi gerekmez; kurulunca temel yerine `Oyun.taşı` çağrılır.
+ *
  * Kurulamayan yerde nedeni `bildir` ile söylenir.
  */
 export class YerleştirmeDenetleyici {
   private tür: BinaTürü | null = null;
+  /** Taşınan bina; boşsa yeni bina kuruluyordur. */
+  private taşınanBina: Bina | null = null;
   private fare: { x: number; y: number } | null = null;
   /** Sabitlenen yer; boşsa hayalet imleci izler. */
   private sabit: Alan | null = null;
@@ -36,7 +41,7 @@ export class YerleştirmeDenetleyici {
     private readonly oyun: Oyun,
     private readonly seçim: SeçimDenetleyici,
     private readonly hayalet: YerleştirmeHayaleti,
-    private readonly bildir: (sonuç: Exclude<KurmaSonucu, "uygun">) => void,
+    private readonly bildir: (sonuç: Exclude<KurmaSonucu | TaşımaSonucu, "uygun">) => void,
     private readonly dokunmatikMi: () => boolean,
   ) {
     // Yakalama evresinde dinlenir ki seçim denetleyicisinden önce çalışsın.
@@ -60,8 +65,14 @@ export class YerleştirmeDenetleyici {
     return this.sabit;
   }
 
+  /** Taşınan bina; kip kapalıysa ya da yeni bina kuruluyorsa `null`. */
+  get taşınan(): Bina | null {
+    return this.taşınanBina;
+  }
+
   başla(tür: BinaTürü): void {
     this.tür = tür;
+    this.taşınanBina = null;
     this.sabit = null;
     // Dokunmatikte imleç yoktur: hayalet ekranın ortasındaki karoya konur.
     if (this.dokunmatikMi()) {
@@ -70,8 +81,15 @@ export class YerleştirmeDenetleyici {
     }
   }
 
+  /** Bitmiş binanın yeni yerini seçme kipini açar. */
+  taşımayaBaşla(bina: Bina): void {
+    this.başla(bina.tür);
+    this.taşınanBina = bina;
+  }
+
   vazgeç(): void {
     this.tür = null;
+    this.taşınanBina = null;
     this.sabit = null;
     this.hayalet.gizle();
   }
@@ -117,8 +135,9 @@ export class YerleştirmeDenetleyici {
   /** Her karede hayaleti yerine koyar ve rengini yerin uygunluğuna göre ayarlar. */
   güncelle(): void {
     if (!this.tür) return;
-    // Köylüler başka bir şeyle değiştirildiyse kip kapanır.
-    if (!this.köylüVarMı()) {
+    // Köylüler başka bir şeyle değiştirildiyse kip kapanır; taşımada taşınan
+    // bina yıkıldıysa ya da artık seçili değilse.
+    if (!this.sürdürülebilirMi()) {
       this.vazgeç();
       return;
     }
@@ -171,8 +190,20 @@ export class YerleştirmeDenetleyici {
     );
   }
 
+  private sürdürülebilirMi(): boolean {
+    const taşınan = this.taşınanBina;
+    if (!taşınan) return this.köylüVarMı();
+    return !taşınan.kaldırıldı && !taşınan.sökülüyor && this.seçim.seçim.bina === taşınan;
+  }
+
   private kur(alan: Alan, sürdür: boolean): void {
-    if (!this.tür || !this.köylüVarMı()) return;
+    if (!this.tür || !this.sürdürülebilirMi()) return;
+    if (this.taşınanBina) {
+      const sonuç = this.oyun.taşı(this.taşınanBina, alan.x, alan.z);
+      if (sonuç === "uygun") this.vazgeç();
+      else this.bildir(sonuç);
+      return;
+    }
     const sonuç = this.oyun.temelKoy(this.tür, 0, alan.x, alan.z, this.köylüler());
     if (sonuç !== "uygun") {
       this.bildir(sonuç);

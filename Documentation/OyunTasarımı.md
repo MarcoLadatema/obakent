@@ -143,6 +143,16 @@ Taş Devri'nde üç bina kurulur; Tunç ve Demir Çağı ekonomi binalarını a�
 
 **Yerleşim kuralları:** binanın bütün karoları haritanın içinde, su olmayan, kaynak ve bina bulunmayan karolar olmalıdır. Temeller de bina sayılır: art arda hızlı konan temeller birbirinin içine giremez. Binalar birbirine bitişik kurulabilir. Hayalet harita kenarında içeride tutulur, dışarı taşmaz.
 
+### Bina taşıma
+
+- Oyuncu kendi bitmiş binasını başka bir yere taşıyabilir: panelde "Taşı" düğmesi ya da `M` tuşu. Oba taşınamaz (bölge sahipliğini belirler). Bina canı tam ve üretim sırası boş olmalıdır; değilse düğme soluk görünür ve basınca nedenini söyler.
+- Düğme yerleştirme kipini açar; yeni yer kurmadaki kurallarla seçilir (kendi bölgen, yürüme payı, engel yok). Eski binanın kapladığı alan seçilemez.
+- Yer seçilince oraya hemen bedelsiz bir temel konur ve yeri tutar; temel "taşınan bina bekleniyor" der ve henüz kurulamaz. Oyuncunun en yakın boştaki köylüsü (yoksa en yakın köylüsü) eski binayı sökmeye gider. Sağ tıkla başka köylüler de söküme katılabilir; söküm kurma hızıyla ilerler ve tek köylüyle binanın kurma süresinin yarısını alır. Bina söküldükçe görünümde alçalır.
+- Söküm bitince eski bina kalkar (yıkım sesi çıkmaz), sökenler yeni temele yürür ve bina orada baştan, normal kurma süresiyle kurulur. Taşımanın kaynak bedeli yoktur; yalnızca zaman alır. Söküm sürerken bina çalışmaya devam eder; söküldükten sonra yeni yerde bitene kadar çalışmaz: çadır nüfus vermez, ambar kaynak kabul etmez.
+- Tarla taşınınca kalan yiyeceği ve ekim ayarları yeni tarlaya geçer; yeniden dolmaz.
+- İptal: sökülen binanın ya da bekleyen temelin panelinde "Taşımayı iptal et". Söküm bitmeden iptal edilirse bina olduğu gibi kalır. Söküm bittikten sonra temel iptal edilirse bina kaybolur; bedeli ödenmediği için iade yoktur. Eski bina söküm sırasında yıkılırsa yeni yerdeki temel de kalkar.
+- Yapay zekâ binalarını taşımaz.
+
 ### Tarla
 
 - Tarla bir yiyecek kaynağıdır: 300 yiyecek verir. Tükenince yıkılmaz, **ekim bekler** (7d-3): toprak çıplak kalır, panelde "Ekim bekliyor" yazar.
@@ -405,6 +415,7 @@ Oyun kendi deposunda yaşar. Kişisel site (`MarcoLadatema.github.io`) yalnızca
 - **Ana menü:** oyun açılınca çıkar; arkasında oynanacak harita görünür, oyunun panelleri gizlidir. Düğmeler: Yeni maç, Ayarlar, Nasıl oynanır. Maç başlayana kadar oyun zamanı ilerlemez.
 - **Yeni maç:** zorluk seçilir (çift tık hemen başlatır) ve harita numarası görünür. "Başka harita" sayfayı yeni bir numarayla yeniler ve bu sayfaya döner; yeni harita arkada görünür. Numara elle de yazılabilir: aynı numara hep aynı haritayı verir. Arkadaki haritada "Başla" sayfayı yenilemeden maçı başlatır; başka bir numara ya da süren bir maçın içinden yeni maç sayfayı yeniler ve maç hemen başlar (bu durumda "Başlarsan şu anki maç biter." yazar).
 - **Duraklatma:** üst şeridin başındaki ☰ düğmesi ya da Esc açar. Esc önce yerleştirmeyi, sonra emir kipini, sonra seçimi iptal eder; iptal edilecek bir şey kalmayınca oyunu durdurur. Menü açıkken oyun, animasyonlar ve kamera durur, müzik sürer; oyunun kısayolları çalışmaz, Esc bir önceki sayfaya döner, duraklatma sayfasında oyuna döner. Düğmeler: Devam et, Ayarlar, Nasıl oynanır, Yeni maç. Maç sonu penceresindeki "Yeni maç" da Yeni maç sayfasını açar.
+- **Tam ekran:** ana menüde ve duraklatma menüsünde "Tam ekran" düğmesi oyunu tam ekrana alır; tam ekrandayken yazısı "Tam ekrandan çık" olur ve basınca eski hâline döner. Esc ya da tarayıcının kendi düğmesiyle çıkılınca da yazı güncellenir. Tarayıcı tam ekranı desteklemiyorsa (iPhone'daki Safari) düğme görünmez; orada oyun Paylaş menüsünden "Ana Ekrana Ekle" ile eklenip açılınca tarayıcı çubukları olmadan açılır (`manifest.webmanifest`). Site oyunu çerçevede açarken çerçeveye `allow="fullscreen"` vermelidir (8c).
 - **Ayarlar:** ses (efekt, müzik, ortam, sesi kapat), gölgeler (açık, kapalı), arayüz boyutu (küçük, olağan, büyük, çok büyük; oyun tuvali değişmez), kamera kaydırma hızı (%50 ile %200, klavye ve ekran kenarı için), dil (Türkçe, English). Her değişiklik hemen uygulanır ve tarayıcıda saklanır. Dil, maç başlamadıysa sayfa yenilenerek hemen değişir; maç sürüyorsa bir sonraki maçta değişir. Adresteki `?dil=` parametresi saklanan dilden önce gelir; dil değişince adres de güncellenir.
 - **Nasıl oynanır:** amaç, bölgeler ve köyler hakkında kısa bilgi, fare ve klavye kısayolları; dokunmatik cihazda kısayollar yerine dokunma rehberi görünür. Eski sağ alttaki Kontroller paneli kaldırıldı.
 

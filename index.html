@@ -12,6 +12,12 @@
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 3 29 27H3z' fill='%23e8c25c'/%3E%3Cpath d='M16 13l5 14H11z' fill='%239a7350'/%3E%3C/svg%3E"
     />
     <title>Obakent</title>
+    <!-- Telefonda ana ekrana eklenince tarayıcı çubukları olmadan açılır (iPhone'da tam ekranın tek yolu). -->
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="simge-180.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   </head>
   <body>
     <main id="oyun" aria-label="Obakent"></main>
@@ -64,6 +70,7 @@
               data-git="yeniMaç"
               data-metin="menü.yeniMaç"
             ></button>
+            <button type="button" class="tam-ekran-düğmesi" data-metin="menü.tamEkran"></button>
             <button type="button" data-git="ayarlar" data-metin="menü.ayarlar"></button>
             <button type="button" data-git="nasıl" data-metin="menü.nasıl"></button>
           </div>
@@ -78,6 +85,7 @@
               data-eylem="devam"
               data-metin="menü.devam"
             ></button>
+            <button type="button" class="tam-ekran-düğmesi" data-metin="menü.tamEkran"></button>
             <button type="button" data-git="ayarlar" data-metin="menü.ayarlar"></button>
             <button type="button" data-git="nasıl" data-metin="menü.nasıl"></button>
             <button type="button" data-git="yeniMaç" data-metin="menü.yeniMaç"></button>

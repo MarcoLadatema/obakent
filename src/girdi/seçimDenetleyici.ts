@@ -379,6 +379,13 @@ export class SeçimDenetleyici {
           this.işaret.göster(nokta.x, y, nokta.z, İŞ_RENGİ);
         return;
       }
+      // Taşınmak üzere sökülen binaya sağ tık köylüleri sökmeye yollar.
+      if (bina.sökülüyor) {
+        if (this.oyun.sökmeyeGönder(birimler, bina) > 0) {
+          this.işaret.göster(nokta.x, y, nokta.z, İŞ_RENGİ);
+        }
+        return;
+      }
       // Hasarlı binaya sağ tık köylüleri onarmaya yollar.
       if (hasarlıMı(bina) && this.oyun.onarmayaGönder(birimler, bina) > 0) {
         this.işaret.göster(nokta.x, y, nokta.z, İŞ_RENGİ);

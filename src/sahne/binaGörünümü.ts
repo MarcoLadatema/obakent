@@ -700,8 +700,10 @@ export class BinaGörünümü {
       }
       if (model.pervane && bina.tamamlandı) model.pervane.rotation.z = -zaman * 1.4;
       model.gövde.visible = bina.ilerleme > 0;
-      model.gövde.scale.y = bina.tamamlandı ? 1 : 0.15 + 0.85 * bina.ilerleme;
-      model.temel.visible = !bina.tamamlandı;
+      // Taşınmak için sökülen bina kurulurken olduğu gibi yavaş yavaş alçalır.
+      const boy = bina.sökülüyor ? 1 - bina.sökümİlerlemesi : bina.ilerleme;
+      model.gövde.scale.y = bina.tamamlandı && !bina.sökülüyor ? 1 : 0.15 + 0.85 * boy;
+      model.temel.visible = !bina.tamamlandı || bina.sökülüyor;
 
       const seçiliMi = bina === seçili;
       model.halka.visible = seçiliMi;

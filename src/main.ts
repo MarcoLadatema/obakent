@@ -17,6 +17,7 @@ import { AyarlarPaneli } from "./arayüz/ayarlarPaneli";
 import { PanelDüğmesi } from "./arayüz/panelGizleme";
 import { açılışKararı, Menü, yenilenenSayfayıAyarla } from "./arayüz/menü";
 import { SesAyarlarıPaneli } from "./arayüz/sesAyarları";
+import { tamEkranDüğmeleriniKur } from "./arayüz/tamEkran";
 import { BİNA_BİLGİSİ, KURULABİLİR_BİNALAR, type Bina } from "./binalar/bina";
 import { binanınBirimleri } from "./birimler/birimBilgisi";
 import type { Takım } from "./birimler/birim";
@@ -219,11 +220,17 @@ async function başlat(): Promise<void> {
       oyun.binayıYık(bina);
       seçim.temizle();
     },
+    taşımayaBaşla: (bina) => {
+      emirBekleniyor = false;
+      yerleştirme.taşımayaBaşla(bina);
+    },
+    taşımayıİptalEt: (bina) => oyun.taşımayıİptalEt(bina),
   };
   let yıkmaOnayı: { bina: Bina; zaman: number } | null = null;
   const hud = new Hud(çevirmen, oyun, eylemler);
   hud.uyarılınca = () => ses.çal("uyarı", 1, 0, false);
   new SesAyarlarıPaneli(çevirmen, ses);
+  tamEkranDüğmeleriniKur(çevirmen);
   new AyarlarPaneli(
     çevirmen,
     (ayarlar) => {
@@ -377,6 +384,16 @@ async function başlat(): Promise<void> {
         if (bina && tür && bina.takım === 0 && !o.repeat) eylemler.birimÜret(bina, tür);
         break;
       }
+      case "KeyM": {
+        // Seçili kendi binasını taşı.
+        const bina = seçim.seçim.bina;
+        if (bina?.tamamlandı && bina.takım === 0 && bina.tür !== "oba" && !bina.sökülüyor) {
+          if (bina.can < bina.bilgi.can - 0.01) hud.uyar("uyarı.canEksik");
+          else if (bina.kuyruk.length > 0) hud.uyar("uyarı.üretimVar");
+          else eylemler.taşımayaBaşla(bina);
+        }
+        break;
+      }
       case "KeyT": {
         const bina = seçim.seçim.bina;
         if (bina?.tür === "oba" && bina.takım === 0 && !o.repeat) eylemler.çağAtla(bina);
@@ -483,7 +500,7 @@ async function başlat(): Promise<void> {
       seçimVar,
       seçili.bina !== null || seçili.köy !== null,
     );
-    hud.güncelle(seçili, yerleştirme.yerleştirilen);
+    hud.güncelle(seçili, yerleştirme.yerleştirilen, yerleştirme.taşınan !== null);
     mobil.güncelle(
       seçimVar,
       emirVerilebilir,

@@ -1,0 +1,14 @@
+{
+  "name": "Obakent",
+  "short_name": "Obakent",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "background_color": "#bfe6f2",
+  "theme_color": "#3a2a1a",
+  "icons": [
+    { "src": "simge.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "simge-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "simge-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

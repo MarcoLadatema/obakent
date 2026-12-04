@@ -6,7 +6,7 @@ import {
   type Bina,
   type BinaTürü,
 } from "../binalar/bina";
-import { hasarlıMı, kuranSayısı } from "../binalar/kurma";
+import { hasarlıMı, kuranSayısı, sökenSayısı } from "../binalar/kurma";
 import { köprüKuranSayısı } from "../binalar/köprüKurma";
 import { KÖPRÜ_BEDELİ, KÖPRÜ_CANI, type Geçit } from "../dünya/geçit";
 import type { İşTürü, Üretim } from "../binalar/bina";
@@ -65,6 +65,9 @@ export interface HudEylemleri {
   temeliİptalEt(bina: Bina): void;
   /** Bitmiş binayı yıkar; onay için ikinci basış gerekir. */
   binayıYık(bina: Bina, kaynak: "tuş" | "düğme"): void;
+  /** Binanın yeni yerini seçme kipini açar. */
+  taşımayaBaşla(bina: Bina): void;
+  taşımayıİptalEt(bina: Bina): void;
   /** Obada bir sonraki çağa geçişi başlatır. */
   çağAtla(oba: Bina): void;
   geliştir(bina: Bina, ad: GeliştirmeAdı): void;
@@ -116,6 +119,7 @@ const KISAYOLLAR: readonly [MetinAnahtarı | { sabit: string }, MetinAnahtarı][
   [{ sabit: "Z X C V B N R F G Y U" }, "eylem.kur"],
   [{ sabit: "T" }, "eylem.çağAtla"],
   [{ sabit: "Delete" }, "eylem.temeliİptal"],
+  [{ sabit: "M" }, "eylem.taşı"],
   [{ sabit: "H" }, "eylem.obaSeç"],
   [{ sabit: "." }, "eylem.boştaki"],
   ["tuş.esc", "eylem.menü"],
@@ -143,6 +147,8 @@ type KöylüDurumu =
   | "avlanıyor"
   | "kaçıyor"
   | "onarmayaGidiyor"
+  | "sökmeyeGidiyor"
+  | "söküyor"
   | "onarıyor"
   | "köprüyeGidiyor"
   | "köprüKuruyor"
@@ -174,6 +180,8 @@ export class Hud {
   /** Panelin içeriği en son ne zaman denetlendi; seçim değişmedikçe saniyede 10 kez yeter. */
   private sonPanelDenetimi = 0;
   private readonly küçültme: PanelDüğmesi;
+  /** Yerleştirilen bina taşınan bir bina mı (bedeli yok)? */
+  private taşımaYerleştirmesi = false;
   private sonSeçimİzi: {
     bina: Bina | null;
     kaynak: KaroKonumu | null;
@@ -227,7 +235,7 @@ export class Hud {
    * Her karede çağrılır; yalnızca değişen yerlere dokunur. `yerleştirilen`
    * doluysa oyuncu o binanın yerini seçiyordur ve panel bunu anlatır.
    */
-  güncelle(seçim: Seçim, yerleştirilen: BinaTürü | null = null): void {
+  güncelle(seçim: Seçim, yerleştirilen: BinaTürü | null = null, taşıma = false): void {
     // Sayaçlar her karede okunur ama yazı yalnızca sayı değişince yeniden
     // oluşturulur; değişmeyen değer için metin biçimlenmez, DOM'a dokunulmaz.
     const hazine = this.oyun.hazine(0);
@@ -267,6 +275,7 @@ export class Hud {
 
     if (this.oyun.kazanan !== null && !this.maçSonuGösterildi) this.maçSonunuGöster();
 
+    this.taşımaYerleştirmesi = taşıma;
     this.paneliGüncelle(seçim, yerleştirilen);
   }
 
@@ -357,7 +366,7 @@ export class Hud {
 
   private paneliDenetle(seçim: Seçim, yerleştirilen: BinaTürü | null): void {
     const imza = yerleştirilen
-      ? `yerleştirme:${yerleştirilen}:${this.karşılarMı(BİNA_BİLGİSİ[yerleştirilen].maliyet)}`
+      ? `yerleştirme:${yerleştirilen}:${this.taşımaYerleştirmesi || this.karşılarMı(BİNA_BİLGİSİ[yerleştirilen].maliyet)}`
       : this.imza(seçim);
     if (imza !== this.panelİmzası) {
       this.panelİmzası = imza;
@@ -392,7 +401,8 @@ export class Hud {
     if (!bina) return;
     const üretim = bina.kuyruk[0];
     let oran: number;
-    if (bina.tür === "tarla" && bina.tamamlandı) {
+    if (bina.sökülüyor) oran = bina.sökümİlerlemesi;
+    else if (bina.tür === "tarla" && bina.tamamlandı) {
       oran = bina.ekimBekliyor
         ? bina.ekimİlerlemesi
         : bina.kalanYiyecek / (bina.bilgi.tarlaYiyeceği ?? 1);
@@ -466,7 +476,10 @@ export class Hud {
     if (seçim.bina) {
       const b = seçim.bina;
       if (!b.tamamlandı) {
-        return `temel:${b.kimlik}:${kuranSayısı(this.oyun.birimler, b)}:${Math.ceil(b.can)}`;
+        return `temel:${b.kimlik}:${kuranSayısı(this.oyun.birimler, b)}:${Math.ceil(b.can)}:${b.taşınan !== null}`;
+      }
+      if (b.sökülüyor) {
+        return `söküm:${b.kimlik}:${sökenSayısı(this.oyun.birimler, b)}:${Math.ceil(b.can)}`;
       }
       if (b.tür === "tarla") {
         const ekim = `${b.ekimBekliyor}:${b.ekimÖdendi}:${b.ekimİlerlemesi > 0}:${b.otomatikEk}:${this.karşılarMı(EKİM_BEDELİ)}`;
@@ -501,6 +514,7 @@ export class Hud {
     if (seçim.bina) {
       const b = seçim.bina;
       if (!b.tamamlandı) return this.temelPaneli(b);
+      if (b.sökülüyor) return this.sökümPaneli(b);
       if (b.tür === "tarla") return this.tarlaPaneli(b);
       return b.bilgi.üretim || this.geliştirmeBinasıMı(b)
         ? this.işPaneli(b)
@@ -647,6 +661,8 @@ export class Hud {
       kaçıyor: "durum.kaçıyor",
       avlanıyor: "durum.avlanıyor",
       onarmayaGidiyor: "durum.onarmayaGidiyor",
+      sökmeyeGidiyor: "durum.sökmeyeGidiyor",
+      söküyor: "durum.söküyor",
       onarıyor: "durum.onarıyor",
       köprüyeGidiyor: "durum.köprüyeGidiyor",
       köprüKuruyor: "durum.köprüKuruyor",
@@ -722,8 +738,12 @@ export class Hud {
   /** Oyuncu binanın yerini seçerken: hangi bina, bedeli ve nasıl kurulacağı. */
   private yerleştirmePaneli(tür: BinaTürü): Node[] {
     const satır = yap("div", "panel-satır");
-    satır.append(this.bedel(BİNA_BİLGİSİ[tür].maliyet));
-    satır.append(yap("span", "panel-durum", this.çevirmen.metin(`binaAçıklaması.${tür}`)));
+    if (this.taşımaYerleştirmesi) {
+      satır.append(yap("span", "panel-durum", this.çevirmen.metin("taşıma.yerleştirme")));
+    } else {
+      satır.append(this.bedel(BİNA_BİLGİSİ[tür].maliyet));
+      satır.append(yap("span", "panel-durum", this.çevirmen.metin(`binaAçıklaması.${tür}`)));
+    }
     return [
       this.başlık(BİNA_SİMGELERİ[tür], this.çevirmen.metin(`bina.${tür}`)),
       satır,
@@ -742,6 +762,19 @@ export class Hud {
     const yüzde = yap("span", "yüzde", `%${Math.floor(bina.ilerleme * 100)}`);
     this.yüzdeYazısı = yüzde;
 
+    if (bina.taşınan) {
+      // Taşıma temeli: eski bina sökülene kadar kurulamaz.
+      const satır = yap("div", "panel-satır");
+      satır.append(
+        yap("span", "panel-durum", this.çevirmen.metin("taşıma.bekliyor")),
+        this.taşımaİptalDüğmesi(bina),
+      );
+      return [
+        this.başlık(BİNA_SİMGELERİ[bina.tür], this.çevirmen.metin(`bina.${bina.tür}`)),
+        satır,
+        yap("p", "panel-not", this.çevirmen.metin("taşıma.bekliyorNotu")),
+      ];
+    }
     const iptal = yap("button", "üret-düğmesi iptal-düğmesi") as HTMLButtonElement;
     iptal.type = "button";
     iptal.append(
@@ -774,11 +807,72 @@ export class Hud {
     satır.append(
       yap("span", "panel-durum", this.çevirmen.metin(`binaAçıklaması.${bina.tür}`)),
       this.canRozeti(bina.can, bina.enYüksekCan),
-      this.yıkDüğmesi(bina),
+      ...this.binaDüğmeleri(bina),
     );
     const not = this.onarımNotu(bina);
     const başlık = this.başlık(BİNA_SİMGELERİ[bina.tür], this.çevirmen.metin(`bina.${bina.tür}`));
     return not ? [başlık, satır, not] : [başlık, satır];
+  }
+
+  /** Bitmiş kendi binasının başlığındaki düğmeler: taşı (oba dışında) ve yık. */
+  private binaDüğmeleri(bina: Bina): HTMLElement[] {
+    if (bina.takım !== 0 || bina.tür === "oba") return [this.yıkDüğmesi(bina)];
+    return [this.taşıDüğmesi(bina), this.yıkDüğmesi(bina)];
+  }
+
+  /** Taşı: canı tam ve üretim sırası boşsa yeni yer seçme kipini açar; değilse nedenini söyler. */
+  private taşıDüğmesi(bina: Bina): HTMLElement {
+    const düğme = yap("button", "üret-düğmesi taşı-düğmesi") as HTMLButtonElement;
+    düğme.type = "button";
+    const engel: MetinAnahtarı | null =
+      bina.can < bina.bilgi.can - 0.01
+        ? "bina.taşıCanEksik"
+        : bina.kuyruk.length > 0
+          ? "bina.taşıÜretimVar"
+          : null;
+    düğme.title = this.çevirmen.metin(engel ?? "bina.taşıİpucu");
+    düğme.classList.toggle("yetersiz", engel !== null);
+    düğme.append(yap("span", "üret-adı", this.çevirmen.metin("bina.taşı")), yap("kbd", "", "M"));
+    düğme.addEventListener("click", () => {
+      if (engel) this.uyar(engel === "bina.taşıCanEksik" ? "uyarı.canEksik" : "uyarı.üretimVar");
+      else this.eylemler.taşımayaBaşla(bina);
+    });
+    return düğme;
+  }
+
+  /** Taşınmak üzere sökülen bina: söküm ilerlemesi, söken sayısı ve iptal. */
+  private sökümPaneli(bina: Bina): Node[] {
+    const söken = sökenSayısı(this.oyun.birimler, bina);
+    const çubukKabı = yap("span", "temel-ilerleme");
+    const çubuk = yap("span", "ilerleme");
+    çubukKabı.append(çubuk);
+    this.ilerlemeÇubuğu = çubuk;
+    const yüzde = yap("span", "yüzde", `%${Math.floor(bina.sökümİlerlemesi * 100)}`);
+    this.yüzdeYazısı = yüzde;
+    const satır = yap("div", "panel-satır");
+    satır.append(
+      yap("span", "panel-durum", this.çevirmen.metin("taşıma.sökülüyor")),
+      çubukKabı,
+      yüzde,
+      this.taşımaİptalDüğmesi(bina),
+    );
+    const not =
+      söken > 0
+        ? yap("p", "panel-not", this.çevirmen.metin("taşıma.söken", { adet: söken }))
+        : yap("p", "panel-not uyarı-notu", this.çevirmen.metin("taşıma.sökenYok"));
+    return [
+      this.başlık(BİNA_SİMGELERİ[bina.tür], this.çevirmen.metin(`bina.${bina.tür}`)),
+      satır,
+      not,
+    ];
+  }
+
+  private taşımaİptalDüğmesi(bina: Bina): HTMLElement {
+    const düğme = yap("button", "üret-düğmesi iptal-düğmesi") as HTMLButtonElement;
+    düğme.type = "button";
+    düğme.append(yap("span", "üret-adı", this.çevirmen.metin("taşıma.iptal")));
+    düğme.addEventListener("click", () => this.eylemler.taşımayıİptalEt(bina));
+    return düğme;
   }
 
   private yıkDüğmesi(bina: Bina): HTMLElement {
@@ -1358,7 +1452,7 @@ export class Hud {
     }
 
     const başlık = this.başlık(BİNA_SİMGELERİ[bina.tür], this.çevirmen.metin(`bina.${bina.tür}`));
-    başlık.append(this.canRozeti(bina.can, bina.enYüksekCan), this.yıkDüğmesi(bina));
+    başlık.append(this.canRozeti(bina.can, bina.enYüksekCan), ...this.binaDüğmeleri(bina));
     const onarım = this.onarımNotu(bina);
     if (onarım) notlar.unshift(onarım);
     return [başlık, düğmeler, kuyrukSatırı, ...notlar];
@@ -1380,7 +1474,7 @@ export class Hud {
       kalanYazısı,
       çubukKabı,
       this.canRozeti(bina.can, bina.enYüksekCan),
-      this.yıkDüğmesi(bina),
+      ...this.binaDüğmeleri(bina),
     );
     // Ekim: elle ekme düğmesi (bedel ödenmediyse) ve otomatik ekim anahtarı.
     const ekimSatırı = yap("div", "panel-satır iş-düğmeleri");
@@ -1462,6 +1556,7 @@ function köylüDurumu(b: Birim): KöylüDurumu {
     return "avlanıyor";
   }
   if (b.görev?.tür === "kurma") {
+    if (b.görev.söküm) return b.görev.aşama === "kuruyor" ? "söküyor" : "sökmeyeGidiyor";
     if (b.görev.onarım) return b.görev.aşama === "kuruyor" ? "onarıyor" : "onarmayaGidiyor";
     return b.görev.aşama === "kuruyor" ? "kuruyor" : "temeleGidiyor";
   }

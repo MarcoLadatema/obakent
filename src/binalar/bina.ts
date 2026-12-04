@@ -188,6 +188,9 @@ export const EKİM_BEDELİ = { odun: 40 } as const;
 /** Tek köylünün tarlayı yeniden ekme süresi (saniye). */
 export const EKİM_SÜRESİ = 6;
 
+/** Taşınan binayı sökmek, kurma süresinin bu kadarını alır (tek köylüyle). */
+export const SÖKÜM_ORANI = 0.5;
+
 /** Bir binanın üretim sırasına aynı anda alınabilecek en fazla birim. */
 export const ÜRETİM_SIRASI_SINIRI = 5;
 
@@ -229,6 +232,20 @@ export class Bina {
   ekimİlerlemesi = 0;
   /** Oyundan kaldırıldı mı (yıkıldı, iptal edildi)? Eski başvurular bunu denetler. */
   kaldırıldı = false;
+  /**
+   * Taşıma: bitmiş bina sökülüyorsa yeni yerindeki temel. Söküm bitince bu
+   * bina kalkar ve temel kurulabilir olur.
+   */
+  taşımaHedefi: Bina | null = null;
+  /** Sökümün ilerlemesi, 0 ile 1 arası. */
+  sökümİlerlemesi = 0;
+  /**
+   * Taşınan binanın yeni yerindeki temel: eski bina sökülene kadar burada
+   * bekler ve kurulamaz. Söküm bitince boşalır.
+   */
+  taşınan: Bina | null = null;
+  /** Bedeli ödenmeden konmuş temel (taşıma); iptal edilince iade yapılmaz. */
+  bedelsiz = false;
 
   constructor(
     readonly kimlik: number,
@@ -259,6 +276,11 @@ export class Bina {
 
   get tamamlandı(): boolean {
     return this.ilerleme >= 1;
+  }
+
+  /** Taşınmak için sökülüyor mu? */
+  get sökülüyor(): boolean {
+    return this.taşımaHedefi !== null;
   }
 
   /** Yiyeceği bitmiş, yeniden ekilmeyi bekleyen tarla mı? */
