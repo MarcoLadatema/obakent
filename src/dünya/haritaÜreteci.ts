@@ -23,10 +23,43 @@ const KURU_YARIÇAP = 11;
 
 /** Su yüzeyinin yüksekliği. Su karolarının tabanı bunun altında kalır. */
 export const SU_SEVİYESİ = -0.12;
-const SU_TABANI = -0.4;
-const KUM_YÜKSEKLİĞİ = -0.03;
+export const SU_TABANI = -0.4;
+export const KUM_YÜKSEKLİĞİ = -0.03;
 /** Çimen karoları bu adımlarla yükselir; basamaklı bir diorama görünümü verir. */
 const ÇİMEN_BASAMAĞI = 0.08;
+/** Su gürültüsü bu eşiğin altındaysa karo sudur, kum eşiğinin altındaysa kumsaldır. */
+export const SU_EŞİĞİ = 0.33;
+export const KUM_EŞİĞİ = 0.38;
+/** Orman gürültüsü bu eşiği geçen çimende ağaç çıkar. */
+export const ORMAN_EŞİĞİ = 0.6;
+
+/**
+ * Haritanın zeminini üreten gürültüler. Dış kuşak da aynılarını kullanır: göller,
+ * kıyılar ve ormanlar haritanın sınırında kesilmeden dışarıda sürer.
+ */
+export function zeminGürültüleri(tohum: number): { su: Gürültü; tepe: Gürültü; orman: Gürültü } {
+  return {
+    su: new Gürültü(tohum ^ 0x51a),
+    tepe: new Gürültü(tohum ^ 0x7e1),
+    orman: new Gürültü(tohum ^ 0x0a9),
+  };
+}
+
+/** Su gürültüsünün değeri (0–1); küçükse su, büyükse kara. */
+export function suDeğeri(gürültü: Gürültü, x: number, z: number): number {
+  return gürültü.katmanlı(x / 13, z / 13);
+}
+
+/** Çimen karosunun basamaklı yüksekliği (0, 1 ya da 2 basamak). */
+export function çimenYüksekliği(gürültü: Gürültü, x: number, z: number): number {
+  const tepe = gürültü.katmanlı(x / 9, z / 9);
+  return (tepe > 0.62 ? 2 : tepe > 0.5 ? 1 : 0) * ÇİMEN_BASAMAĞI;
+}
+
+/** Çimen karosunda orman var mı? */
+export function ormanMı(gürültü: Gürültü, x: number, z: number): boolean {
+  return gürültü.katmanlı(x / 8, z / 8) > ORMAN_EŞİĞİ;
+}
 
 /**
  * Tohumdan oynanabilir bir harita üretir.
@@ -56,9 +89,7 @@ export function haritaÜret(tohum: number, ayarlar: HaritaAyarları = VARSAYILAN
 function tekHaritaÜret(tohum: number, { genişlik, derinlik }: HaritaAyarları): Harita {
   const harita = new Harita(genişlik, derinlik, tohum);
   const rastgele = new Rastgele(tohum);
-  const suGürültüsü = new Gürültü(tohum ^ 0x51a);
-  const yükseklikGürültüsü = new Gürültü(tohum ^ 0x7e1);
-  const ormanGürültüsü = new Gürültü(tohum ^ 0x0a9);
+  const zemin = zeminGürültüleri(tohum);
   const taşGürültüsü = new Gürültü(tohum ^ 0x3c3);
   const altınGürültüsü = new Gürültü(tohum ^ 0x6d1);
 
@@ -75,27 +106,23 @@ function tekHaritaÜret(tohum: number, { genişlik, derinlik }: HaritaAyarları)
   for (let z = 0; z < derinlik; z++) {
     for (let x = 0; x < genişlik; x++) {
       const i = harita.indeks(x, z);
-      const kenaraUzaklık = Math.min(x, z, genişlik - 1 - x, derinlik - 1 - z);
       const başlangıcaUzaklık = Math.min(uzaklık({ x, z }, a), uzaklık({ x, z }, b));
 
-      let su = suGürültüsü.katmanlı(x / 13, z / 13);
-      // Kenarlara doğru su artar: harita bir ada gibi masanın üzerinde durur.
-      if (kenaraUzaklık < 5) su -= (5 - kenaraUzaklık) * 0.09;
+      // Kenarda su artırılmaz: arazi sınırın dışındaki kuşakta kesilmeden sürer.
+      let su = suDeğeri(zemin.su, x, z);
       // Başlangıç çevresi her zaman kuru ve düz kalır.
       if (başlangıcaUzaklık < KURU_YARIÇAP) su = Math.max(su, 0.6);
 
-      if (su < 0.33) {
+      if (su < SU_EŞİĞİ) {
         harita.araziler[i] = "su";
         harita.yükseklikler[i] = SU_TABANI;
-      } else if (su < 0.38) {
+      } else if (su < KUM_EŞİĞİ) {
         harita.araziler[i] = "kum";
         harita.yükseklikler[i] = KUM_YÜKSEKLİĞİ;
       } else {
         harita.araziler[i] = "çimen";
-        const tepe =
-          başlangıcaUzaklık < AÇIK_YARIÇAP - 1 ? 0 : yükseklikGürültüsü.katmanlı(x / 9, z / 9);
-        const basamak = tepe > 0.62 ? 2 : tepe > 0.5 ? 1 : 0;
-        harita.yükseklikler[i] = basamak * ÇİMEN_BASAMAĞI;
+        harita.yükseklikler[i] =
+          başlangıcaUzaklık < AÇIK_YARIÇAP - 1 ? 0 : çimenYüksekliği(zemin.tepe, x, z);
       }
     }
   }
@@ -115,7 +142,7 @@ function tekHaritaÜret(tohum: number, { genişlik, derinlik }: HaritaAyarları)
       const başlangıcaUzaklık = Math.min(uzaklık({ x, z }, a), uzaklık({ x, z }, b));
       if (başlangıcaUzaklık < AÇIK_YARIÇAP) continue;
 
-      if (ormanGürültüsü.katmanlı(x / 8, z / 8) > 0.6) {
+      if (ormanMı(zemin.orman, x, z)) {
         harita.kaynakYerleştir(x, z, "ağaç");
       } else if (taşGürültüsü.katmanlı(x / 5, z / 5) > 0.74) {
         harita.kaynakYerleştir(x, z, "taş");

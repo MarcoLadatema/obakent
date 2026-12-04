@@ -8,6 +8,12 @@ const EĞİM = MathUtils.degToRad(52);
 /** Ekran kenarına bu kadar piksel yaklaşan fare kamerayı kaydırır. */
 const KENAR_PAYI = 14;
 const DÖNÜŞ_HIZI = 1.8;
+/**
+ * Odak, harita kenarından kameranın uzaklığının bu katı kadar içeride tutulur:
+ * uzaklaştıkça odak içeri çekilir, ekranın çoğu oynanabilir alanda kalır ve
+ * kamera dış kuşağa fazla bakamaz.
+ */
+const KENAR_ORANI = 0.32;
 
 /**
  * Tepeden bakan RTS kamerası.
@@ -20,8 +26,12 @@ export class KameraDenetleyici {
   private readonly odak = new Vector3();
   private uzaklık = 22;
   private hedefUzaklık = 22;
-  /** Kameranın odak çevresindeki yatay açısı. */
-  private açı = MathUtils.degToRad(225);
+  /**
+   * Kameranın odak çevresindeki yatay açısı. Başlangıçta kenarlara dik bakar:
+   * kamera haritanın batısında durur, ileri yön +x, ekranın sağı +z olur.
+   * Oyuncunun köşesi sol altta, rakibinki sağ üstte görünür.
+   */
+  private açı = MathUtils.degToRad(270);
   private readonly basılıTuşlar = new Set<string>();
   private fare: { x: number; y: number } | null = null;
   private ortaSürükleme: { x: number; y: number } | null = null;
@@ -76,11 +86,8 @@ export class KameraDenetleyici {
 
   /** Kamerayı dünya koordinatındaki bir noktaya odaklar (ör. küçük haritaya tıklanınca). */
   noktayaOdakla(x: number, z: number): void {
-    this.odak.set(
-      MathUtils.clamp(x, 0, this.harita.genişlik),
-      0,
-      MathUtils.clamp(z, 0, this.harita.derinlik),
-    );
+    this.odak.set(x, 0, z);
+    this.odağıSınırla();
     this.kameraKonumla();
   }
 
@@ -129,6 +136,8 @@ export class KameraDenetleyici {
     }
 
     this.uzaklık += (this.hedefUzaklık - this.uzaklık) * Math.min(1, dt * 10);
+    // Uzaklaştıkça sınır daralır; kenardaki odak içeri kayar.
+    this.odağıSınırla();
     this.kameraKonumla();
   }
 
@@ -142,8 +151,17 @@ export class KameraDenetleyici {
     const sz = ix;
     this.odak.x += sx * sağ + ix * ileri;
     this.odak.z += sz * sağ + iz * ileri;
-    this.odak.x = MathUtils.clamp(this.odak.x, 0, this.harita.genişlik);
-    this.odak.z = MathUtils.clamp(this.odak.z, 0, this.harita.derinlik);
+    this.odağıSınırla();
+  }
+
+  /** Odağı, kenardan yakınlaştırmaya göre içeride kalan alana çeker. */
+  private odağıSınırla(): void {
+    const { genişlik, derinlik } = this.harita;
+    const pay = this.uzaklık * KENAR_ORANI;
+    const px = Math.min(pay, genişlik / 2);
+    const pz = Math.min(pay, derinlik / 2);
+    this.odak.x = MathUtils.clamp(this.odak.x, px, genişlik - px);
+    this.odak.z = MathUtils.clamp(this.odak.z, pz, derinlik - pz);
   }
 
   sürüklemeyleKaydır(dx: number, dy: number): void {

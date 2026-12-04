@@ -9,6 +9,7 @@ import { KURULABİLİR_BİNALAR, type Bina } from "./binalar/bina";
 import { binanınBirimleri } from "./birimler/birimBilgisi";
 import type { Takım } from "./birimler/birim";
 import { yeniTohum } from "./çekirdek/rastgele";
+import { dışKuşakÜret } from "./dünya/dışKuşak";
 import { haritaÜret } from "./dünya/haritaÜreteci";
 import { DokunmatikDenetleyici } from "./girdi/dokunmatikDenetleyici";
 import { KameraDenetleyici } from "./girdi/kameraDenetleyici";
@@ -73,7 +74,8 @@ async function başlat(): Promise<void> {
   oyun.birimYöneticisi.kümeHalindeEkle("köylü", 1, rakipBaşlangıcı, BAŞLANGIÇ_KÖYLÜ_SAYISI);
 
   const { çizici, sahne, kamera, güneş } = sahneKur(kap, harita);
-  const haritaGörünümü = new HaritaGörünümü(harita);
+  const dışKuşak = dışKuşakÜret(harita);
+  const haritaGörünümü = new HaritaGörünümü(harita, dışKuşak);
   const binaGörünümü = new BinaGörünümü(harita);
   /** Demir Çağı'ndan sonra taraf binaları ikinci dönemin modeliyle çizilir. */
   const dönem = (takım: Takım): Dönem => (oyun.çağ(takım) >= 2 ? 1 : 0);
@@ -218,7 +220,7 @@ async function başlat(): Promise<void> {
     kutuyuGizle: () => seçim.kutuyuGizle(),
   });
   const görüşKöşeleri = [new Vector3(), new Vector3(), new Vector3(), new Vector3()];
-  const küçükHarita = new KüçükHarita(oyun, {
+  const küçükHarita = new KüçükHarita(oyun, dışKuşak, {
     kameraAçısı: () => kameraDenetleyici.yönAçısı,
     görüşAlanı: () => {
       // Dört köşe her çizimde aynı vektörlere yazılır; yeni nesne oluşturulmaz.
@@ -300,6 +302,8 @@ async function başlat(): Promise<void> {
         rakip: () => rakip,
         binaGörünümü,
         birimGörünümü,
+        haritaGörünümü,
+        çizici,
       },
     });
   }
