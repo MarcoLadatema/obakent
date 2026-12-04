@@ -23,8 +23,8 @@ const KURU_YARIÇAP = 11;
 
 /** Su yüzeyinin yüksekliği. Su karolarının tabanı bunun altında kalır. */
 export const SU_SEVİYESİ = -0.12;
-const SU_TABANI = -0.4;
-const KUM_YÜKSEKLİĞİ = -0.03;
+export const SU_TABANI = -0.4;
+export const KUM_YÜKSEKLİĞİ = -0.03;
 /** Çimen karoları bu adımlarla yükselir; basamaklı bir diorama görünümü verir. */
 const ÇİMEN_BASAMAĞI = 0.08;
 

@@ -20,8 +20,12 @@ export class KameraDenetleyici {
   private readonly odak = new Vector3();
   private uzaklık = 22;
   private hedefUzaklık = 22;
-  /** Kameranın odak çevresindeki yatay açısı. */
-  private açı = MathUtils.degToRad(225);
+  /**
+   * Kameranın odak çevresindeki yatay açısı. Başlangıçta kenarlara dik bakar:
+   * kamera haritanın batısında durur, ileri yön +x, ekranın sağı +z olur.
+   * Oyuncunun köşesi sol altta, rakibinki sağ üstte görünür.
+   */
+  private açı = MathUtils.degToRad(270);
   private readonly basılıTuşlar = new Set<string>();
   private fare: { x: number; y: number } | null = null;
   private ortaSürükleme: { x: number; y: number } | null = null;

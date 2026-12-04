@@ -874,5 +874,8 @@ function havuzAnahtarı(bina: Bina, dönem: Dönem): string {
 
 /** Binaların kapısı harita ortasına, yani karşı tarafa bakar. */
 export function binaYönü(harita: Harita, merkez: { x: number; z: number }): number {
-  return Math.atan2(harita.genişlik / 2 - merkez.x, harita.derinlik / 2 - merkez.z);
+  const açı = Math.atan2(harita.genişlik / 2 - merkez.x, harita.derinlik / 2 - merkez.z);
+  // Binalar ızgaraya otursun diye yön çeyrek dönüşlere yuvarlanır; hiçbir bina çapraz durmaz.
+  const çeyrek = Math.PI / 2;
+  return Math.round(açı / çeyrek) * çeyrek;
 }

@@ -233,7 +233,9 @@ Tek bir koşul vardır, rakibi yok etmek: bütün binaları (temeller dahil) yı
 
 - 128 × 128 karo. İki başlangıç haritanın karşılıklı köşelerine yakındır; aralarında yaklaşık 125 karo vardır (yürüyerek bir dakika kadar).
 - Göl ve koylar, ormanlar, taş yatakları, meyve çalıları ve altın madenleri gürültüyle dağıtılır. Her başlangıcın çevresi aynı kaynak setiyle, ayna simetrisiyle donatılır.
-- **Küçük harita** sağ üst köşededir: araziyi, kaynakları, binaları, birimleri ve kameranın gördüğü alanı gösterir. Sol tık ya da sürükleme kamerayı oraya götürür; sağ tık seçili birimleri oraya yürütür.
+- **Dış kuşak (7d-1):** Oynanabilir alanın çevresinde 120 karoluk oynanamayan bir kuşak vardır. Haritanın kenarı karaysa kuşak ormanlı yamaçlarla dağlara yükselir, suysa açık denize uzanır. Kamera odağı haritanın içinde kalır; en uzaktan ve en geniş ekranda bile kuşağın dış ucu görünmez. Oyuncu haritanın sınırını bir çizgi olarak görmez. Dağlar kenardan uzaklaştıkça kameranın bakış açısından daha yavaş yükselir, bu yüzden kenara bakan kameranın önünü kapatmaz.
+- **Kamera açısı (7d-1):** Kamera haritanın kenarlarına dik bakarak başlar: oyuncunun köşesi sol altta, rakibinki sağ üsttedir. Q ve E ile serbestçe döner. Binalar çeyrek dönüşlere oturur, hiçbiri çapraz durmaz.
+- **Küçük harita** sağ üst köşededir: araziyi, kaynakları, binaları, birimleri ve kameranın gördüğü alanı gösterir. Sol tık ya da sürükleme kamerayı oraya götürür; sağ tık seçili birimleri oraya yürütür. Kamera kenarlara dik bakarken harita küçük haritanın karesini tam doldurur. Kamera döndükçe harita küçülür, köşelerde dış kuşak görünür; boş arka plan kalmaz.
 - Av hayvanları (6a) Ekonomi bölümünde anlatılır. Tarafsız köyler (6c) kendi bölümündedir.
 
 ### Nehir ve geçitler
@@ -402,5 +404,8 @@ Oyun kendi deposunda yaşar. Kişisel site (`MarcoLadatema.github.io`) yalnızca
 | 6c-2      | Köylerle ticaret: takas ve kervan                                      | ✅    |
 | 7a        | Bina, köy ve kaynak modelleri, iki dönem                               | ✅    |
 | 7b        | Birim ve hayvan modelleri, animasyonlar                                | ✅    |
+| 7d-1      | Dış kuşak (dağlar, açık deniz), küçük harita kuşağı, karesel kamera    |       |
+| 7d-2      | Bina ızgarası, yeni yerleştirme, binalar arası yürüme payı             |       |
+| 7d-3      | Tarlada ekim aşaması, tarlanın içinde çalışan köylü                    |       |
 | 7c        | Ses efektleri ve müzik                                                 |       |
 | 8         | Ana menü, sitedeki "Oyna" düğmesi ve çerçeve sayfası                   |       |

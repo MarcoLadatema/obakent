@@ -18,8 +18,10 @@ import {
   type MeshStandardMaterialParameters,
 } from "three";
 import { Rastgele } from "../çekirdek/rastgele";
+import type { DışKuşak } from "../dünya/dışKuşak";
 import { KAYNAK_MİKTARI, type Arazi, type Harita, type KaynakTürü } from "../dünya/harita";
 import { SU_SEVİYESİ } from "../dünya/haritaÜreteci";
+import { dışKuşakGörünümüKur } from "./dışKuşakGörünümü";
 import type { ModelAdı } from "./modelListesi";
 import { modelParçaları, type ModelParçası } from "./modeller";
 
@@ -28,6 +30,8 @@ const TABAN = -0.7;
 /** Neredeyse tükenmiş bir kaynak, ilk boyunun bu oranına kadar küçülür. */
 const EN_KÜÇÜK_ORAN = 0.55;
 const MEYVE_SAYISI = 5;
+/** Su yüzeyinin kenar uzunluğu; kamera hiçbir açıdan ucunu göremez. */
+const SU_YÜZEYİ_BOYU = 2400;
 
 const ARAZİ_RENKLERİ: Record<Arazi, string> = {
   çimen: "#8ccf65",
@@ -70,12 +74,15 @@ export class HaritaGörünümü {
   private readonly parçalar = new Map<number, Parça[]>();
   private readonly rastgele: Rastgele;
 
-  constructor(private readonly harita: Harita) {
+  constructor(
+    private readonly harita: Harita,
+    dışKuşak: DışKuşak,
+  ) {
     this.grup.name = "harita";
     // Görsel çeşitlilik de tohuma bağlıdır; aynı harita her açılışta aynı görünür.
     this.rastgele = new Rastgele(harita.tohum ^ 0x9e37);
 
-    this.grup.add(this.karolarıKur(), this.tahtayıKur(), this.suyuKur());
+    this.grup.add(this.karolarıKur(), dışKuşakGörünümüKur(dışKuşak, harita.tohum), this.suyuKur());
     // Paket modelleri yüklüyse kaynaklar onlarla, değilse yedek şekillerle çizilir.
     this.grup.add(
       ...(this.modelliKaynaklarıKur("ağaç", ["ağaç.0", "ağaç.1", "ağaç.2"]) ?? this.ağaçlarıKur()),
@@ -171,28 +178,15 @@ export class HaritaGörünümü {
     return örnekli;
   }
 
-  /** Haritanın oturduğu ahşap kaide: diorama görünümünü tamamlar. */
-  private tahtayıKur(): Mesh {
-    const { harita } = this;
-    const kalınlık = 0.5;
-    const pay = 0.8;
-    const tahta = new Mesh(
-      new BoxGeometry(harita.genişlik + pay * 2, kalınlık, harita.derinlik + pay * 2),
-      malzeme("#9a7350"),
-    );
-    tahta.position.set(harita.genişlik / 2, TABAN - kalınlık / 2, harita.derinlik / 2);
-    tahta.receiveShadow = true;
-    tahta.name = "kaide";
-    return tahta;
-  }
-
   private suyuKur(): Mesh {
     const { harita } = this;
     const su = new Mesh(
-      new PlaneGeometry(harita.genişlik, harita.derinlik).rotateX(-Math.PI / 2),
+      // Su yüzeyi haritanın dışında açık denize kadar uzanır.
+      new PlaneGeometry(SU_YÜZEYİ_BOYU, SU_YÜZEYİ_BOYU).rotateX(-Math.PI / 2),
       new MeshStandardMaterial({
         color: "#6cc8ea",
-        roughness: 0.25,
+        // Güneşin parlaması açık denizde geniş beyaz bir leke olmasın diye yüzey biraz mattır.
+        roughness: 0.5,
         metalness: 0,
         transparent: true,
         opacity: 0.72,

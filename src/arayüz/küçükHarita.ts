@@ -1,4 +1,5 @@
 import type { Takım } from "../birimler/birim";
+import type { DışArazi, DışKuşak } from "../dünya/dışKuşak";
 import type { Arazi, KaynakTürü } from "../dünya/harita";
 import type { Oyun } from "../oyun/oyun";
 
@@ -12,6 +13,14 @@ const ARAZİ_RENKLERİ: Record<Arazi, [number, number, number]> = {
   kum: [241, 220, 156],
   su: [91, 159, 194],
   sığ: [150, 205, 222],
+};
+/** Haritanın dışındaki kuşağın renkleri; küçük harita hiçbir açıda boş köşe göstermez. */
+const DIŞ_RENKLER: Record<DışArazi, [number, number, number]> = {
+  su: [91, 159, 194],
+  kum: [241, 220, 156],
+  çimen: [120, 186, 90],
+  kaya: [150, 143, 130],
+  kar: [240, 242, 244],
 };
 const KÖPRÜ_RENGİ: [number, number, number] = [150, 105, 65];
 const KAYNAK_RENKLERİ: Record<KaynakTürü, [number, number, number]> = {
@@ -55,8 +64,14 @@ const HAYVAN_RENGİ = "#e8c79a";
 export class KüçükHarita {
   private readonly tuval: HTMLCanvasElement;
   private readonly çizim: CanvasRenderingContext2D;
-  /** Arazi, kaynak ve bölge katmanı; yalnızca değişince yeniden boyanır. */
+  /**
+   * Arazi, kaynak ve bölge katmanı; yalnızca değişince yeniden boyanır. Haritanın
+   * çevresindeki kuşağı da taşır: dönen haritanın köşeleri boş kalmaz.
+   */
   private readonly zemin: HTMLCanvasElement;
+  private readonly zeminResmi: ImageData;
+  /** Zemin katmanında haritanın çevresine bırakılan kuşağın genişliği (karo). */
+  private readonly pay: number;
   private zeminEskidi = true;
   private sonBölgeSahipleri: readonly (Takım | null)[] | null = null;
   private sonGeçitSürümü = -1;
@@ -68,6 +83,7 @@ export class KüçükHarita {
 
   constructor(
     private readonly oyun: Oyun,
+    dışKuşak: DışKuşak,
     private readonly bağlantı: KüçükHaritaBağlantısı,
   ) {
     const tuval = document.getElementById("küçük-harita");
@@ -79,9 +95,16 @@ export class KüçükHarita {
     this.çizim = tuval.getContext("2d")!;
 
     const { harita } = oyun;
+    // Harita 45 derece dönükken tuvalin köşeleri haritanın yarı boyu kadar dışarı taşar.
+    this.pay = Math.min(
+      dışKuşak.pay,
+      Math.ceil(Math.max(harita.genişlik, harita.derinlik) / 2) + 2,
+    );
     this.zemin = document.createElement("canvas");
-    this.zemin.width = harita.genişlik;
-    this.zemin.height = harita.derinlik;
+    this.zemin.width = harita.genişlik + this.pay * 2;
+    this.zemin.height = harita.derinlik + this.pay * 2;
+    this.zeminResmi = new ImageData(this.zemin.width, this.zemin.height);
+    this.kuşağıBoya(dışKuşak);
     harita.kaynakDeğişince((_x, _z, kalan) => {
       if (kalan === 0) this.zeminEskidi = true;
     });
@@ -132,12 +155,34 @@ export class KüçükHarita {
     this.çiz();
   }
 
+  /** Haritanın çevresindeki kuşak bir kez boyanır; harita içi `zeminiBoya` ile yenilenir. */
+  private kuşağıBoya(kuşak: DışKuşak): void {
+    const { harita } = this.oyun;
+    const resim = this.zeminResmi;
+    const p = this.pay;
+    for (let z = -p; z < harita.derinlik + p; z++) {
+      for (let x = -p; x < harita.genişlik + p; x++) {
+        if (harita.içindeMi(x, z)) continue;
+        const arazi = kuşak.arazi(x, z);
+        const [r, g, b] = DIŞ_RENKLER[arazi];
+        // Yükseldikçe çimen koyulaşır; dağlar küçük haritada da okunur.
+        const koyu = arazi === "çimen" ? Math.max(0.7, 1 - kuşak.yükseklik(x, z) * 0.05) : 1;
+        const i = ((z + p) * resim.width + (x + p)) * 4;
+        resim.data[i] = r * koyu;
+        resim.data[i + 1] = g * koyu;
+        resim.data[i + 2] = b * koyu;
+        resim.data[i + 3] = 255;
+      }
+    }
+  }
+
   /** Arazi, kaynaklar, köprüler ve sahipli bölgelerin hafif renk tonu. */
   private zeminiBoya(): void {
     this.zeminEskidi = false;
     const { harita } = this.oyun;
     const sahipler = this.oyun.bölgeSahipleri();
-    const resim = new ImageData(harita.genişlik, harita.derinlik);
+    const resim = this.zeminResmi;
+    const p = this.pay;
     for (let z = 0; z < harita.derinlik; z++) {
       for (let x = 0; x < harita.genişlik; x++) {
         const kaynak = harita.kaynak(x, z);
@@ -154,7 +199,7 @@ export class KüçükHarita {
           g = g * 0.72 + tg * 0.28;
           b = b * 0.72 + tb * 0.28;
         }
-        const i = (z * harita.genişlik + x) * 4;
+        const i = ((z + p) * resim.width + (x + p)) * 4;
         resim.data[i] = r;
         resim.data[i + 1] = g;
         resim.data[i + 2] = b;
@@ -172,7 +217,7 @@ export class KüçükHarita {
     this.dönüşümüKur();
 
     ç.imageSmoothingEnabled = false;
-    ç.drawImage(this.zemin, 0, 0);
+    ç.drawImage(this.zemin, -this.pay, -this.pay);
 
     for (const bina of this.oyun.binalar) {
       const stil = TAKIM_STİLLERİ[bina.takım];
@@ -208,8 +253,9 @@ export class KüçükHarita {
 
   /**
    * Dünya koordinatından tuval pikseline dönüşüm: harita ortası tuvalin
-   * ortasına gelir, kameranın ileri yönü yukarı bakar. Harita her açıda
-   * sığsın diye köşegeni tuvale sığdırılır.
+   * ortasına gelir, kameranın ileri yönü yukarı bakar. Dönmüş haritayı saran
+   * kutu tuvale sığdırılır: kamera kenarlara dik bakarken harita tuvali tam
+   * doldurur, döndükçe küçülür ve köşelerde çevresindeki kuşak görünür.
    */
   private dönüşümüKur(): void {
     const { a, b, c, d, e, f } = this.matris();
@@ -227,7 +273,13 @@ export class KüçükHarita {
   private matrisKur(açı: number): DOMMatrix {
     const { harita } = this.oyun;
     const kenar = this.tuval.width;
-    const ölçek = kenar / (Math.hypot(harita.genişlik, harita.derinlik) * 1.02);
+    const cos = Math.abs(Math.cos(açı));
+    const sin = Math.abs(Math.sin(açı));
+    const saran = Math.max(
+      harita.genişlik * cos + harita.derinlik * sin,
+      harita.genişlik * sin + harita.derinlik * cos,
+    );
+    const ölçek = kenar / saran;
     // Ekranın sağı (cos a, -sin a), ileri (-sin a, -cos a) yönündedir.
     const sağX = Math.cos(açı);
     const sağZ = -Math.sin(açı);
@@ -241,16 +293,16 @@ export class KüçükHarita {
     return m;
   }
 
-  /** Ekrandaki bir noktanın dünya karşılığı; harita dışındaysa `null`. */
+  /** Ekrandaki bir noktanın dünya karşılığı; harita dışındaysa en yakın harita noktası. */
   private dünyaNoktası(ekranX: number, ekranY: number): { x: number; z: number } | null {
     const kutu = this.tuval.getBoundingClientRect();
     const px = ((ekranX - kutu.left) / kutu.width) * this.tuval.width;
     const py = ((ekranY - kutu.top) / kutu.height) * this.tuval.height;
     const nokta = this.matris().inverse().transformPoint({ x: px, y: py });
     const { harita } = this.oyun;
-    if (nokta.x < 0 || nokta.y < 0 || nokta.x > harita.genişlik || nokta.y > harita.derinlik) {
-      return null;
-    }
-    return { x: nokta.x, z: nokta.y };
+    return {
+      x: Math.min(Math.max(nokta.x, 0), harita.genişlik),
+      z: Math.min(Math.max(nokta.y, 0), harita.derinlik),
+    };
   }
 }
