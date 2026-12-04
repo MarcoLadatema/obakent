@@ -1,11 +1,23 @@
 import { Vector3 } from "three";
+// Arayüz yazı tipi: Alegreya (SIL OFL), yalnızca Latin ve Türkçeyi kapsayan alt kümeler.
+import "@fontsource/alegreya/latin-500.css";
+import "@fontsource/alegreya/latin-ext-500.css";
+import "@fontsource/alegreya/latin-700.css";
+import "@fontsource/alegreya/latin-ext-700.css";
+import "@fontsource/alegreya/latin-800.css";
+import "@fontsource/alegreya/latin-ext-800.css";
+import "@fontsource/alegreya/latin-700-italic.css";
+import "@fontsource/alegreya/latin-ext-700-italic.css";
 import "./stil.css";
 import { Çevirmen, dilBelirle } from "./arayüz/çeviri";
 import { Hud, KURMA_TUŞLARI, type HudEylemleri } from "./arayüz/hud";
 import { KüçükHarita } from "./arayüz/küçükHarita";
 import { MobilKontroller } from "./arayüz/mobilKontroller";
+import { AyarlarPaneli } from "./arayüz/ayarlarPaneli";
+import { PanelDüğmesi } from "./arayüz/panelGizleme";
+import { açılışKararı, Menü, yenilenenSayfayıAyarla } from "./arayüz/menü";
 import { SesAyarlarıPaneli } from "./arayüz/sesAyarları";
-import { zorlukSor } from "./arayüz/zorlukPenceresi";
+import { tamEkranDüğmeleriniKur } from "./arayüz/tamEkran";
 import { BİNA_BİLGİSİ, KURULABİLİR_BİNALAR, type Bina } from "./binalar/bina";
 import { binanınBirimleri } from "./birimler/birimBilgisi";
 import type { Takım } from "./birimler/birim";
@@ -33,6 +45,7 @@ import { modelleriYükle } from "./sahne/modeller";
 import type { Dönem } from "./sahne/binaGörünümü";
 import { SesSistemi } from "./ses/sesSistemi";
 import { YapayZekâ } from "./yapayZekâ/yapayZekâ";
+import type { Zorluk } from "./yapayZekâ/zorluk";
 
 /** Başlangıçta her tarafın sahip olduğu köylü sayısı. */
 const BAŞLANGIÇ_KÖYLÜ_SAYISI = 6;
@@ -81,11 +94,11 @@ async function başlat(): Promise<void> {
   const binaGörünümü = new BinaGörünümü(harita);
   /** Demir Çağı'ndan sonra taraf binaları ikinci dönemin modeliyle çizilir. */
   const dönem = (takım: Takım): Dönem => (oyun.çağ(takım) >= 2 ? 1 : 0);
-  const birimGörünümü = new BirimGörünümü(harita);
+  const birimGörünümü = new BirimGörünümü(harita, kamera);
   const hayvanGörünümü = new HayvanGörünümü(harita);
   const geçitGörünümü = new GeçitGörünümü(harita);
   const köyGörünümü = new KöyGörünümü(harita, oyun.köyler);
-  const işaret = new HedefİşaretiGösterici();
+  const işaret = new HedefİşaretiGösterici(harita);
   // Tarayıcı sesi ilk dokunuştan önce başlatmaz; ses sistemi ilk tık ya da tuşta açılır.
   const ses = new SesSistemi();
   const sesiBaşlat = () => ses.başlat();
@@ -207,11 +220,32 @@ async function başlat(): Promise<void> {
       oyun.binayıYık(bina);
       seçim.temizle();
     },
+    taşımayaBaşla: (bina) => {
+      emirBekleniyor = false;
+      yerleştirme.taşımayaBaşla(bina);
+    },
+    taşımayıİptalEt: (bina) => oyun.taşımayıİptalEt(bina),
   };
   let yıkmaOnayı: { bina: Bina; zaman: number } | null = null;
   const hud = new Hud(çevirmen, oyun, eylemler);
   hud.uyarılınca = () => ses.çal("uyarı", 1, 0, false);
   new SesAyarlarıPaneli(çevirmen, ses);
+  tamEkranDüğmeleriniKur(çevirmen);
+  new AyarlarPaneli(
+    çevirmen,
+    (ayarlar) => {
+      kameraDenetleyici.kaydırmaHızı = ayarlar.kameraHızı;
+      güneş.castShadow = ayarlar.gölgeler;
+      document.documentElement.style.setProperty("--arayüz-ölçeği", String(ayarlar.arayüzBoyutu));
+    },
+    () => {
+      // Maç başlamadıysa kaybedilecek bir şey yok: sayfa yeni dille hemen açılır.
+      if (rakip) return false;
+      yenilenenSayfayıAyarla("ayarlar");
+      window.location.reload();
+      return true;
+    },
+  );
   const mobil = new MobilKontroller({
     obayaDön,
     seçimTemizle: () => {
@@ -295,18 +329,37 @@ async function başlat(): Promise<void> {
     komutVer: (x, z) => seçim.komutVer(x, z),
   });
 
+  // Küçük haritanın köşesindeki düğme haritayı gizler; gizliyken yerinde yalnızca düğme kalır.
+  const haritaDüğmesi = new PanelDüğmesi(
+    "harita",
+    document.getElementById("küçük-harita")!,
+    çevirmen,
+    {
+      gizle: "harita.gizle",
+      göster: "harita.göster",
+    },
+  );
+  document.body.append(haritaDüğmesi.düğme);
+
   // Sağ tık oyunun komutudur; tarayıcının menüsü panellerin üstünde de açılmaz.
   document.addEventListener("contextmenu", (o) => o.preventDefault());
 
   window.addEventListener("keydown", (o) => {
-    // Zorluk seçilene kadar oyun durur; kısayollar da çalışmaz.
-    if (o.ctrlKey || o.metaKey || o.altKey || !rakip) return;
+    if (o.ctrlKey || o.metaKey || o.altKey) return;
+    // Menü açıkken oyunun kısayolları çalışmaz; Esc menüde geri gider.
+    if (menü.açık) {
+      if (o.code === "Escape") menü.geri();
+      return;
+    }
+    if (!rakip) return;
     switch (o.code) {
       case "Escape":
-        // Önce yerleştirme kipi kapanır, ikinci basışta seçim temizlenir.
+        // Önce yerleştirme kipi kapanır, sonra emir kipi, sonra seçim; geriye
+        // iptal edilecek bir şey kalmayınca oyun durur ve menü açılır.
         if (yerleştirme.yerleştirilen) yerleştirme.vazgeç();
         else if (emirBekleniyor) emirBekleniyor = false;
-        else seçim.temizle();
+        else if (seçimVarMı(seçim.seçim)) seçim.temizle();
+        else duraklat();
         break;
       case "Delete": {
         const bina = seçim.seçim.bina;
@@ -329,6 +382,16 @@ async function başlat(): Promise<void> {
           ? binanınBirimleri(bina.tür)[o.code === "KeyK" ? 0 : 1]
           : undefined;
         if (bina && tür && bina.takım === 0 && !o.repeat) eylemler.birimÜret(bina, tür);
+        break;
+      }
+      case "KeyM": {
+        // Seçili kendi binasını taşı.
+        const bina = seçim.seçim.bina;
+        if (bina?.tamamlandı && bina.takım === 0 && bina.tür !== "oba" && !bina.sökülüyor) {
+          if (bina.can < bina.bilgi.can - 0.01) hud.uyar("uyarı.canEksik");
+          else if (bina.kuyruk.length > 0) hud.uyar("uyarı.üretimVar");
+          else eylemler.taşımayaBaşla(bina);
+        }
         break;
       }
       case "KeyT": {
@@ -368,20 +431,45 @@ async function başlat(): Promise<void> {
     });
   }
 
-  // Zorluk seçilene kadar rakip yoktur ve oyun zamanı ilerlemez; harita arkada görünür.
+  // Maç başlayana kadar rakip yoktur ve oyun zamanı ilerlemez; harita menünün arkasında görünür.
   let rakip: YapayZekâ | null = null;
-  void zorlukSor().then((zorluk) => {
+  const maçıBaşlat = (zorluk: Zorluk) => {
     rakip = new YapayZekâ(oyun, 1, zorluk);
     hud.zorluk = zorluk;
+  };
+  const menü = new Menü(harita.tohum, {
+    maçıBaşlat,
+    maçSürüyor: () => rakip !== null && oyun.kazanan === null,
   });
+  const duraklat = () => {
+    yerleştirme.vazgeç();
+    emirBekleniyor = false;
+    menü.aç("duraklatma");
+  };
+  document.getElementById("menü-düğmesi")!.addEventListener("click", duraklat);
+  document.getElementById("yeni-maç")!.addEventListener("click", () => {
+    document.getElementById("maç-sonu")!.hidden = true;
+    menü.aç("yeniMaç");
+  });
+  const açılış = açılışKararı();
+  if (açılış.tür === "başlat") {
+    menü.maçBaşlatıldı();
+    maçıBaşlat(açılış.zorluk);
+  } else {
+    menü.aç(açılış.sayfa);
+  }
 
   let öncekiZaman = performance.now();
+  /** Görünümlerin süsleme saati (bayrak, su): oyun dururken o da durur. */
+  let zaman = 0;
   çizici.setAnimationLoop((şimdi: number) => {
-    const dt = Math.min(EN_UZUN_KARE, (şimdi - öncekiZaman) / 1000);
+    const gerçekDt = Math.min(EN_UZUN_KARE, (şimdi - öncekiZaman) / 1000);
     öncekiZaman = şimdi;
-    const zaman = şimdi / 1000;
+    // Menü açıkken oyun durur: birimler, animasyonlar ve kamera donar; müzik sürer.
+    const dt = menü.açık ? 0 : gerçekDt;
+    zaman += dt;
 
-    if (rakip) {
+    if (rakip && !menü.açık) {
       oyun.güncelle(dt);
       rakip.güncelle(dt);
     }
@@ -401,13 +489,7 @@ async function başlat(): Promise<void> {
     const seçili = seçim.seçim;
     const emirVerilebilir = emirVerilebilirMi(seçili);
     if (!emirVerilebilir) emirBekleniyor = false;
-    const seçimVar =
-      seçili.birimler.size > 0 ||
-      seçili.bina !== null ||
-      seçili.kaynak !== null ||
-      seçili.hayvan !== null ||
-      seçili.geçit !== null ||
-      seçili.köy !== null;
+    const seçimVar = seçimVarMı(seçili);
     ses.güncelle(
       dt,
       oyun,
@@ -418,7 +500,7 @@ async function başlat(): Promise<void> {
       seçimVar,
       seçili.bina !== null || seçili.köy !== null,
     );
-    hud.güncelle(seçili, yerleştirme.yerleştirilen);
+    hud.güncelle(seçili, yerleştirme.yerleştirilen, yerleştirme.taşınan !== null);
     mobil.güncelle(
       seçimVar,
       emirVerilebilir,
@@ -430,6 +512,17 @@ async function başlat(): Promise<void> {
     küçükHarita.güncelle(dt);
     çizici.render(sahne, kamera);
   });
+}
+
+function seçimVarMı(seçili: Seçim): boolean {
+  return (
+    seçili.birimler.size > 0 ||
+    seçili.bina !== null ||
+    seçili.kaynak !== null ||
+    seçili.hayvan !== null ||
+    seçili.geçit !== null ||
+    seçili.köy !== null
+  );
 }
 
 /** Adresteki `?tohum=` parametresi; aynı haritayı paylaşmak ve hata ayıklamak için. */

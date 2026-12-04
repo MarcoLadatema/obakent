@@ -1,3 +1,5 @@
+import type { Harita } from "../dünya/harita";
+import { halkaZemini } from "./halkaZemini";
 import { Group, Mesh, MeshBasicMaterial, RingGeometry } from "three";
 
 const SÜRE = 0.6;
@@ -23,7 +25,8 @@ export class HedefİşaretiGösterici {
   /** İşaret gösterilince (oyuncu komut verince) çağrılır; komut sesi buradan çalar. */
   gösterilince: (() => void) | null = null;
 
-  constructor() {
+  /** Harita verilirse işaret basamak kenarında yandaki yüksek karoya gömülmez. */
+  constructor(private readonly harita: Harita | null = null) {
     for (let i = 0; i < HAVUZ_BOYUTU; i++) {
       const malzeme = new MeshBasicMaterial({ transparent: true, depthWrite: false });
       const halka = new Mesh(halkaGeometrisi, malzeme);
@@ -41,7 +44,8 @@ export class HedefİşaretiGösterici {
     işaret.geçen = 0;
     işaret.malzeme.color.set(renk);
     this.gösterilince?.();
-    işaret.halka.position.set(x, y + 0.03, z);
+    const zemin = this.harita ? Math.max(y, halkaZemini(this.harita, x, z, 0.42)) : y;
+    işaret.halka.position.set(x, zemin + 0.03, z);
     işaret.halka.visible = true;
   }
 

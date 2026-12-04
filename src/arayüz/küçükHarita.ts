@@ -149,6 +149,8 @@ export class KüçükHarita {
     this.sayaç += dt;
     if (this.sayaç < ÇİZİM_ARALIĞI && this.sürükleyen === null) return;
     this.sayaç = 0;
+    // Küçültülmüş harita çizilmez.
+    if (this.tuval.classList.contains("küçültülmüş")) return;
 
     // Oyun, binalar değişmedikçe aynı sahipler dizisini verir.
     const sahipler = this.oyun.bölgeSahipleri();

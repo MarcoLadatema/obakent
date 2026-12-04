@@ -51,6 +51,13 @@ export class Harita {
   readonly binaKimlikleri: Int32Array;
   /** Üstünde yürünebilen binanın (tarla) karoları 1. */
   private readonly yürünebilirBinalar: Uint8Array;
+  /**
+   * Binanın oturduğu düzlüğün yüksekliği: kapladığı karoların en yükseği.
+   * Zemin basamaklı olduğu için bina en yüksek karoya oturur ki hiçbir yanı
+   * toprağa gömülmesin; alçak kalan yanlar görünümde bir kaideyle doldurulur.
+   * Tarlanın içinde yürüyen birimler de bu yüksekliğe basar.
+   */
+  private readonly binaZeminleri: Float32Array;
   /** Karonun üst yüzeyinin yüksekliği; yalnızca görsel çeşitlilik içindir. */
   readonly yükseklikler: Float32Array;
   /** Karonun ait olduğu bölgenin numarası; su karolarında `BÖLGE_YOK`. */
@@ -83,6 +90,7 @@ export class Harita {
     this.kaynakMiktarları = new Uint16Array(adet);
     this.binaKimlikleri = new Int32Array(adet);
     this.yürünebilirBinalar = new Uint8Array(adet);
+    this.binaZeminleri = new Float32Array(adet);
     this.yükseklikler = new Float32Array(adet);
     this.bölgeler = new Uint8Array(adet).fill(BÖLGE_YOK);
     this.köprülü = new Uint8Array(adet);
@@ -199,13 +207,39 @@ export class Harita {
    * binanın (tarla) üstünden birimler geçer.
    */
   binaYerleştir(kimlik: number, x: number, z: number, boyut: number, yürünebilir = false): void {
+    const düzlük = this.alanınEnYükseği(x, z, boyut);
     for (let dz = 0; dz < boyut; dz++) {
       for (let dx = 0; dx < boyut; dx++) {
         const i = this.indeks(x + dx, z + dz);
         this.binaKimlikleri[i] = kimlik;
         this.yürünebilirBinalar[i] = yürünebilir ? 1 : 0;
+        this.binaZeminleri[i] = düzlük;
       }
     }
+  }
+
+  /** Sol alt köşesi (x, z) olan kare alanın en yüksek karosu; bina buna oturur. */
+  alanınEnYükseği(x: number, z: number, boyut: number): number {
+    let enYüksek = -Infinity;
+    for (let dz = 0; dz < boyut; dz++) {
+      for (let dx = 0; dx < boyut; dx++) {
+        if (this.içindeMi(x + dx, z + dz))
+          enYüksek = Math.max(enYüksek, this.yükseklik(x + dx, z + dz));
+      }
+    }
+    return Number.isFinite(enYüksek) ? enYüksek : 0;
+  }
+
+  /** Sol alt köşesi (x, z) olan kare alanın en alçak karosu; kaidenin dibi. */
+  alanınEnAlçağı(x: number, z: number, boyut: number): number {
+    let enAlçak = Infinity;
+    for (let dz = 0; dz < boyut; dz++) {
+      for (let dx = 0; dx < boyut; dx++) {
+        if (this.içindeMi(x + dx, z + dz))
+          enAlçak = Math.min(enAlçak, this.yükseklik(x + dx, z + dz));
+      }
+    }
+    return Number.isFinite(enAlçak) ? enAlçak : 0;
   }
 
   /** Bir binanın kapladığı alanı boşaltır. */
@@ -242,7 +276,10 @@ export class Harita {
   zeminYüksekliği(dünyaX: number, dünyaZ: number): number {
     const { x, z } = this.karoBul(dünyaX, dünyaZ);
     if (!this.içindeMi(x, z)) return 0;
-    if (this.köprülü[this.indeks(x, z)] === 1) return KÖPRÜ_YÜKSEKLİĞİ;
+    const i = this.indeks(x, z);
+    if (this.köprülü[i] === 1) return KÖPRÜ_YÜKSEKLİĞİ;
+    // Bina karosunda (tarlanın içinde) birimler binanın düzlüğüne basar.
+    if (this.binaKimlikleri[i] !== 0) return this.binaZeminleri[i]!;
     return this.yükseklik(x, z);
   }
 }

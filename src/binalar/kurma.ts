@@ -40,6 +40,8 @@ export interface KurmaGörevi {
   denemeler: number;
   /** Bitmiş ve hasar görmüş binayı onarıyor; temeli kurmuyor. */
   onarım: boolean;
+  /** Taşınacak binayı söküyor. Söküm bitince oyun köylüyü yeni temele yollar. */
+  söküm: boolean;
 }
 
 /** Onarımın bedeli: binanın tam canını onarmak, bedelinin bu kadarıdır. */
@@ -60,6 +62,7 @@ export function kurmayaBaşlat(birim: Birim, bina: Bina): boolean {
     bekleme: 0,
     denemeler: 0,
     onarım: false,
+    söküm: false,
   };
   return true;
 }
@@ -81,15 +84,43 @@ export function onarmayaBaşlat(birim: Birim, bina: Bina): boolean {
     bekleme: 0,
     denemeler: 0,
     onarım: true,
+    söküm: false,
   };
   return true;
 }
 
-/** Bir temelin üzerinde o an çalışan köylü sayısı. */
+/** Köylüyü taşınmak üzere sökülen kendi binasını sökmeye yollar. */
+export function sökmeyeBaşlat(birim: Birim, bina: Bina): boolean {
+  if (birim.tür !== "köylü" || bina.takım !== birim.takım || !bina.sökülüyor) return false;
+  birim.dur();
+  birim.görev = {
+    tür: "kurma",
+    bina,
+    aşama: "temeleGidiyor",
+    yer: null,
+    bekleme: 0,
+    denemeler: 0,
+    onarım: false,
+    söküm: true,
+  };
+  return true;
+}
+
+/** Bir temelin (ya da onarılan binanın) üzerinde o an çalışan köylü sayısı; sökenler sayılmaz. */
 export function kuranSayısı(birimler: readonly Birim[], bina: Bina): number {
+  return çalışanSayısı(birimler, bina, false);
+}
+
+/** Taşınan binayı o an söken köylü sayısı. */
+export function sökenSayısı(birimler: readonly Birim[], bina: Bina): number {
+  return çalışanSayısı(birimler, bina, true);
+}
+
+function çalışanSayısı(birimler: readonly Birim[], bina: Bina, söküm: boolean): number {
   let adet = 0;
   for (const b of birimler) {
-    if (b.görev?.tür === "kurma" && b.görev.bina === bina && b.görev.aşama === "kuruyor") adet++;
+    const g = b.görev;
+    if (g?.tür === "kurma" && g.bina === bina && g.aşama === "kuruyor" && g.söküm === söküm) adet++;
   }
   return adet;
 }
@@ -112,7 +143,14 @@ export function kurmaGüncelle(ortam: KurmaOrtamı, birim: Birim, dt: number): v
     birim.görev = null;
     return;
   }
-  if (görev.onarım) {
+  if (görev.söküm) {
+    // Taşıma iptal edildi; söküm bitince oyun köylüyü kendisi yeni temele yollar.
+    if (!görev.bina.sökülüyor) {
+      birim.dur();
+      birim.görev = null;
+      return;
+    }
+  } else if (görev.onarım) {
     if (!hasarlıMı(görev.bina)) {
       onarımBitti(ortam, birim, görev.bina);
       return;

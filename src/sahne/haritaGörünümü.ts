@@ -30,6 +30,12 @@ const TABAN = -0.7;
 /** Neredeyse tükenmiş bir kaynak, ilk boyunun bu oranına kadar küçülür. */
 const EN_KÜÇÜK_ORAN = 0.55;
 const MEYVE_SAYISI = 5;
+/**
+ * Örnekli nesneler bu kadar karoluk kare parçalara bölünür. Kamera ve güneşin
+ * gölge kamerası görmedikleri parçayı çizmez; tek parça hâlinde bütün harita
+ * her karede iki kez (ekran ve gölge) çiziliyordu.
+ */
+const PARÇA_BOYU = 16;
 /** Su yüzeyinin kenar uzunluğu; kamera hiçbir açıdan ucunu göremez. */
 const SU_YÜZEYİ_BOYU = 2400;
 
@@ -91,7 +97,62 @@ export class HaritaGörünümü {
       ...(this.modelliKaynaklarıKur("altın", ["altın.0", "altın.1"]) ?? this.altınlarıKur()),
     );
 
+    this.örneklileriParçala();
     harita.kaynakDeğişince((x, z, kalan, tür) => this.kaynakGüncelle(x, z, kalan, tür));
+  }
+
+  /**
+   * Her örnekli nesneyi, örneklerinin konumuna göre `PARÇA_BOYU` karoluk
+   * parçalara böler. Geometri ve malzeme paylaşılır; kaynak parçalarının
+   * başvuruları yeni parçalara taşınır ki kaynak küçülürken doğru örnek değişsin.
+   */
+  private örneklileriParçala(): void {
+    const matris = new Matrix4();
+    const renk = new Color();
+    const yeniYer = new Map<InstancedMesh, { örnekli: InstancedMesh; i: number }[]>();
+    for (const çocuk of [...this.grup.children]) {
+      if (!(çocuk instanceof InstancedMesh) || çocuk.count === 0) continue;
+      const öbekler = new Map<number, number[]>();
+      for (let i = 0; i < çocuk.count; i++) {
+        çocuk.getMatrixAt(i, matris);
+        const px = Math.floor(matris.elements[12]! / PARÇA_BOYU);
+        const pz = Math.floor(matris.elements[14]! / PARÇA_BOYU);
+        const anahtar = (px + 1000) * 4096 + (pz + 1000);
+        let liste = öbekler.get(anahtar);
+        if (!liste) öbekler.set(anahtar, (liste = []));
+        liste.push(i);
+      }
+      const yerler: { örnekli: InstancedMesh; i: number }[] = [];
+      for (const liste of öbekler.values()) {
+        const parça = new InstancedMesh(çocuk.geometry, çocuk.material, liste.length);
+        parça.name = çocuk.name;
+        parça.castShadow = çocuk.castShadow;
+        parça.receiveShadow = çocuk.receiveShadow;
+        parça.renderOrder = çocuk.renderOrder;
+        liste.forEach((eski, yeni) => {
+          çocuk.getMatrixAt(eski, matris);
+          parça.setMatrixAt(yeni, matris);
+          if (çocuk.instanceColor) {
+            çocuk.getColorAt(eski, renk);
+            parça.setColorAt(yeni, renk);
+          }
+          yerler[eski] = { örnekli: parça, i: yeni };
+        });
+        parça.computeBoundingSphere();
+        this.grup.add(parça);
+      }
+      this.grup.remove(çocuk);
+      çocuk.dispose();
+      yeniYer.set(çocuk, yerler);
+    }
+    for (const liste of this.parçalar.values()) {
+      for (const p of liste) {
+        const yer = yeniYer.get(p.örnekli)?.[p.i];
+        if (!yer) continue;
+        p.örnekli = yer.örnekli;
+        p.i = yer.i;
+      }
+    }
   }
 
   private kaynakGüncelle(x: number, z: number, kalan: number, tür: KaynakTürü): void {

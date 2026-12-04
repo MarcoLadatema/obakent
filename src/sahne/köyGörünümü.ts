@@ -1,3 +1,4 @@
+import { halkaZemini } from "./halkaZemini";
 import {
   BoxGeometry,
   ConeGeometry,
@@ -14,7 +15,7 @@ import {
 import type { Takım } from "../birimler/birim";
 import { Rastgele } from "../çekirdek/rastgele";
 import type { Harita } from "../dünya/harita";
-import type { Köy } from "../köyler/köy";
+import { KÖY_BOYUTU, type Köy } from "../köyler/köy";
 import { TAKIM_RENKLERİ } from "./birimGörünümü";
 import { modelKopyası } from "./modeller";
 
@@ -103,6 +104,15 @@ export class KöyGörünümü {
     avlu.scale.set(3.8, 0.04, 3.8);
     avlu.receiveShadow = true;
     grup.add(avlu);
+    // Köy alanının en yüksek karosuna oturur; alçak kalan karoların üstünü kaide doldurur.
+    const derinlik = y - harita.alanınEnAlçağı(köy.x, köy.z, KÖY_BOYUTU);
+    if (derinlik > 0.001) {
+      const kaide = new Mesh(kutu, zeminRengi);
+      kaide.scale.set(KÖY_BOYUTU, derinlik + 0.02, KÖY_BOYUTU);
+      kaide.position.y = -(derinlik + 0.02) - 0.004;
+      kaide.receiveShadow = true;
+      grup.add(kaide);
+    }
 
     const evler: [number, number, number][] = [
       [-1.05, -1.0, 0],
@@ -155,7 +165,8 @@ export class KöyGörünümü {
     grup.add(direkMesh, bayrakMesh);
 
     const halka = new Mesh(seçimHalkası, seçimMalzemesi);
-    halka.position.y = 0.06;
+    // Halka köyün dışına taşar; çevredeki yüksek karolara gömülmesin.
+    halka.position.y = Math.max(0.06, halkaZemini(harita, mx, mz, 3.1) - y + 0.04);
     halka.visible = false;
     grup.add(halka);
 

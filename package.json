@@ -15,6 +15,7 @@
     "format:check": "prettier --check ."
   },
   "dependencies": {
+    "@fontsource/alegreya": "^5.3.0",
     "three": "^0.187.0"
   },
   "devDependencies": {

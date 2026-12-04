@@ -143,6 +143,16 @@ Taş Devri'nde üç bina kurulur; Tunç ve Demir Çağı ekonomi binalarını a�
 
 **Yerleşim kuralları:** binanın bütün karoları haritanın içinde, su olmayan, kaynak ve bina bulunmayan karolar olmalıdır. Temeller de bina sayılır: art arda hızlı konan temeller birbirinin içine giremez. Binalar birbirine bitişik kurulabilir. Hayalet harita kenarında içeride tutulur, dışarı taşmaz.
 
+### Bina taşıma
+
+- Oyuncu kendi bitmiş binasını başka bir yere taşıyabilir: panelde "Taşı" düğmesi ya da `M` tuşu. Oba taşınamaz (bölge sahipliğini belirler). Bina canı tam ve üretim sırası boş olmalıdır; değilse düğme soluk görünür ve basınca nedenini söyler.
+- Düğme yerleştirme kipini açar; yeni yer kurmadaki kurallarla seçilir (kendi bölgen, yürüme payı, engel yok). Eski binanın kapladığı alan seçilemez.
+- Yer seçilince oraya hemen bedelsiz bir temel konur ve yeri tutar; temel "taşınan bina bekleniyor" der ve henüz kurulamaz. Oyuncunun en yakın boştaki köylüsü (yoksa en yakın köylüsü) eski binayı sökmeye gider. Sağ tıkla başka köylüler de söküme katılabilir; söküm kurma hızıyla ilerler ve tek köylüyle binanın kurma süresinin yarısını alır. Bina söküldükçe görünümde alçalır.
+- Söküm bitince eski bina kalkar (yıkım sesi çıkmaz), sökenler yeni temele yürür ve bina orada baştan, normal kurma süresiyle kurulur. Taşımanın kaynak bedeli yoktur; yalnızca zaman alır. Söküm sürerken bina çalışmaya devam eder; söküldükten sonra yeni yerde bitene kadar çalışmaz: çadır nüfus vermez, ambar kaynak kabul etmez.
+- Tarla taşınınca kalan yiyeceği ve ekim ayarları yeni tarlaya geçer; yeniden dolmaz.
+- İptal: sökülen binanın ya da bekleyen temelin panelinde "Taşımayı iptal et". Söküm bitmeden iptal edilirse bina olduğu gibi kalır. Söküm bittikten sonra temel iptal edilirse bina kaybolur; bedeli ödenmediği için iade yoktur. Eski bina söküm sırasında yıkılırsa yeni yerdeki temel de kalkar.
+- Yapay zekâ binalarını taşımaz.
+
 ### Tarla
 
 - Tarla bir yiyecek kaynağıdır: 300 yiyecek verir. Tükenince yıkılmaz, **ekim bekler** (7d-3): toprak çıplak kalır, panelde "Ekim bekliyor" yazar.
@@ -282,7 +292,7 @@ Haritada kimseye ait olmayan köyler vardır. Köy ele geçirilebilir (askerle y
 Sahibi olan ve teslim olmamış köy sahibine:
 
 - **Gelir:** her 20 saniyede 10 yiyecek ve 5 altın (dakikada 30 yiyecek, 15 altın).
-- **Nüfus:** nüfus sınırını 5 artırır (100 tavanı geçilmez).
+- **Nüfus:** nüfus sınırını 5 artırır (200 tavanı geçilmez).
 - **Savunma:** kulesi 7 karo içindeki en yakın düşman birimine ok atar (6 hasar, 2 sn).
 
 Tarafsız köyün kulesi yalnızca köye saldıran askerlere ok atar.
@@ -298,7 +308,7 @@ Rakip, oyuncunun kullandığı komutların aynısını kullanır (`src/yapayZek�
 
 ### Zorluk
 
-Zorluk maç başında seçilir. Ana menü 8. fazda gelene kadar oyun açılınca küçük bir pencere çıkar: Kolay, Normal, Zor. Son seçim tarayıcıda hatırlanır ve pencerede seçili gelir. Seçim yapılana kadar oyun durur. Adresteki `?zorluk=kolay|normal|zor` parametresi pencereyi atlar.
+Zorluk ana menünün Yeni maç sayfasında seçilir: Kolay, Normal, Zor. Son seçim tarayıcıda hatırlanır ve seçili gelir. Adresteki `?zorluk=kolay|normal|zor` parametresi menüyü atlar ve maçı hemen başlatır.
 
 |                  | Kolay                      | Normal                      | Zor                           |
 | ---------------- | -------------------------- | --------------------------- | ----------------------------- |
@@ -400,25 +410,46 @@ Oyun mantığı (harita, yol bulma, birim durumu) Three.js'e bağlı değildir; 
 
 Oyun kendi deposunda yaşar. Kişisel site (`MarcoLadatema.github.io`) yalnızca Projeler bölümündeki kayıtla ve oyunu bir çerçevede gösteren sayfayla oyuna bağlanır. Site oyunun koduna bağımlı değildir; oyun da siteye.
 
+## Menüler (8a)
+
+- **Ana menü:** oyun açılınca çıkar; arkasında oynanacak harita görünür, oyunun panelleri gizlidir. Düğmeler: Yeni maç, Ayarlar, Nasıl oynanır. Maç başlayana kadar oyun zamanı ilerlemez.
+- **Yeni maç:** zorluk seçilir (çift tık hemen başlatır) ve harita numarası görünür. "Başka harita" sayfayı yeni bir numarayla yeniler ve bu sayfaya döner; yeni harita arkada görünür. Numara elle de yazılabilir: aynı numara hep aynı haritayı verir. Arkadaki haritada "Başla" sayfayı yenilemeden maçı başlatır; başka bir numara ya da süren bir maçın içinden yeni maç sayfayı yeniler ve maç hemen başlar (bu durumda "Başlarsan şu anki maç biter." yazar).
+- **Duraklatma:** üst şeridin başındaki ☰ düğmesi ya da Esc açar. Esc önce yerleştirmeyi, sonra emir kipini, sonra seçimi iptal eder; iptal edilecek bir şey kalmayınca oyunu durdurur. Menü açıkken oyun, animasyonlar ve kamera durur, müzik sürer; oyunun kısayolları çalışmaz, Esc bir önceki sayfaya döner, duraklatma sayfasında oyuna döner. Düğmeler: Devam et, Ayarlar, Nasıl oynanır, Yeni maç. Maç sonu penceresindeki "Yeni maç" da Yeni maç sayfasını açar.
+- **Tam ekran:** ana menüde ve duraklatma menüsünde "Tam ekran" düğmesi oyunu tam ekrana alır; tam ekrandayken yazısı "Tam ekrandan çık" olur ve basınca eski hâline döner. Esc ya da tarayıcının kendi düğmesiyle çıkılınca da yazı güncellenir. Tarayıcı tam ekranı desteklemiyorsa (iPhone'daki Safari) düğme görünmez; orada oyun Paylaş menüsünden "Ana Ekrana Ekle" ile eklenip açılınca tarayıcı çubukları olmadan açılır (`manifest.webmanifest`). Site oyunu çerçevede açarken çerçeveye `allow="fullscreen"` vermelidir (8c).
+- **Ayarlar:** ses (efekt, müzik, ortam, sesi kapat), gölgeler (açık, kapalı), arayüz boyutu (küçük, olağan, büyük, çok büyük; oyun tuvali değişmez), kamera kaydırma hızı (%50 ile %200, klavye ve ekran kenarı için), dil (Türkçe, English). Her değişiklik hemen uygulanır ve tarayıcıda saklanır. Dil, maç başlamadıysa sayfa yenilenerek hemen değişir; maç sürüyorsa bir sonraki maçta değişir. Adresteki `?dil=` parametresi saklanan dilden önce gelir; dil değişince adres de güncellenir.
+- **Nasıl oynanır:** amaç, bölgeler ve köyler hakkında kısa bilgi, fare ve klavye kısayolları; dokunmatik cihazda kısayollar yerine dokunma rehberi görünür. Eski sağ alttaki Kontroller paneli kaldırıldı.
+
+## Arayüz görünümü (8b)
+
+Üç taslak arasından (sade modern, ahşap ve deri, parşömen) parşömen seçildi.
+
+- **Görünüm:** paneller kenarları kararmış kâğıt gibidir; yazı mürekkep rengi, vurgu kırmızı mühür rengidir. Seçili ve ana düğmeler koyu mürekkep zeminli, açık yazılıdır. Köşeler keskine yakındır (3 ile 4 piksel). Yazı tipi Alegreya'dır; sayaçlarda rakamlar düz ve eşit genişliktedir.
+- **Bina menüsü:** köylü seçiliyken binalar üç grupta durur: Ekonomi (çadır, ambar, oba, tarla, değirmen, demirci), Askerî (kışla, atış alanı, ahır), Savunma (gözcü kulesi, kale). Henüz açılmamış bina soluk, kesik kenarlı görünür ve açılacağı çağı yazar; tıklanmaz. Telefonda grup adı düğmelerin üstündedir.
+- **Takas:** köy panelindeki takas bir tablodur: her kaynak bir satır, yanında "100 sat" ile gelecek altın ve "100 al" ile ödenecek altın.
+- **Gizlenebilir paneller:** seçim panelinin ve küçük haritanın köşesindeki düğme paneli küçültür. Küçültülen seçim paneli yalnızca başlığını gösterir; küçük harita kapanır ve yerinde açma düğmesi kalır (kapalıyken çizilmez). Tercih tarayıcıda saklanır.
+- **Telefon:** üst şeritte oyunun adı gizlenir, menü ve Boşta düğmeleri biraz küçülür.
+
 ## Fazlar
 
-| Faz       | Kapsam                                                                 | Durum |
-| --------- | ---------------------------------------------------------------------- | ----- |
-| 1         | İskelet, yayın hattı, rastgele harita, kamera, birim seçme ve yürütme  | ✅    |
-| 2         | Ekonomi: kaynak toplama, oba, köylü üretimi, arayüzde kaynak sayaçları | ✅    |
-| 3         | Bina kurma, bölgeler, 128 × 128 harita, küçük harita, altın            | ✅    |
-| 3 sonrası | Dokunmatik kontroller ve mobil arayüz                                  | ✅    |
-| 4         | Çağ atlama, tarla, değirmen, demirci, geliştirmeler                    | ✅    |
-| 5a        | Savaş: askerî binalar ve birimler, saldırı, binaların ok atması, zafer | ✅    |
-| 5b        | Yapay zekâ rakip, zorluk seviyeleri                                    | ✅    |
-| 6a        | Av hayvanları: geyik ve yaban domuzu                                   | ✅    |
-| 6b        | Nehirler, hazır geçitler, köprü kurma                                  | ✅    |
-| 6c-1      | Tarafsız köyler: yer, ele geçirme (askerle, hediyeyle), kazanç         | ✅    |
-| 6c-2      | Köylerle ticaret: takas ve kervan                                      | ✅    |
-| 7a        | Bina, köy ve kaynak modelleri, iki dönem                               | ✅    |
-| 7b        | Birim ve hayvan modelleri, animasyonlar                                | ✅    |
-| 7d-1      | Dış kuşak (dağlar, açık deniz), küçük harita kuşağı, karesel kamera    | ✅    |
-| 7d-2      | Bina ızgarası, yeni yerleştirme, binalar arası yürüme payı             | ✅    |
-| 7d-3      | Tarlada ekim aşaması, tarlanın içinde çalışan köylü                    | ✅    |
-| 7c        | Ses efektleri ve müzik                                                 |       |
-| 8         | Ana menü, sitedeki "Oyna" düğmesi ve çerçeve sayfası                   |       |
+| Faz       | Kapsam                                                                  | Durum |
+| --------- | ----------------------------------------------------------------------- | ----- |
+| 1         | İskelet, yayın hattı, rastgele harita, kamera, birim seçme ve yürütme   | ✅    |
+| 2         | Ekonomi: kaynak toplama, oba, köylü üretimi, arayüzde kaynak sayaçları  | ✅    |
+| 3         | Bina kurma, bölgeler, 128 × 128 harita, küçük harita, altın             | ✅    |
+| 3 sonrası | Dokunmatik kontroller ve mobil arayüz                                   | ✅    |
+| 4         | Çağ atlama, tarla, değirmen, demirci, geliştirmeler                     | ✅    |
+| 5a        | Savaş: askerî binalar ve birimler, saldırı, binaların ok atması, zafer  | ✅    |
+| 5b        | Yapay zekâ rakip, zorluk seviyeleri                                     | ✅    |
+| 6a        | Av hayvanları: geyik ve yaban domuzu                                    | ✅    |
+| 6b        | Nehirler, hazır geçitler, köprü kurma                                   | ✅    |
+| 6c-1      | Tarafsız köyler: yer, ele geçirme (askerle, hediyeyle), kazanç          | ✅    |
+| 6c-2      | Köylerle ticaret: takas ve kervan                                       | ✅    |
+| 7a        | Bina, köy ve kaynak modelleri, iki dönem                                | ✅    |
+| 7b        | Birim ve hayvan modelleri, animasyonlar                                 | ✅    |
+| 7d-1      | Dış kuşak (dağlar, açık deniz), küçük harita kuşağı, karesel kamera     | ✅    |
+| 7d-2      | Bina ızgarası, yeni yerleştirme, binalar arası yürüme payı              | ✅    |
+| 7d-3      | Tarlada ekim aşaması, tarlanın içinde çalışan köylü                     | ✅    |
+| 7c        | Ses efektleri ve müzik                                                  | ✅    |
+| 8a        | Menüler: ana menü, duraklatma (Esc), ayarlar menüsü                     | ✅    |
+| 8b        | Oyun içi arayüzün yeniden tasarımı, gizlenebilir paneller (önce taslak) | ✅    |
+| 8c        | Sitedeki "Oyna" düğmesi ve çerçeve sayfası                              |       |

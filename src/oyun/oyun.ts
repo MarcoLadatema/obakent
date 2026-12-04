@@ -2,6 +2,7 @@ import {
   BİNA_BİLGİSİ,
   Bina,
   EKİM_BEDELİ,
+  SÖKÜM_ORANI,
   ÜRETİM_SIRASI_SINIRI,
   type BinaTürü,
   type İşTürü,
@@ -14,6 +15,8 @@ import {
   kurmayaBaşlat,
   ONARIM_BEDEL_ORANI,
   onarmayaBaşlat,
+  sökenSayısı,
+  sökmeyeBaşlat,
   type KurmaOrtamı,
 } from "../binalar/kurma";
 import { köprüGüncelle, köprüKuranSayısı, köprüyeBaşlat } from "../binalar/köprüKurma";
@@ -62,7 +65,7 @@ import { HayvanYöneticisi, type DoğaOrtamı } from "../doğa/hayvanYöneticisi
 
 export const BAŞLANGIÇ_KAYNAKLARI: Maliyet = { yiyecek: 200, odun: 200, taş: 100 };
 /** Bina sayısı ne olursa olsun aşılamayan nüfus tavanı. */
-export const NÜFUS_TAVANI = 100;
+export const NÜFUS_TAVANI = 200;
 /** Boşta kalan köylü bu kadar bekledikten sonra toplanma alanına gider (saniye). */
 export const TOPLANMA_GECİKMESİ = 1.5;
 /** Toplanma alanındaki yere bu kadar yaklaşan köylü varmış sayılır. */
@@ -142,6 +145,11 @@ export type YerleşimSonucu =
   "uygun" | "engel" | "bitişik" | "sınırda" | "bölgeSeninDeğil" | "obaVar" | "obaTemelinVar";
 /** `çağKilitli`: binanın çağına henüz geçilmedi. */
 export type KurmaSonucu = YerleşimSonucu | "kaynakYetersiz" | "çağKilitli";
+/**
+ * Bina taşımanın sonucu: `taşınamaz` oba, temel ya da zaten taşınan bina;
+ * `canEksik` binanın canı tam değil; `üretimVar` üretim sırası boş değil.
+ */
+export type TaşımaSonucu = YerleşimSonucu | "taşınamaz" | "canEksik" | "üretimVar";
 
 /**
  * Çağ atlamanın şu an yapılıp yapılamayacağı:
@@ -440,21 +448,87 @@ export class Oyun
     return temelVar ? "obaTemelinVar" : "uygun";
   }
 
+  /**
+   * Bitmiş binayı sol alt köşesi (x, z) olan yere taşır. Yeni yere hemen bir
+   * temel konur (bedelsiz, yeri tutar); en yakın köylü eski binayı sökmeye
+   * gider. Söküm bitince eski bina kalkar, sökenler yeni temeli kurmaya yürür
+   * ve bina orada baştan kurulur. Taşımanın kaynak bedeli yoktur, yalnızca
+   * zaman alır.
+   */
+  taşı(bina: Bina, x: number, z: number): TaşımaSonucu {
+    if (bina.kaldırıldı || !bina.tamamlandı || bina.tür === "oba" || bina.sökülüyor) {
+      return "taşınamaz";
+    }
+    if (bina.can < bina.bilgi.can - 0.01) return "canEksik";
+    if (bina.kuyruk.length > 0) return "üretimVar";
+    const yerleşim = this.yerleşimDenetle(bina.tür, bina.takım, x, z);
+    if (yerleşim !== "uygun") return yerleşim;
+    const hedef = this.binaEkle(bina.tür, bina.takım, x, z, 0);
+    hedef.bedelsiz = true;
+    hedef.taşınan = bina;
+    bina.taşımaHedefi = hedef;
+    bina.sökümİlerlemesi = 0;
+    this.sesOlayıEkle("temel", hedef.merkez.x, hedef.merkez.z, bina.takım);
+    const taşıyıcı = this.taşıyıcıSeç(bina);
+    if (taşıyıcı) this.sökmeyeGönder([taşıyıcı], bina);
+    return "uygun";
+  }
+
+  /** Taşımayı iptal eder: yeni yerdeki temel kalkar, eski bina olduğu gibi kalır. */
+  taşımayıİptalEt(bina: Bina): void {
+    const hedef = bina.taşımaHedefi ?? (bina.taşınan ? bina : null);
+    if (hedef) this.temeliİptalEt(hedef);
+  }
+
+  /** Köylüleri taşınmak üzere sökülen binayı sökmeye yollar; başlayan sayısını döndürür. */
+  sökmeyeGönder(birimler: readonly Birim[], bina: Bina): number {
+    this.komutVerildi(birimler);
+    let başlayan = 0;
+    for (const b of birimler) if (sökmeyeBaşlat(b, bina)) başlayan++;
+    return başlayan;
+  }
+
+  /** Taşımayı yapacak köylü: önce boştakilerin, yoksa bütün köylülerin binaya en yakını. */
+  private taşıyıcıSeç(bina: Bina): Birim | null {
+    let seçilen: Birim | null = null;
+    let enİyi = Infinity;
+    for (const b of this.birimler) {
+      if (b.tür !== "köylü" || b.takım !== bina.takım || b.kaçış) continue;
+      const boşta = !b.görev || b.görev.tür === "bekleme";
+      // Boştaki köylü, çalışan köylüye göre çok uzakta olsa da önce gelir.
+      const puan = bina.uzaklık(b) + (boşta ? 0 : 1000);
+      if (puan < enİyi) {
+        enİyi = puan;
+        seçilen = b;
+      }
+    }
+    return seçilen;
+  }
+
   /** Temeli kaldırır ve yapılmamış kısmın bedelini geri verir. Bitmiş binaya dokunmaz. */
   temeliİptalEt(bina: Bina): void {
     if (bina.tamamlandı || !this.binaKaldır(bina)) return;
-    const kalan = 1 - bina.ilerleme;
-    const iade: Partial<Record<KaynakCinsi, number>> = {};
-    for (const [cins, miktar] of Object.entries(bina.bilgi.maliyet) as [KaynakCinsi, number][]) {
-      iade[cins] = Math.floor(miktar * kalan);
+    // Taşıma temeli: eski bina yerinde kalır, söküm sıfırlanır.
+    const eski = bina.taşınan;
+    if (eski) {
+      eski.taşımaHedefi = null;
+      eski.sökümİlerlemesi = 0;
+      bina.taşınan = null;
     }
-    this.hazine(bina.takım).iadeEt(iade);
     for (const b of this.birimler) {
       if (b.görev?.tür === "kurma" && b.görev.bina === bina) {
         b.dur();
         b.görev = null;
       }
     }
+    // Taşıma temelinin bedeli ödenmemişti; iade yapılmaz.
+    if (bina.bedelsiz) return;
+    const kalan = 1 - bina.ilerleme;
+    const iade: Partial<Record<KaynakCinsi, number>> = {};
+    for (const [cins, miktar] of Object.entries(bina.bilgi.maliyet) as [KaynakCinsi, number][]) {
+      iade[cins] = Math.floor(miktar * kalan);
+    }
+    this.hazine(bina.takım).iadeEt(iade);
   }
 
   /**
@@ -482,13 +556,13 @@ export class Oyun
     this.toplanmaAlanları.clear();
   }
 
-  /** Binayı listeden ve haritadan siler; zaten yoksa `false` döner. */
-  private binaKaldır(bina: Bina): boolean {
+  /** Binayı listeden ve haritadan siler; zaten yoksa `false` döner. Söküm yıkım sesi çıkarmaz. */
+  private binaKaldır(bina: Bina, yıkımSesi = true): boolean {
     const i = this.binalar.indexOf(bina);
     if (i < 0) return false;
     this.binalar.splice(i, 1);
     bina.kaldırıldı = true;
-    this.sesOlayıEkle("yıkım", bina.merkez.x, bina.merkez.z, bina.takım);
+    if (yıkımSesi) this.sesOlayıEkle("yıkım", bina.merkez.x, bina.merkez.z, bina.takım);
     this.harita.binaKaldır(bina.kimlik);
     this.binalarDeğişti();
     this.yenildiMi(bina.takım);
@@ -934,6 +1008,10 @@ export class Oyun
         this.üretimGüncelle(bina, dt);
         this.onarımİlerlet(bina, dt);
         binaAtışı(this, bina, dt);
+        if (bina.sökülüyor) this.sökümİlerlet(bina, dt);
+      } else if (bina.taşınan?.kaldırıldı) {
+        // Taşınan bina sökülmeden yıkıldı: yeni yerdeki temelin de anlamı kalmadı.
+        this.temeliİptalEt(bina);
       } else this.kurmaİlerlet(bina, dt);
     }
     this.köprüleriİlerlet(dt);
@@ -1110,7 +1188,40 @@ export class Oyun
     if (!bina.onarımBekliyor) bina.can += artış;
   }
 
+  /**
+   * Sökenler binayı kurma hızıyla, kurma süresinin `SÖKÜM_ORANI` katında söker.
+   * Söküm bitince bina kalkar (bedeli geri verilmez, üretim sırası iade edilir),
+   * tarlanın kalan yiyeceği yeni temele geçer ve sökenler yeni temeli kurmaya gider.
+   */
+  private sökümİlerlet(bina: Bina, dt: number): void {
+    const hedef = bina.taşımaHedefi;
+    if (!hedef) return;
+    const hız = kurmaHızı(sökenSayısı(this.birimler, bina));
+    if (hız === 0) return;
+    bina.sökümİlerlemesi = Math.min(
+      1,
+      bina.sökümİlerlemesi + (dt / (bina.bilgi.süre * SÖKÜM_ORANI)) * hız,
+    );
+    if (bina.sökümİlerlemesi < 1) return;
+    bina.taşımaHedefi = null;
+    hedef.taşınan = null;
+    if (bina.tür === "tarla") {
+      hedef.kalanYiyecek = bina.kalanYiyecek;
+      hedef.otomatikEk = bina.otomatikEk;
+      hedef.ekimÖdendi = bina.ekimÖdendi;
+    }
+    for (const üretim of bina.kuyruk) this.hazine(bina.takım).iadeEt(üretim.maliyet);
+    bina.kuyruk.length = 0;
+    const sökenler = this.birimler.filter(
+      (b) => b.görev?.tür === "kurma" && b.görev.bina === bina && b.görev.söküm,
+    );
+    this.binaKaldır(bina, false);
+    for (const b of sökenler) kurmayaBaşlat(b, hedef);
+  }
+
   private kurmaİlerlet(bina: Bina, dt: number): void {
+    // Taşınan bina daha sökülmedi: malzeme gelmeden temel kurulamaz.
+    if (bina.taşınan) return;
     const hız = kurmaHızı(kuranSayısı(this.birimler, bina));
     if (hız === 0) return;
     const önce = bina.ilerleme;

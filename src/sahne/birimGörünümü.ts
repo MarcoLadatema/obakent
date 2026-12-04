@@ -1,5 +1,9 @@
+import { halkaZemini } from "./halkaZemini";
 import {
   BoxGeometry,
+  Frustum,
+  Matrix4,
+  Sphere,
   ConeGeometry,
   CylinderGeometry,
   DodecahedronGeometry,
@@ -13,6 +17,7 @@ import {
   TorusGeometry,
   Bone,
   type BufferGeometry,
+  type Camera,
   type Material,
   type Object3D,
 } from "three";
@@ -175,7 +180,15 @@ interface BirimModeli {
   binici: CanlıÖrneği | null;
   /** Modelli birimin takım halkası. */
   takımHalkası: Mesh | null;
+  /** Ekran dışındayken güncellenmeyen karelerde biriken animasyon süresi. */
+  biriken: number;
 }
+
+/** Birimin ekranda sayılması için çevresinde bırakılan pay (karo). */
+const GÖRÜŞ_PAYI = 1.5;
+const görüş = new Frustum();
+const görüşMatrisi = new Matrix4();
+const birimKüresi = new Sphere();
 
 /** Ölüm animasyonunun süreleri (saniye): önce devrilir, sonra toprağa gömülür. */
 const DEVRİLME_SÜRESİ = 0.35;
@@ -200,7 +213,10 @@ export class BirimGörünümü {
   private readonly havuz = new Map<string, BirimModeli[]>();
   private kareNo = 0;
 
-  constructor(private readonly harita: Harita) {
+  constructor(
+    private readonly harita: Harita,
+    private readonly kamera: Camera | null = null,
+  ) {
     this.grup.name = "birimler";
   }
 
@@ -213,6 +229,11 @@ export class BirimGörünümü {
     oyunZamanı: number,
   ): void {
     const kare = ++this.kareNo;
+    const kamera = this.kamera;
+    if (kamera) {
+      görüşMatrisi.multiplyMatrices(kamera.projectionMatrix, kamera.matrixWorldInverse);
+      görüş.setFromProjectionMatrix(görüşMatrisi);
+    }
     for (const birim of birimler) {
       const model = this.modeller.get(birim.kimlik) ?? this.modelAl(birim);
       model.kare = kare;
@@ -233,8 +254,14 @@ export class BirimGörünümü {
         birim.can < enYüksek && (seçili || oyunZamanı - birim.sonHasar < ÇUBUK_GÖRÜNME_SÜRESİ);
       model.çubuk.grup.visible = çubukGörünür || (seçili && birim.tür !== "köylü");
       if (model.çubuk.grup.visible) model.çubuk.ayarla(birim.can / enYüksek);
-      // Halka zıplamaz; hep zeminde kalır.
-      model.halka.position.y = 0.02 - sallanma;
+      // Halka zıplamaz; hep zeminde kalır. Basamak kenarında yandaki yüksek
+      // karonun içine gömülmesin diye altındaki en yüksek zemine oturur.
+      const halkaY =
+        halkaZemini(this.harita, birim.x, birim.z, 0.37 * TÜR_ÖLÇÜLERİ[birim.tür].halka) -
+        model.y -
+        sallanma;
+      model.halka.position.y = halkaY + 0.02;
+      if (model.takımHalkası) model.takımHalkası.position.y = halkaY + 0.015;
 
       const aşama = birim.görev?.aşama;
       const vuruyor = aşama === "vuruyor";
@@ -243,14 +270,27 @@ export class BirimGörünümü {
         if (model.binici) {
           klibeGeç(model.canlı, birim.hareketEdiyorMu ? "koş" : "dur");
           klibeGeç(model.binici, vuruyor ? "saldır" : "dur");
-          model.binici.karıştırıcı.update(dt);
         } else {
           klibeGeç(
             model.canlı,
             birim.hareketEdiyorMu ? "yürü" : vuruyor ? "saldır" : çalışıyor ? "çalış" : "dur",
           );
         }
-        model.canlı.karıştırıcı.update(dt);
+        // Animasyon karıştırıcıları birim görünümünün en pahalı işidir. Ekran dışındaki
+        // birimin animasyonu hiç ilerlemez; süre birikir, birim ekrana girdiği karede
+        // (çizimden önce) tek seferde ilerler: kaldığı yerden değil, olması gereken yerden sürer.
+        model.biriken += dt;
+        let güncellenir = true;
+        if (kamera) {
+          birimKüresi.center.copy(model.kök.position);
+          birimKüresi.radius = GÖRÜŞ_PAYI;
+          güncellenir = görüş.intersectsSphere(birimKüresi);
+        }
+        if (güncellenir) {
+          model.binici?.karıştırıcı.update(model.biriken);
+          model.canlı.karıştırıcı.update(model.biriken);
+          model.biriken = 0;
+        }
       } else {
         // Çalışırken köylü ritmik biçimde öne eğilir: balta sallar, taş kırar, meyve toplar, çakar.
         const eğilir = çalışıyor || vuruyor;
@@ -364,6 +404,7 @@ export class BirimGörünümü {
       canlı: modelli?.canlı ?? null,
       binici: modelli?.binici ?? null,
       takımHalkası,
+      biriken: 0,
     };
     this.modeller.set(birim.kimlik, model);
     return model;
