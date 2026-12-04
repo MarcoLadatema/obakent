@@ -62,7 +62,7 @@ import { HayvanYöneticisi, type DoğaOrtamı } from "../doğa/hayvanYöneticisi
 
 export const BAŞLANGIÇ_KAYNAKLARI: Maliyet = { yiyecek: 200, odun: 200, taş: 100 };
 /** Bina sayısı ne olursa olsun aşılamayan nüfus tavanı. */
-export const NÜFUS_TAVANI = 100;
+export const NÜFUS_TAVANI = 200;
 /** Boşta kalan köylü bu kadar bekledikten sonra toplanma alanına gider (saniye). */
 export const TOPLANMA_GECİKMESİ = 1.5;
 /** Toplanma alanındaki yere bu kadar yaklaşan köylü varmış sayılır. */

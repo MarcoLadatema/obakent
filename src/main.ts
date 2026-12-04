@@ -81,7 +81,7 @@ async function başlat(): Promise<void> {
   const binaGörünümü = new BinaGörünümü(harita);
   /** Demir Çağı'ndan sonra taraf binaları ikinci dönemin modeliyle çizilir. */
   const dönem = (takım: Takım): Dönem => (oyun.çağ(takım) >= 2 ? 1 : 0);
-  const birimGörünümü = new BirimGörünümü(harita);
+  const birimGörünümü = new BirimGörünümü(harita, kamera);
   const hayvanGörünümü = new HayvanGörünümü(harita);
   const geçitGörünümü = new GeçitGörünümü(harita);
   const köyGörünümü = new KöyGörünümü(harita, oyun.köyler);

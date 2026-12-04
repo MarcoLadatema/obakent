@@ -282,7 +282,7 @@ Haritada kimseye ait olmayan köyler vardır. Köy ele geçirilebilir (askerle y
 Sahibi olan ve teslim olmamış köy sahibine:
 
 - **Gelir:** her 20 saniyede 10 yiyecek ve 5 altın (dakikada 30 yiyecek, 15 altın).
-- **Nüfus:** nüfus sınırını 5 artırır (100 tavanı geçilmez).
+- **Nüfus:** nüfus sınırını 5 artırır (200 tavanı geçilmez).
 - **Savunma:** kulesi 7 karo içindeki en yakın düşman birimine ok atar (6 hasar, 2 sn).
 
 Tarafsız köyün kulesi yalnızca köye saldıran askerlere ok atar.
@@ -298,7 +298,7 @@ Rakip, oyuncunun kullandığı komutların aynısını kullanır (`src/yapayZek�
 
 ### Zorluk
 
-Zorluk maç başında seçilir. Ana menü 8. fazda gelene kadar oyun açılınca küçük bir pencere çıkar: Kolay, Normal, Zor. Son seçim tarayıcıda hatırlanır ve pencerede seçili gelir. Seçim yapılana kadar oyun durur. Adresteki `?zorluk=kolay|normal|zor` parametresi pencereyi atlar.
+Zorluk maç başında seçilir. Ana menü 8a fazında gelene kadar oyun açılınca küçük bir pencere çıkar: Kolay, Normal, Zor. Son seçim tarayıcıda hatırlanır ve pencerede seçili gelir. Seçim yapılana kadar oyun durur. Adresteki `?zorluk=kolay|normal|zor` parametresi pencereyi atlar.
 
 |                  | Kolay                      | Normal                      | Zor                           |
 | ---------------- | -------------------------- | --------------------------- | ----------------------------- |
@@ -402,23 +402,25 @@ Oyun kendi deposunda yaşar. Kişisel site (`MarcoLadatema.github.io`) yalnızca
 
 ## Fazlar
 
-| Faz       | Kapsam                                                                 | Durum |
-| --------- | ---------------------------------------------------------------------- | ----- |
-| 1         | İskelet, yayın hattı, rastgele harita, kamera, birim seçme ve yürütme  | ✅    |
-| 2         | Ekonomi: kaynak toplama, oba, köylü üretimi, arayüzde kaynak sayaçları | ✅    |
-| 3         | Bina kurma, bölgeler, 128 × 128 harita, küçük harita, altın            | ✅    |
-| 3 sonrası | Dokunmatik kontroller ve mobil arayüz                                  | ✅    |
-| 4         | Çağ atlama, tarla, değirmen, demirci, geliştirmeler                    | ✅    |
-| 5a        | Savaş: askerî binalar ve birimler, saldırı, binaların ok atması, zafer | ✅    |
-| 5b        | Yapay zekâ rakip, zorluk seviyeleri                                    | ✅    |
-| 6a        | Av hayvanları: geyik ve yaban domuzu                                   | ✅    |
-| 6b        | Nehirler, hazır geçitler, köprü kurma                                  | ✅    |
-| 6c-1      | Tarafsız köyler: yer, ele geçirme (askerle, hediyeyle), kazanç         | ✅    |
-| 6c-2      | Köylerle ticaret: takas ve kervan                                      | ✅    |
-| 7a        | Bina, köy ve kaynak modelleri, iki dönem                               | ✅    |
-| 7b        | Birim ve hayvan modelleri, animasyonlar                                | ✅    |
-| 7d-1      | Dış kuşak (dağlar, açık deniz), küçük harita kuşağı, karesel kamera    | ✅    |
-| 7d-2      | Bina ızgarası, yeni yerleştirme, binalar arası yürüme payı             | ✅    |
-| 7d-3      | Tarlada ekim aşaması, tarlanın içinde çalışan köylü                    | ✅    |
-| 7c        | Ses efektleri ve müzik                                                 |       |
-| 8         | Ana menü, sitedeki "Oyna" düğmesi ve çerçeve sayfası                   |       |
+| Faz       | Kapsam                                                                  | Durum |
+| --------- | ----------------------------------------------------------------------- | ----- |
+| 1         | İskelet, yayın hattı, rastgele harita, kamera, birim seçme ve yürütme   | ✅    |
+| 2         | Ekonomi: kaynak toplama, oba, köylü üretimi, arayüzde kaynak sayaçları  | ✅    |
+| 3         | Bina kurma, bölgeler, 128 × 128 harita, küçük harita, altın             | ✅    |
+| 3 sonrası | Dokunmatik kontroller ve mobil arayüz                                   | ✅    |
+| 4         | Çağ atlama, tarla, değirmen, demirci, geliştirmeler                     | ✅    |
+| 5a        | Savaş: askerî binalar ve birimler, saldırı, binaların ok atması, zafer  | ✅    |
+| 5b        | Yapay zekâ rakip, zorluk seviyeleri                                     | ✅    |
+| 6a        | Av hayvanları: geyik ve yaban domuzu                                    | ✅    |
+| 6b        | Nehirler, hazır geçitler, köprü kurma                                   | ✅    |
+| 6c-1      | Tarafsız köyler: yer, ele geçirme (askerle, hediyeyle), kazanç          | ✅    |
+| 6c-2      | Köylerle ticaret: takas ve kervan                                       | ✅    |
+| 7a        | Bina, köy ve kaynak modelleri, iki dönem                                | ✅    |
+| 7b        | Birim ve hayvan modelleri, animasyonlar                                 | ✅    |
+| 7d-1      | Dış kuşak (dağlar, açık deniz), küçük harita kuşağı, karesel kamera     | ✅    |
+| 7d-2      | Bina ızgarası, yeni yerleştirme, binalar arası yürüme payı              | ✅    |
+| 7d-3      | Tarlada ekim aşaması, tarlanın içinde çalışan köylü                     | ✅    |
+| 7c        | Ses efektleri ve müzik                                                  | ✅    |
+| 8a        | Menüler: ana menü, duraklatma (Esc), ayarlar menüsü                     |       |
+| 8b        | Oyun içi arayüzün yeniden tasarımı, gizlenebilir paneller (önce taslak) |       |
+| 8c        | Sitedeki "Oyna" düğmesi ve çerçeve sayfası                              |       |
