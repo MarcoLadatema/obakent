@@ -83,6 +83,40 @@ const KAÇIŞ_UZAKLIĞI = 6;
 /** Görünümün okuyacağı atış halkasının boyu; eski atışların üstüne yazılır. */
 export const ATIŞ_HALKASI = 64;
 
+/** Ses olayı halkasının boyu; ses sistemi geride kalırsa eski olaylar atlanır. */
+export const SES_HALKASI = 128;
+
+/**
+ * Sesi olan oyun olayları. Mantık katmanı yalnızca olayı yazar; hangi sesin
+ * çalacağına, ne kadar yüksek duyulacağına ses sistemi karar verir.
+ * - `vuruş`, `binayaVuruş`: yakın dövüş darbesi (birime, binaya ya da köye);
+ * - `isabet`: ok ya da taş değdi (kendi sesi yok, saldırı uyarısı için);
+ * - `ok`, `taş`: atış; `ölüm`, `yıkım`: birim öldü, bina çöktü;
+ * - `temel`, `binaBitti`, `birimHazır`, `çağ`, `takas`: tarafın kendi işleri.
+ */
+export type SesOlayıTürü =
+  | "vuruş"
+  | "binayaVuruş"
+  | "isabet"
+  | "ok"
+  | "taş"
+  | "ölüm"
+  | "yıkım"
+  | "temel"
+  | "binaBitti"
+  | "birimHazır"
+  | "çağ"
+  | "takas";
+
+/** Halkadaki bir ses olayı; nesneler açılışta kurulur ve üstüne yazılır. */
+export interface SesOlayı {
+  tür: SesOlayıTürü;
+  x: number;
+  z: number;
+  /** Olayın sahibi ya da etkilenen taraf; kimsenin değilse -1. */
+  takım: Takım | -1;
+}
+
 /** Bir ok ya da mancınık taşının uçuşu (yalnızca görünüm için). */
 export interface Atış {
   x1: number;
@@ -167,6 +201,14 @@ export class Oyun
     taş: false,
   }));
   atışSayısı = 0;
+  /** Ses olayları halka biçiminde tutulur; `sesOlayıSayısı` toplam olay sayısıdır. */
+  readonly sesOlayları: SesOlayı[] = Array.from({ length: SES_HALKASI }, () => ({
+    tür: "vuruş" as SesOlayıTürü,
+    x: 0,
+    z: 0,
+    takım: -1 as Takım | -1,
+  }));
+  sesOlayıSayısı = 0;
   /** Kare içinde ölen birimler ve yıkılan binalar; döngüler bitince kaldırılır. */
   private readonly ölecekler: Birim[] = [];
   private readonly yıkılacaklar: Bina[] = [];
@@ -222,15 +264,21 @@ export class Oyun
   /** Köye 100 kaynak satar ya da köyden 100 kaynak alır; karşılığı altındır. */
   takasYap(köy: Köy, takım: Takım, cins: TakasCinsi, yön: "sat" | "al"): TakasSonucu {
     const hazine = this.hazine(takım);
-    return yön === "sat" ? sat(köy, takım, cins, hazine) : al(köy, takım, cins, hazine);
+    const sonuç = yön === "sat" ? sat(köy, takım, cins, hazine) : al(köy, takım, cins, hazine);
+    if (sonuç === "tamam") this.sesOlayıEkle("takas", köy.merkez.x, köy.merkez.z, takım);
+    return sonuç;
   }
 
   hediyeVer(köy: Köy, takım: Takım): boolean {
     return hediyeVer(köy, takım, this.hazine(takım));
   }
 
-  köyeHasar(_saldıran: Birim, hedef: Köy, miktar: number): void {
+  köyeHasar(saldıran: Birim, hedef: Köy, miktar: number): void {
     köyeHasar(hedef, miktar, this.zaman);
+    if (!this.uzaktanMı(saldıran)) {
+      const yarı = KÖY_BOYUTU / 2;
+      this.sesOlayıEkle("binayaVuruş", hedef.x + yarı, hedef.z + yarı, hedef.takım ?? -1);
+    }
   }
 
   /** Av hayvanları ve leşler. */
@@ -346,6 +394,7 @@ export class Oyun
     if (yerleşim !== "uygun") return yerleşim;
     if (!this.hazine(takım).harca(BİNA_BİLGİSİ[tür].maliyet)) return "kaynakYetersiz";
     const bina = this.binaEkle(tür, takım, x, z, 0);
+    this.sesOlayıEkle("temel", bina.merkez.x, bina.merkez.z, takım);
     this.kurmayaGönder(köylüler, bina);
     return "uygun";
   }
@@ -439,6 +488,7 @@ export class Oyun
     if (i < 0) return false;
     this.binalar.splice(i, 1);
     bina.kaldırıldı = true;
+    this.sesOlayıEkle("yıkım", bina.merkez.x, bina.merkez.z, bina.takım);
     this.harita.binaKaldır(bina.kimlik);
     this.binalarDeğişti();
     this.yenildiMi(bina.takım);
@@ -717,12 +767,29 @@ export class Oyun
     atış.z2 = z2;
     atış.taş = taş;
     this.atışSayısı++;
+    this.sesOlayıEkle(taş ? "taş" : "ok", x1, z1, -1);
+  }
+
+  /** Ses sistemi için bir olay yazar; yeni nesne oluşturmaz. */
+  sesOlayıEkle(tür: SesOlayıTürü, x: number, z: number, takım: Takım | -1): void {
+    const olay = this.sesOlayları[this.sesOlayıSayısı % SES_HALKASI]!;
+    olay.tür = tür;
+    olay.x = x;
+    olay.z = z;
+    olay.takım = takım;
+    this.sesOlayıSayısı++;
+  }
+
+  /** Saldıran uzaktan mı vuruyor (okçu, mancınık, ok atan bina)? */
+  private uzaktanMı(saldıran: Saldıran): boolean {
+    return !("canlı" in saldıran) || saldıran.bilgi.saldırıTürü === "ok";
   }
 
   birimeHasar(saldıran: Saldıran, hedef: Birim, miktar: number): void {
     if (!hedef.canlı || hedef.can <= 0) return;
     hedef.can -= miktar;
     hedef.sonHasar = this.zaman;
+    this.sesOlayıEkle(this.uzaktanMı(saldıran) ? "isabet" : "vuruş", hedef.x, hedef.z, hedef.takım);
     if (hedef.can <= 0) {
       this.ölecekler.push(hedef);
       return;
@@ -742,10 +809,13 @@ export class Oyun
     if (hedef.görev === null) saldırıyaBaşlat(hedef, saldıran, true);
   }
 
-  binayaHasar(_saldıran: Birim, hedef: Bina, miktar: number): void {
+  binayaHasar(saldıran: Birim, hedef: Bina, miktar: number): void {
     if (hedef.kaldırıldı || hedef.can <= 0) return;
     hedef.can -= miktar;
     hedef.sonHasar = this.zaman;
+    const yarı = hedef.boyut / 2;
+    const tür = this.uzaktanMı(saldıran) ? "isabet" : "binayaVuruş";
+    this.sesOlayıEkle(tür, hedef.x + yarı, hedef.z + yarı, hedef.takım);
     if (hedef.can <= 0) this.yıkılacaklar.push(hedef);
   }
 
@@ -812,7 +882,10 @@ export class Oyun
   /** Kare içinde ölen birimleri ve yıkılan binaları kaldırır, maçın bitip bitmediğine bakar. */
   private kayıplarıKaldır(): void {
     if (this.ölecekler.length === 0 && this.yıkılacaklar.length === 0) return;
-    for (const birim of this.ölecekler) this.birimiKaldır(birim);
+    for (const birim of this.ölecekler) {
+      this.sesOlayıEkle("ölüm", birim.x, birim.z, birim.takım);
+      this.birimiKaldır(birim);
+    }
     for (const bina of this.yıkılacaklar) this.binayıYık(bina);
     this.ölecekler.length = 0;
     this.yıkılacaklar.length = 0;
@@ -1048,6 +1121,7 @@ export class Oyun
     }
     if (!bina.tamamlandı) return;
     this.binalarDeğişti();
+    this.sesOlayıEkle("binaBitti", bina.merkez.x, bina.merkez.z, bina.takım);
     // Bölgede ilk biten oba bölgeyi alır; oradaki öbür oba temelleri iptal edilir.
     if (bina.tür === "oba") {
       const bölge = this.binanınBölgesi(bina);
@@ -1121,9 +1195,14 @@ export class Oyun
     if (üretim.kalanSüre > 0) return;
     bina.kuyruk.shift();
     const gelişim = this.gelişim(bina.takım);
-    if (birimTürüMü(üretim.tür)) this.doğur(bina, üretim.tür);
-    else if (üretim.tür === "çağAtla") gelişim.çağ = sonrakiÇağ(gelişim.çağ) ?? gelişim.çağ;
-    else gelişim.yapılanlar.add(üretim.tür);
+    const { x, z } = bina.merkez;
+    if (birimTürüMü(üretim.tür)) {
+      this.doğur(bina, üretim.tür);
+      this.sesOlayıEkle("birimHazır", x, z, bina.takım);
+    } else if (üretim.tür === "çağAtla") {
+      gelişim.çağ = sonrakiÇağ(gelişim.çağ) ?? gelişim.çağ;
+      this.sesOlayıEkle("çağ", x, z, bina.takım);
+    } else gelişim.yapılanlar.add(üretim.tür);
   }
 
   /** Üretilen birimi binanın toplanma noktasına bakan yanına koyar ve oraya yollar. */

@@ -4,6 +4,7 @@ import { Çevirmen, dilBelirle } from "./arayüz/çeviri";
 import { Hud, KURMA_TUŞLARI, type HudEylemleri } from "./arayüz/hud";
 import { KüçükHarita } from "./arayüz/küçükHarita";
 import { MobilKontroller } from "./arayüz/mobilKontroller";
+import { SesAyarlarıPaneli } from "./arayüz/sesAyarları";
 import { zorlukSor } from "./arayüz/zorlukPenceresi";
 import { BİNA_BİLGİSİ, KURULABİLİR_BİNALAR, type Bina } from "./binalar/bina";
 import { binanınBirimleri } from "./birimler/birimBilgisi";
@@ -30,6 +31,7 @@ import { gölgeyiOdağaTaşı, sahneKur } from "./sahne/sahneKurulumu";
 import { YerleştirmeHayaleti } from "./sahne/yerleştirmeHayaleti";
 import { modelleriYükle } from "./sahne/modeller";
 import type { Dönem } from "./sahne/binaGörünümü";
+import { SesSistemi } from "./ses/sesSistemi";
 import { YapayZekâ } from "./yapayZekâ/yapayZekâ";
 
 /** Başlangıçta her tarafın sahip olduğu köylü sayısı. */
@@ -84,6 +86,16 @@ async function başlat(): Promise<void> {
   const geçitGörünümü = new GeçitGörünümü(harita);
   const köyGörünümü = new KöyGörünümü(harita, oyun.köyler);
   const işaret = new HedefİşaretiGösterici();
+  // Tarayıcı sesi ilk dokunuştan önce başlatmaz; ses sistemi ilk tık ya da tuşta açılır.
+  const ses = new SesSistemi();
+  const sesiBaşlat = () => ses.başlat();
+  window.addEventListener("pointerdown", sesiBaşlat, { capture: true });
+  window.addEventListener("keydown", sesiBaşlat, { capture: true });
+  işaret.gösterilince = () => ses.çal("komut");
+  // Her düğme tıkı kısa bir ses çıkarır.
+  document.addEventListener("click", (o) => {
+    if (o.target instanceof Element && o.target.closest("button")) ses.çal("tık", 1, 0, false);
+  });
   const kaynakHalkası = new KaynakHalkası(harita);
   const bölgeGörünümü = new BölgeGörünümü(harita);
   const hayalet = new YerleştirmeHayaleti(harita);
@@ -198,6 +210,8 @@ async function başlat(): Promise<void> {
   };
   let yıkmaOnayı: { bina: Bina; zaman: number } | null = null;
   const hud = new Hud(çevirmen, oyun, eylemler);
+  hud.uyarılınca = () => ses.çal("uyarı", 1, 0, false);
+  new SesAyarlarıPaneli(çevirmen, ses);
   const mobil = new MobilKontroller({
     obayaDön,
     seçimTemizle: () => {
@@ -344,6 +358,7 @@ async function başlat(): Promise<void> {
         harita,
         kameraDenetleyici,
         yerleştirme,
+        ses,
         rakip: () => rakip,
         binaGörünümü,
         birimGörünümü,
@@ -386,14 +401,26 @@ async function başlat(): Promise<void> {
     const seçili = seçim.seçim;
     const emirVerilebilir = emirVerilebilirMi(seçili);
     if (!emirVerilebilir) emirBekleniyor = false;
+    const seçimVar =
+      seçili.birimler.size > 0 ||
+      seçili.bina !== null ||
+      seçili.kaynak !== null ||
+      seçili.hayvan !== null ||
+      seçili.geçit !== null ||
+      seçili.köy !== null;
+    ses.güncelle(
+      dt,
+      oyun,
+      kameraDenetleyici.odakNoktası,
+      kameraDenetleyici.yönAçısı,
+      kameraDenetleyici.görüşUzaklığı,
+      seçim.seçimSürümü,
+      seçimVar,
+      seçili.bina !== null || seçili.köy !== null,
+    );
     hud.güncelle(seçili, yerleştirme.yerleştirilen);
     mobil.güncelle(
-      seçili.birimler.size > 0 ||
-        seçili.bina !== null ||
-        seçili.kaynak !== null ||
-        seçili.hayvan !== null ||
-        seçili.geçit !== null ||
-        seçili.köy !== null,
+      seçimVar,
       emirVerilebilir,
       emirBekleniyor,
       yerleştirme.yerleştirilen !== null,

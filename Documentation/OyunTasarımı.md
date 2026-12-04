@@ -300,25 +300,28 @@ Rakip, oyuncunun kullandığı komutların aynısını kullanır (`src/yapayZek�
 
 Zorluk maç başında seçilir. Ana menü 8. fazda gelene kadar oyun açılınca küçük bir pencere çıkar: Kolay, Normal, Zor. Son seçim tarayıcıda hatırlanır ve pencerede seçili gelir. Seçim yapılana kadar oyun durur. Adresteki `?zorluk=kolay|normal|zor` parametresi pencereyi atlar.
 
-|                  | Kolay                    | Normal        | Zor                                     |
-| ---------------- | ------------------------ | ------------- | --------------------------------------- |
-| Karar aralığı    | 3 sn                     | 1,5 sn        | 1 sn                                    |
-| Köylü hedefi     | 16                       | 26            | 32                                      |
-| En büyük ordu    | 12                       | 30            | 40                                      |
-| En ileri çağ     | Demir                    | Orta          | Orta                                    |
-| En erken çağ     | Tunç 6., Demir 16. dk    | Sınır yok     | Sınır yok                               |
-| Kışla            | 4. dakika                | 2,5. dakika   | 1,5. dakika                             |
-| İlk saldırı      | 12. dakika               | 8. dakika     | 6. dakika                               |
-| Saldırı aralığı  | 4 dakika                 | 3 dakika      | 2 dakika                                |
-| Ordu karışımı    | Sabit                    | Oyuncuya göre | Oyuncuya göre                           |
-| Geliştirmeler    | Yalnızca Tunç Çağı'nınki | Hepsi         | Hepsi                                   |
-| Yeni bölgeye oba | Kurmaz                   | 1             | 2                                       |
-| Köprü            | Kurmaz, yıkmaz           | Kurar, yıkar  | Kurar, yıkar, yandan saldırır           |
-| Köyler           | İlgilenmez               | Hediye, alır  | Hediye, alır                            |
-| Ticaret          | Yapmaz                   | 2 kervan      | 3 kervan                                |
-| Hile             | Yok                      | Yok           | Toplama %15 hızlı, +200 yiyecek ve odun |
+|                  | Kolay                      | Normal                      | Zor                           |
+| ---------------- | -------------------------- | --------------------------- | ----------------------------- |
+| Karar aralığı    | 3 sn                       | 1,5 sn                      | 1 sn                          |
+| Köylü hedefi     | 12                         | 22                          | 30                            |
+| Köylüler arası   | 25 sn                      | 10 sn                       | Beklemez                      |
+| Ordu sınırı      | 4 + dakikada 0,1, en çok 8 | 4 + dakikada 0,3, en çok 18 | 4 + dakikada 0,5, en çok 30   |
+| En ileri çağ     | Demir                      | Orta                        | Orta                          |
+| En erken çağ     | Tunç 6., Demir 16. dk      | Sınır yok                   | Sınır yok                     |
+| Kışla            | 6. dakika                  | 4. dakika                   | 2,5. dakika                   |
+| İlk saldırı      | 18. dakika                 | 12. dakika                  | 9. dakika                     |
+| Saldırı aralığı  | 7 dakika                   | 5 dakika                    | 3 dakika                      |
+| Dalga ölünce     | 3 dk asker üretmez         | 1,5 dk                      | 45 sn                         |
+| Ordu karışımı    | Sabit                      | Oyuncuya göre               | Oyuncuya göre                 |
+| Geliştirmeler    | Yalnızca Tunç Çağı'nınki   | Hepsi                       | Hepsi                         |
+| Yeni bölgeye oba | Kurmaz                     | 1                           | 2                             |
+| Köprü            | Kurmaz, yıkmaz             | Kurar, yıkar                | Kurar, yıkar, yandan saldırır |
+| Köyler           | İlgilenmez                 | Hediye, alır                | Hediye, alır                  |
+| Ticaret          | Yapmaz                     | 2 kervan                    | 3 kervan                      |
 
-Kolay ve Normal hiç hile yapmaz; aradaki fark kararların sıklığı, ekonominin büyüklüğü ve saldırganlıktır.
+**Hiçbir zorluk hile yapmaz** (7c sonrası denge): rakip kaynağını oyuncu gibi toplar, birimini ve binasını bedelini ödeyerek üretir. Zor'daki eski hile (%15 hızlı toplama, maç başında fazladan 200 yiyecek ve odun) kaldırıldı; hile düzeneği de koddan çıkarıldı. Zorluklar arasındaki fark kararların sıklığı, ekonominin büyüme hızı ve saldırganlıktır.
+
+**Neden yavaşlatıldı:** rakip hiç boş durmadığı için insan oyuncudan hızlı büyüyordu. Ölçümde oyuncu bir şey yapmazken Kolay 3. dakikada 16 köylüye ulaşıyor, 12. dakikada 9 askerle saldırıyordu; ordusunu kaynak değil yalnızca ordu sınırı durdurduğundan ölen asker hemen yerine konuyordu. Artık köylüler arasında bekleme, daha küçük ve yavaş büyüyen ordu ve dalga ölünce bekleme var. Aynı ölçümde ilk dalgalar: Kolay 18. dakikada 5, Normal 12. dakikada 7, Zor 9. dakikada 8 asker.
 
 ### Ekonomi
 
@@ -362,7 +365,13 @@ Kolay ve Normal hiç hile yapmaz; aradaki fark kararların sıklığı, ekonomin
 - **Takım rengi:** Modellerin çatı ve sancak rengi tarafın rengine boyanır; bu rengi taşımayan modellerin köşesine taraf bayrağı dikilir. Köy binaları tarafsız bir kiremit rengindedir. Kişilerin ve atlıların rengi tarafı göstermez; ayaklarının altında tarafın renginde ince bir halka durur. Kervanın arabasının örtüsü ve mancınığın boyalı parçaları tarafın rengindedir.
 - **Çeşit:** Çadırın üç modeli vardır; yan yana kurulan çadırlar birbirinden ayrılsın diye her biri kimliğine göre birini alır. Ağaç, taş ve altın karoları da birkaç model arasından seçilir, boyları ve yönleri hafifçe oynar.
 - **Yedek şekiller:** Model dosyası yüklenemezse oyun kodla üretilen eski şekillerle sürer. Testler de bu şekilleri kullanır.
-- **Ses efektleri ve müzik:** CC0 ya da telifsiz kaynaklar.
+- **Ses (7c):** Bütün sesler CC0'dır (kaynaklar `Documentation/Varlıklar.md`'de). Tarayıcı sesi ilk tık ya da tuştan önce başlatmaz; ses o anda açılır, dosyalar arkada iner. Sekme arkaya geçince ses durur.
+  - **Dünya sesleri:** kılıç çarpışması ve savurma, ok ve mancınık atışı, binaya vuruş, ölüm, bina çöküşü; işçilerin balta, kazma ve çekiç vuruşları. Yalnızca kameranın duyduğu alanda (görüş uzaklığının 1,1 katı artı 6 karo) duyulur, uzaklaştıkça kısılır, ekranın hangi yanındaysa o hoparlörden gelir. Kamera uzaklaştıkça dünya sesleri biraz kısılır. Aynı ses art arda yapay duyulmasın diye perdesi hafifçe oynar, birden çok çeşidi varsa biri seçilir.
+  - **Bildirimler:** oyuncunun kendi temeli, biten binası, üretilen birimi, çağ atlaması ve takası nerede olursa olsun duyulur. Ekran dışındaki birimine ya da binasına saldırılınca bir uyarı sesi çalar (en sık 12 saniyede bir). Rakibin bu işleri duyulmaz.
+  - **Arayüz:** düğme tıkı, birim ve bina seçimi, komut verme ve uyarılar.
+  - **Sınırlar:** aynı anda en fazla 14 efekt çalar; her sesin iki çalınışı arasında en kısa bir süre vardır, kalabalık savaşta aynı anda düşen onlarca darbe tek sese iner.
+  - **Müzik:** üç parça sırayla çalar. Her parça kısa bir döngüdür ve en az 2,5 dakika sürer, sonra kısılarak susar; iki parça arasında 25 saniye sessizlik olur. Ortam sesi (kuş, rüzgâr, orman) hep döner.
+  - **Ayarlar:** Kontroller panelinde efekt, müzik ve ortam sesi düzeyi ile "Sesi kapat" düğmesi vardır; ayarlar tarayıcıda saklanır.
 - CC0 atıf istemese de her dış varlığın kaynağı `Documentation/Varlıklar.md` dosyasına yazılır.
 
 ## Teknik
@@ -410,6 +419,6 @@ Oyun kendi deposunda yaşar. Kişisel site (`MarcoLadatema.github.io`) yalnızca
 | 7b        | Birim ve hayvan modelleri, animasyonlar                                | ✅    |
 | 7d-1      | Dış kuşak (dağlar, açık deniz), küçük harita kuşağı, karesel kamera    | ✅    |
 | 7d-2      | Bina ızgarası, yeni yerleştirme, binalar arası yürüme payı             | ✅    |
-| 7d-3      | Tarlada ekim aşaması, tarlanın içinde çalışan köylü                    |       |
+| 7d-3      | Tarlada ekim aşaması, tarlanın içinde çalışan köylü                    | ✅    |
 | 7c        | Ses efektleri ve müzik                                                 |       |
 | 8         | Ana menü, sitedeki "Oyna" düğmesi ve çerçeve sayfası                   |       |

@@ -149,6 +149,10 @@ export class YapayZekâ {
   /** Saldırıya çıkmış askerler ve dalganın ilk büyüklüğü. */
   private readonly saldıranlar = new Set<Birim>();
   private dalgaBoyu = 0;
+  /** Son köylü siparişinin oyun zamanı; köylüler arasında `köylüAraSüresi` beklenir. */
+  private sonKöylüZamanı = -Infinity;
+  /** Saldırı dalgası ölünce bu zamana kadar yeni asker üretilmez. */
+  private üretimBeklemesi = 0;
   /** Öncelikli bir iş (çağ atlama) için biriktirilen kaynak; asker ve geliştirme buna dokunmaz. */
   private biriktir: Maliyet = {};
   /** Kolay seviyede askerî binalar sırayla üretir. */
@@ -181,8 +185,6 @@ export class YapayZekâ {
     this.ayar = ZORLUK_AYARLARI[zorluk];
     this.ölçüm = new KöprüÖlçümü(oyun.harita);
     this.sonrakiSaldırı = this.ayar.ilkSaldırıDakikası * 60;
-    oyun.gelişim(takım).toplamaHilesi = this.ayar.toplamaHilesi;
-    oyun.hazine(takım).iadeEt(this.ayar.başlangıçEki);
   }
 
   güncelle(dt: number): void {
@@ -258,7 +260,12 @@ export class YapayZekâ {
         d.saldırganlar.push(düşman);
       }
     }
+    const dalga = this.saldıranlar.size;
     for (const b of this.saldıranlar) if (!b.canlı) this.saldıranlar.delete(b);
+    // Saldırı dalgası tümüyle öldü: ordu bir süre yeniden kurulmaz.
+    if (dalga > 0 && this.saldıranlar.size === 0) {
+      this.üretimBeklemesi = oyun.zaman + this.ayar.dalgaSonrasıBekleme;
+    }
     return d;
   }
 
@@ -269,12 +276,16 @@ export class YapayZekâ {
     let adet = d.köylüler.length + d.sıradakiKöylü;
     for (const oba of d.obalar) {
       if (adet >= this.ayar.köylüHedefi) return;
+      if (oyun.zaman - this.sonKöylüZamanı < this.ayar.köylüAraSüresi) return;
       if (oba.kuyruk.length >= SIRA_PAYI || this.nüfusDolu(d)) continue;
       // Taş Devri'nde yiyecek az olduğundan Tunç için biriktirilen yiyeceğe dokunulmaz;
       // sonraki çağlarda köylü üretimi biriktirmeye takılmaz, ekonomi büyümeyi sürdürür.
       const çağ = oyun.çağ(this.takım);
       if (çağ === 0 && !this.karşılar(BİRİM_BİLGİSİ.köylü.maliyet)) return;
-      if (oyun.üretimeEkle(oba, "köylü") === "tamam") adet++;
+      if (oyun.üretimeEkle(oba, "köylü") === "tamam") {
+        adet++;
+        this.sonKöylüZamanı = oyun.zaman;
+      }
     }
   }
 
@@ -689,6 +700,8 @@ export class YapayZekâ {
     const { oyun } = this;
     let adet = d.askerler.length + d.sıradakiAsker;
     if (adet >= this.orduSınırı(d) || this.nüfusDolu(d)) return;
+    // Dalga öldükten sonra ordu bir süre yeniden kurulmaz; üsse saldırı varsa savunma için kurulur.
+    if (oyun.zaman < this.üretimBeklemesi && d.saldırganlar.length === 0) return;
     // Sayıca geride kalınan bir saldırıda biriktirilen kaynak da askere harcanır.
     const sıkışık = d.saldırganlar.length > d.askerler.length;
 
