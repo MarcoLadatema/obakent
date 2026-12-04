@@ -362,7 +362,13 @@ Kolay ve Normal hiç hile yapmaz; aradaki fark kararların sıklığı, ekonomin
 - **Takım rengi:** Modellerin çatı ve sancak rengi tarafın rengine boyanır; bu rengi taşımayan modellerin köşesine taraf bayrağı dikilir. Köy binaları tarafsız bir kiremit rengindedir. Kişilerin ve atlıların rengi tarafı göstermez; ayaklarının altında tarafın renginde ince bir halka durur. Kervanın arabasının örtüsü ve mancınığın boyalı parçaları tarafın rengindedir.
 - **Çeşit:** Çadırın üç modeli vardır; yan yana kurulan çadırlar birbirinden ayrılsın diye her biri kimliğine göre birini alır. Ağaç, taş ve altın karoları da birkaç model arasından seçilir, boyları ve yönleri hafifçe oynar.
 - **Yedek şekiller:** Model dosyası yüklenemezse oyun kodla üretilen eski şekillerle sürer. Testler de bu şekilleri kullanır.
-- **Ses efektleri ve müzik:** CC0 ya da telifsiz kaynaklar.
+- **Ses (7c):** Bütün sesler CC0'dır (kaynaklar `Documentation/Varlıklar.md`'de). Tarayıcı sesi ilk tık ya da tuştan önce başlatmaz; ses o anda açılır, dosyalar arkada iner. Sekme arkaya geçince ses durur.
+  - **Dünya sesleri:** kılıç çarpışması ve savurma, ok ve mancınık atışı, binaya vuruş, ölüm, bina çöküşü; işçilerin balta, kazma ve çekiç vuruşları. Yalnızca kameranın duyduğu alanda (görüş uzaklığının 1,1 katı artı 6 karo) duyulur, uzaklaştıkça kısılır, ekranın hangi yanındaysa o hoparlörden gelir. Kamera uzaklaştıkça dünya sesleri biraz kısılır. Aynı ses art arda yapay duyulmasın diye perdesi hafifçe oynar, birden çok çeşidi varsa biri seçilir.
+  - **Bildirimler:** oyuncunun kendi temeli, biten binası, üretilen birimi, çağ atlaması ve takası nerede olursa olsun duyulur. Ekran dışındaki birimine ya da binasına saldırılınca bir uyarı sesi çalar (en sık 12 saniyede bir). Rakibin bu işleri duyulmaz.
+  - **Arayüz:** düğme tıkı, birim ve bina seçimi, komut verme ve uyarılar.
+  - **Sınırlar:** aynı anda en fazla 14 efekt çalar; her sesin iki çalınışı arasında en kısa bir süre vardır, kalabalık savaşta aynı anda düşen onlarca darbe tek sese iner.
+  - **Müzik:** üç parça sırayla çalar. Her parça kısa bir döngüdür ve en az 2,5 dakika sürer, sonra kısılarak susar; iki parça arasında 25 saniye sessizlik olur. Ortam sesi (kuş, rüzgâr, orman) hep döner.
+  - **Ayarlar:** Kontroller panelinde efekt, müzik ve ortam sesi düzeyi ile "Sesi kapat" düğmesi vardır; ayarlar tarayıcıda saklanır.
 - CC0 atıf istemese de her dış varlığın kaynağı `Documentation/Varlıklar.md` dosyasına yazılır.
 
 ## Teknik
@@ -410,6 +416,6 @@ Oyun kendi deposunda yaşar. Kişisel site (`MarcoLadatema.github.io`) yalnızca
 | 7b        | Birim ve hayvan modelleri, animasyonlar                                | ✅    |
 | 7d-1      | Dış kuşak (dağlar, açık deniz), küçük harita kuşağı, karesel kamera    | ✅    |
 | 7d-2      | Bina ızgarası, yeni yerleştirme, binalar arası yürüme payı             | ✅    |
-| 7d-3      | Tarlada ekim aşaması, tarlanın içinde çalışan köylü                    |       |
+| 7d-3      | Tarlada ekim aşaması, tarlanın içinde çalışan köylü                    | ✅    |
 | 7c        | Ses efektleri ve müzik                                                 |       |
 | 8         | Ana menü, sitedeki "Oyna" düğmesi ve çerçeve sayfası                   |       |

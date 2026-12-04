@@ -4,14 +4,45 @@ Oyuna giren her model, doku, ses ve müzik dosyası buraya kaynağı ve lisansı
 
 Yalnızca **CC0** ya da açıkça ticari ve türev kullanıma izin veren lisanslar kabul edilir. Başka bir oyundan alınmış ya da başka bir oyunu taklit eden varlık kullanılmaz.
 
-| Varlık                                     | Kaynak                                                                                                         | Lisans | Nerede kullanılıyor                                            |
-| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------- | ------ | -------------------------------------------------------------- |
-| Ultimate Fantasy RTS (Quaternius)          | [quaternius.com/packs/ultimatefantasyrts.html](https://quaternius.com/packs/ultimatefantasyrts.html)           | CC0    | Binalar, köy evleri ve kulesi, ağaç, taş ve altın karoları     |
-| RPG Character Pack (Quaternius)            | [quaternius.com/packs/rpgcharacters.html](https://quaternius.com/packs/rpgcharacters.html)                     | CC0    | Köylü, mızraklı, okçu, kılıçlı, atlının ve şövalyenin binicisi |
-| Ultimate Animated Animal Pack (Quaternius) | [quaternius.com/packs/ultimateanimatedanimals.html](https://quaternius.com/packs/ultimateanimatedanimals.html) | CC0    | Atlının ve şövalyenin atı, kervanın eşeği, geyik               |
-| Castle Kit (Kenney)                        | [kenney.nl/assets/castle-kit](https://kenney.nl/assets/castle-kit)                                             | CC0    | Mancınık                                                       |
+| Varlık                                                               | Kaynak                                                                                                                                                      | Lisans                                      | Nerede kullanılıyor                                                   |
+| -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- | --------------------------------------------------------------------- |
+| Ultimate Fantasy RTS (Quaternius)                                    | [quaternius.com/packs/ultimatefantasyrts.html](https://quaternius.com/packs/ultimatefantasyrts.html)                                                        | CC0                                         | Binalar, köy evleri ve kulesi, ağaç, taş ve altın karoları            |
+| RPG Character Pack (Quaternius)                                      | [quaternius.com/packs/rpgcharacters.html](https://quaternius.com/packs/rpgcharacters.html)                                                                  | CC0                                         | Köylü, mızraklı, okçu, kılıçlı, atlının ve şövalyenin binicisi        |
+| Ultimate Animated Animal Pack (Quaternius)                           | [quaternius.com/packs/ultimateanimatedanimals.html](https://quaternius.com/packs/ultimateanimatedanimals.html)                                              | CC0                                         | Atlının ve şövalyenin atı, kervanın eşeği, geyik                      |
+| Castle Kit (Kenney)                                                  | [kenney.nl/assets/castle-kit](https://kenney.nl/assets/castle-kit)                                                                                          | CC0                                         | Mancınık                                                              |
+| RPG Audio (Kenney)                                                   | [kenney.nl/assets/rpg-audio](https://kenney.nl/assets/rpg-audio)                                                                                            | CC0                                         | Odun kesme, birim seçme, komut, birim hazır, ölüm, takas              |
+| UI Audio (Kenney)                                                    | [kenney.nl/assets/ui-audio](https://kenney.nl/assets/ui-audio)                                                                                              | CC0                                         | Düğme tıkı, uyarı                                                     |
+| 100 CC0 metal and wood SFX                                           | [opengameart.org/content/100-cc0-metal-and-wood-sfx](https://opengameart.org/content/100-cc0-metal-and-wood-sfx)                                            | CC0                                         | Çekiç, kazma, temel, bina seçme, binaya vuruş, yıkım, saldırı uyarısı |
+| 68 Workshop Sounds                                                   | [opengameart.org/content/68-workshop-sounds](https://opengameart.org/content/68-workshop-sounds)                                                            | CC0 (yapan isim belirtilmesini rica ediyor) | Bina bitti, çağ atlama                                                |
+| 20 Sword Sound Effects (StarNinjas)                                  | [opengameart.org/content/20-sword-sound-effects-attacks-and-clashes](https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes)            | CC0                                         | Kılıç çarpışması ve savurma                                           |
+| Medieval sound effects: Weapon Textures (Ben Jaszczak, Brian Nelson) | [opengameart.org/content/medieval-sound-effects-weapon-textures](https://opengameart.org/content/medieval-sound-effects-weapon-textures)                    | CC0                                         | Ok ve mancınık atışı                                                  |
+| Medieval: The Old Tower Inn, The Bard's Tale (RandomMind)            | [The Old Tower Inn](https://opengameart.org/content/medieval-the-old-tower-inn), [The Bard's Tale](https://opengameart.org/content/medieval-the-bards-tale) | CC0                                         | Müzik (döngü sürümleri)                                               |
+| Medieval fair loop (Woli34)                                          | [opengameart.org/content/medieval-fair-loop](https://opengameart.org/content/medieval-fair-loop)                                                            | CC0                                         | Müzik                                                                 |
+| Forest Ambience (TinyWorlds)                                         | [opengameart.org/content/forest-ambience](https://opengameart.org/content/forest-ambience)                                                                  | CC0                                         | Ortam sesi                                                            |
 
 Çalılar ve yaban domuzu hâlâ kodla üretilen basit şekillerdir (`src/sahne/`); paketlerde domuz yok. Kervanın arabası da kodla kurulur.
+
+## Seslerin hazırlanması
+
+Ses paketleri de depoya girmez; yalnızca hazırlanmış çıktıları girer: `src/ses/varlıklar/*.mp3` ve `süreler.json`. Hangi dosyanın hangi adla, nasıl kesilerek alınacağı `src/ses/sesListesi.ts` içindedir. Paketler tek bir klasörde şu alt klasörlere açılır, sonra komut çalıştırılır (ffmpeg gerekir):
+
+| Alt klasör      | İçerik                                                                            |
+| --------------- | --------------------------------------------------------------------------------- |
+| `kenneyRpg`     | RPG Audio, `Audio` klasöründeki OGG dosyaları                                     |
+| `kenneyArayüz`  | UI Audio, `Audio` klasöründeki OGG dosyaları                                      |
+| `kılıç`         | 20 Sword Sound Effects, `sword - StarNinjas` klasörü                              |
+| `kılıçÇarpışma` | 20 Sword Sound Effects, `sword_clash` dosyaları                                   |
+| `ahşapMetal`    | 100 CC0 metal and wood SFX                                                        |
+| `atölye`        | 68 Workshop Sounds, `workshop` klasörü                                            |
+| `ortaçağSilah`  | Weapon Textures, iki 7z arşivinin içeriği                                         |
+| `müzik`         | `Loop_The_Old_Tower_Inn.wav`, `Loop_The_Bards_Tale.wav`, `Medieval_fair_loop.ogg` |
+| `ortam`         | `Forest_Ambience.mp3`                                                             |
+
+```bash
+node araçlar/sesleriHazırla.mjs <paketler klasörü>
+```
+
+Her ses gerekiyorsa baştaki sessizliğinden ayıklanır, listedeki en uzun süreye kesilip sonu yumuşakça kısılır, tepe düzeyi -1 dB'ye getirilir ve MP3'e çevrilir: efektler tek kanal 96 kbps, müzik çift kanal 128 kbps, ortam çift kanal 96 kbps. MP3 kodlayıcısı başa ve sona sessizlik ekleyebildiği için her dosyanın gerçek süresi `süreler.json`'a yazılır; oyun döngüleri bu süreye göre kurar ki müzik ve ortam sesi kesintisiz dönsün.
 
 ## Modellerin hazırlanması
 

@@ -100,6 +100,24 @@
         <h2 data-metin="yardım.başlık"></h2>
         <dl id="kısayollar" class="kısayollar"></dl>
         <p class="mobil-rehber" data-metin="mobil.rehber"></p>
+        <div class="ses-ayarları">
+          <div class="ses-başlığı">
+            <strong data-metin="ses.başlık"></strong>
+            <button id="ses-kapat" type="button" aria-pressed="false"></button>
+          </div>
+          <label
+            ><span data-metin="ses.efekt"></span
+            ><input id="ses-efekt" type="range" min="0" max="100" step="5"
+          /></label>
+          <label
+            ><span data-metin="ses.müzik"></span
+            ><input id="ses-müzik" type="range" min="0" max="100" step="5"
+          /></label>
+          <label
+            ><span data-metin="ses.ortam"></span
+            ><input id="ses-ortam" type="range" min="0" max="100" step="5"
+          /></label>
+        </div>
         <div class="harita-satırı">
           <span id="harita-etiketi"></span>
           <button id="yeni-harita" type="button" data-metin="harita.yeni"></button>

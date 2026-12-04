@@ -291,9 +291,13 @@ export class Hud {
     return this.çevirmen.metin(`çağ.${ÇAĞ_ANAHTARLARI[çağ]}`);
   }
 
+  /** Uyarı gösterilince çağrılır; uyarı sesi buradan çalar. */
+  uyarılınca: (() => void) | null = null;
+
   /** Kısa süreli bir bilgi gösterir ("Yeterli yiyecek yok"). */
   uyar(anahtar: MetinAnahtarı): void {
     this.duyur(this.çevirmen.metin(anahtar));
+    this.uyarılınca?.();
   }
 
   private duyur(yazı: string): void {

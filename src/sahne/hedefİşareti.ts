@@ -20,6 +20,8 @@ interface İşaret {
 export class HedefİşaretiGösterici {
   readonly grup = new Group();
   private readonly havuz: İşaret[] = [];
+  /** İşaret gösterilince (oyuncu komut verince) çağrılır; komut sesi buradan çalar. */
+  gösterilince: (() => void) | null = null;
 
   constructor() {
     for (let i = 0; i < HAVUZ_BOYUTU; i++) {
@@ -38,6 +40,7 @@ export class HedefİşaretiGösterici {
     for (const aday of this.havuz) if (aday.geçen > işaret.geçen) işaret = aday;
     işaret.geçen = 0;
     işaret.malzeme.color.set(renk);
+    this.gösterilince?.();
     işaret.halka.position.set(x, y + 0.03, z);
     işaret.halka.visible = true;
   }

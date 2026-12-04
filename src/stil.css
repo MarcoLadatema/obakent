@@ -836,3 +836,47 @@ kbd {
   background: #2f8a3c;
   color: #fff;
 }
+
+/* Kontroller panelindeki ses ayarları. */
+.ses-ayarları {
+  display: grid;
+  gap: 4px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--panel-kenar);
+}
+
+.ses-başlığı {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.ses-başlığı button {
+  border: 1px solid var(--panel-kenar);
+  border-radius: 8px;
+  padding: 3px 10px;
+  background: #fffaf0;
+}
+
+.ses-başlığı button[aria-pressed="true"] {
+  background: #b8392d;
+  border-color: #b8392d;
+  color: #fff;
+}
+
+.ses-ayarları label {
+  display: grid;
+  grid-template-columns: 6.5em 1fr;
+  align-items: center;
+  gap: 8px;
+}
+
+.ses-ayarları input[type="range"] {
+  width: 100%;
+  accent-color: var(--vurgu);
+}
+
+.ses-ayarları.sessiz label {
+  opacity: 0.45;
+}

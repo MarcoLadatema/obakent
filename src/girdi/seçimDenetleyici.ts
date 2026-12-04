@@ -54,6 +54,8 @@ export interface Seçim {
  */
 export class SeçimDenetleyici {
   private readonly seçiliBirimler = new Set<Birim>();
+  /** Oyuncu her seçim yaptığında artar; ses seçimi buradan anlar. Ölen birimin seçimden düşmesi saymaz. */
+  private sürüm = 0;
   private seçiliBina: Bina | null = null;
   private seçiliKaynak: KaroKonumu | null = null;
   private seçiliHayvan: Hayvan | null = null;
@@ -114,7 +116,13 @@ export class SeçimDenetleyici {
     return this.seçimNesnesi;
   }
 
+  /** Seçim sayacı: oyuncunun yaptığı her seçimde bir artar. */
+  get seçimSürümü(): number {
+    return this.sürüm;
+  }
+
   birimleriSeç(birimler: readonly Birim[], ekle = false): void {
+    this.sürüm++;
     if (!ekle) this.seçiliBirimler.clear();
     this.seçiliBina = null;
     this.seçiliKaynak = null;
@@ -125,6 +133,7 @@ export class SeçimDenetleyici {
   }
 
   binaSeç(bina: Bina): void {
+    this.sürüm++;
     this.seçiliBirimler.clear();
     this.seçiliKaynak = null;
     this.seçiliHayvan = null;
@@ -134,6 +143,7 @@ export class SeçimDenetleyici {
   }
 
   kaynakSeç(karo: KaroKonumu): void {
+    this.sürüm++;
     this.seçiliBirimler.clear();
     this.seçiliBina = null;
     this.seçiliHayvan = null;
@@ -143,6 +153,7 @@ export class SeçimDenetleyici {
   }
 
   hayvanSeç(hayvan: Hayvan): void {
+    this.sürüm++;
     this.seçiliBirimler.clear();
     this.seçiliBina = null;
     this.seçiliKaynak = null;
@@ -152,6 +163,7 @@ export class SeçimDenetleyici {
   }
 
   geçitSeç(geçit: Geçit): void {
+    this.sürüm++;
     this.seçiliBirimler.clear();
     this.seçiliBina = null;
     this.seçiliKaynak = null;
@@ -161,6 +173,7 @@ export class SeçimDenetleyici {
   }
 
   köySeç(köy: Köy): void {
+    this.sürüm++;
     this.seçiliBirimler.clear();
     this.seçiliBina = null;
     this.seçiliKaynak = null;
