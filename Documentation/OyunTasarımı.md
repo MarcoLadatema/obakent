@@ -322,7 +322,7 @@ Her tarafın bir **beyi** vardır. Maç başında obanın yanında doğar, 1 nü
 - Duvar taşınamaz; köylüler onarır. Sahipsiz bölgedeki duvar bölgeyi sahiplenmez.
 - **Duvar kırma:** hedefine yol bulamayan birim (oyuncunun ya da rakibin) yolunu kesen en yakın düşman duvarına, kapısına ya da kulesine saldırır; yıkınca hedefine devam eder.
 - Rakip bu fazda duvar kurmaz; yalnızca duvar kırar.
-- **Görünüş:** her parça ortada bir direk ve dört yöne uzanabilen kollardır; kol yalnızca o yanda kendi duvarı (kapı, kule ya da temel dahil) varsa görünür, böylece çizgi kesintisiz durur. Tek başına parça x yönünde kısa bir duvardır. Kapı, duvar çizgisinin yönüne döner. Duvar ailesi öbür binalar gibi harita ortasına dönmez. Yerleştirirken her karo ayrı bir kutu hayaletidir: kurulamayan ya da hazinenin yetmediği parçalar kırmızıdır.
+- **Görünüş:** duvar, kapı ve kule Ultimate Fantasy RTS paketinin modelleridir: tahta için `Wall_FirstAge`, `WallTowers_Door_FirstAge`, `WatchTower_FirstAge_Level2`; taş için bunların `SecondAge` karşılıkları. Duvar modeli düz bir kesittir; her parçada komşu duvara (kapı, kule ve temel dahil) doğru yarım kol olarak çizilir, iki yanı dolu parçada tek tam kesit olur, böylece çizgi kesintisiz durur. Tek başına parça x yönünde bir kesittir. Kapı çizginin yönüne döner, iki yanındaki burçlar komşu parçaların üstüne taşar. Duvar ailesi öbür binalar gibi harita ortasına dönmez. Model yüklenemezse kodla kurulan yedek şekil çizilir. Yerleştirirken her karo ayrı bir kutu hayaletidir: kurulamayan ya da hazinenin yetmediği parçalar kırmızıdır.
 
 ## Harita
 

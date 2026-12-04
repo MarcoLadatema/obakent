@@ -273,6 +273,7 @@ function modelliGövde(
   dönem: Dönem,
   çeşit: number,
 ): BinaGövdesi | null {
+  if (duvarMı(tür)) return duvarModeli(tür, takım, çeşit === 1);
   const kök = new Group();
   if (tür === "tarla") {
     const toprak = modelKopyası("tarla.toprak", takım);
@@ -293,6 +294,50 @@ function modelliGövde(
     kök.add(bayrakKur(takım, köşe, köşe));
   }
   return { kök, alev: null, ekin: null, pervane: null };
+}
+
+/**
+ * Paketteki modelden duvar, kapı ya da kule. Duvarın düz kesiti kollara
+ * bölünür: dört yarım kol (+x, -x, +z, -z) ve iki tam kesit (x, z). İki yanı
+ * da dolu parçada yarımlar yerine tam kesit görünür; tek ağ çizilir.
+ */
+function duvarModeli(tür: BinaTürü, takım: Takım, taş: boolean): BinaGövdesi | null {
+  const ad = `${tür}.${taş ? "taş" : "tahta"}` as ModelAdı;
+  if (!modelParçaları(ad)) return null;
+  const kök = new Group();
+  const boş = { alev: null, ekin: null, pervane: null };
+  if (tür === "kule") {
+    kök.add(modelKopyası(ad, takım)!);
+    if (!modelParçaları(ad)!.some((p) => p.takımRengi)) {
+      const bayrak = bayrakKur(takım, 0, 0);
+      bayrak.position.y = new Box3().setFromObject(kök).max.y;
+      kök.add(bayrak);
+    }
+    return { kök, ...boş, kollar: [] };
+  }
+  if (tür === "kapı") {
+    const kapı = new Group();
+    kapı.add(modelKopyası(ad, takım)!);
+    if (!modelParçaları(ad)!.some((p) => p.takımRengi)) kapı.add(bayrakKur(takım, 0.5, 0));
+    kök.add(kapı);
+    return { kök, ...boş, kollar: [kapı] };
+  }
+  const uzunluk = MODEL_KAYNAKLARI[ad].genişlik;
+  const kollar: Group[] = [];
+  const kolKur = (açı: number, boy: number, kayma: number) => {
+    const kol = new Group();
+    kol.rotation.y = açı;
+    const model = modelKopyası(ad, takım)!;
+    model.scale.x = boy / uzunluk;
+    model.position.x = kayma;
+    kol.add(model);
+    kollar.push(kol);
+    kök.add(kol);
+  };
+  for (const açı of KOL_AÇILARI) kolKur(açı, 0.5, 0.25);
+  kolKur(0, 1, 0);
+  kolKur(Math.PI / 2, 1, 0);
+  return { kök, ...boş, kollar };
 }
 
 /**
@@ -872,6 +917,14 @@ export class BinaGörünümü {
     kollar[1]!.visible = eksiX || yalnız || (artıX && !zKomşu);
     kollar[2]!.visible = artıZ || (eksiZ && !xKomşu);
     kollar[3]!.visible = eksiZ || (artıZ && !xKomşu);
+    if (kollar.length < 6) return;
+    // Paket modelinde iki yarım yerine tek tam kesit çizilir.
+    const tamX = kollar[0]!.visible && kollar[1]!.visible;
+    const tamZ = kollar[2]!.visible && kollar[3]!.visible;
+    kollar[4]!.visible = tamX;
+    kollar[5]!.visible = tamZ;
+    if (tamX) kollar[0]!.visible = kollar[1]!.visible = false;
+    if (tamZ) kollar[2]!.visible = kollar[3]!.visible = false;
   }
 
   private yıkımıBaşlat(model: BinaModeli): void {
