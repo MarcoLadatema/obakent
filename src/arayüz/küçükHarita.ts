@@ -95,7 +95,8 @@ export class KüçükHarita {
     this.çizim = tuval.getContext("2d")!;
 
     const { harita } = oyun;
-    // Harita 45 derece dönükken tuvalin köşeleri haritanın yarı boyu kadar dışarı taşar.
+    // Harita 45 derece dönükken tuvalin köşeleri haritanın kenarından yarı boyunun
+    // (√2 − 1) katı kadar dışarı taşar; pay bunu rahatça karşılar.
     this.pay = Math.min(
       dışKuşak.pay,
       Math.ceil(Math.max(harita.genişlik, harita.derinlik) / 2) + 2,
@@ -253,9 +254,9 @@ export class KüçükHarita {
 
   /**
    * Dünya koordinatından tuval pikseline dönüşüm: harita ortası tuvalin
-   * ortasına gelir, kameranın ileri yönü yukarı bakar. Dönmüş haritayı saran
-   * kutu tuvale sığdırılır: kamera kenarlara dik bakarken harita tuvali tam
-   * doldurur, döndükçe küçülür ve köşelerde çevresindeki kuşak görünür.
+   * ortasına gelir, kameranın ileri yönü yukarı bakar. Ölçek sabittir: kamera
+   * kenarlara dik bakarken harita tuvali tam doldurur; döndükçe haritanın
+   * köşeleri tuvalin dışına taşar, tuvalin köşelerinde çevresindeki kuşak görünür.
    */
   private dönüşümüKur(): void {
     const { a, b, c, d, e, f } = this.matris();
@@ -273,13 +274,8 @@ export class KüçükHarita {
   private matrisKur(açı: number): DOMMatrix {
     const { harita } = this.oyun;
     const kenar = this.tuval.width;
-    const cos = Math.abs(Math.cos(açı));
-    const sin = Math.abs(Math.sin(açı));
-    const saran = Math.max(
-      harita.genişlik * cos + harita.derinlik * sin,
-      harita.genişlik * sin + harita.derinlik * cos,
-    );
-    const ölçek = kenar / saran;
+    // Ölçek kameranın açısına bağlı değildir: harita yalnızca döner, büyüyüp küçülmez.
+    const ölçek = kenar / Math.max(harita.genişlik, harita.derinlik);
     // Ekranın sağı (cos a, -sin a), ileri (-sin a, -cos a) yönündedir.
     const sağX = Math.cos(açı);
     const sağZ = -Math.sin(açı);
