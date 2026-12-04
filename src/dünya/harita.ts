@@ -49,6 +49,8 @@ export class Harita {
   readonly kaynakMiktarları: Uint16Array;
   /** Karoyu kaplayan binanın kimliği; 0 ise karoda bina yoktur. */
   readonly binaKimlikleri: Int32Array;
+  /** Üstünde yürünebilen binanın (tarla) karoları 1. */
+  private readonly yürünebilirBinalar: Uint8Array;
   /** Karonun üst yüzeyinin yüksekliği; yalnızca görsel çeşitlilik içindir. */
   readonly yükseklikler: Float32Array;
   /** Karonun ait olduğu bölgenin numarası; su karolarında `BÖLGE_YOK`. */
@@ -80,6 +82,7 @@ export class Harita {
     this.kaynaklar = new Array<KaynakTürü | null>(adet).fill(null);
     this.kaynakMiktarları = new Uint16Array(adet);
     this.binaKimlikleri = new Int32Array(adet);
+    this.yürünebilirBinalar = new Uint8Array(adet);
     this.yükseklikler = new Float32Array(adet);
     this.bölgeler = new Uint8Array(adet).fill(BÖLGE_YOK);
     this.köprülü = new Uint8Array(adet);
@@ -177,16 +180,30 @@ export class Harita {
     this.kaynakDinleyicileri.push(dinleyici);
   }
 
+  /**
+   * Karodaki bina üstünde yürünebilen bir bina mı (tarla)? Böyle bir bina
+   * yerleşimde engeldir ama birimler üstünden geçer.
+   */
+  yürünebilirBinaMı(x: number, z: number): boolean {
+    if (!this.içindeMi(x, z)) return false;
+    return this.yürünebilirBinalar[this.indeks(x, z)] === 1;
+  }
+
   binaKimliği(x: number, z: number): number {
     if (!this.içindeMi(x, z)) return 0;
     return this.binaKimlikleri[this.indeks(x, z)] ?? 0;
   }
 
-  /** Sol alt köşesi (x, z) olan kare alanı bir binaya ayırır. */
-  binaYerleştir(kimlik: number, x: number, z: number, boyut: number): void {
+  /**
+   * Sol alt köşesi (x, z) olan kare alanı bir binaya ayırır. `yürünebilir`
+   * binanın (tarla) üstünden birimler geçer.
+   */
+  binaYerleştir(kimlik: number, x: number, z: number, boyut: number, yürünebilir = false): void {
     for (let dz = 0; dz < boyut; dz++) {
       for (let dx = 0; dx < boyut; dx++) {
-        this.binaKimlikleri[this.indeks(x + dx, z + dz)] = kimlik;
+        const i = this.indeks(x + dx, z + dz);
+        this.binaKimlikleri[i] = kimlik;
+        this.yürünebilirBinalar[i] = yürünebilir ? 1 : 0;
       }
     }
   }
@@ -194,7 +211,10 @@ export class Harita {
   /** Bir binanın kapladığı alanı boşaltır. */
   binaKaldır(kimlik: number): void {
     for (let i = 0; i < this.binaKimlikleri.length; i++) {
-      if (this.binaKimlikleri[i] === kimlik) this.binaKimlikleri[i] = 0;
+      if (this.binaKimlikleri[i] === kimlik) {
+        this.binaKimlikleri[i] = 0;
+        this.yürünebilirBinalar[i] = 0;
+      }
     }
   }
 
@@ -209,7 +229,7 @@ export class Harita {
     return (
       (this.araziler[i] !== "su" || this.köprülü[i] === 1) &&
       this.kaynaklar[i] === null &&
-      this.binaKimlikleri[i] === 0
+      (this.binaKimlikleri[i] === 0 || this.yürünebilirBinalar[i] === 1)
     );
   }
 

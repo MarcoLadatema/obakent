@@ -1,6 +1,7 @@
 import {
   BİNA_BİLGİSİ,
   Bina,
+  EKİM_BEDELİ,
   ÜRETİM_SIRASI_SINIRI,
   type BinaTürü,
   type İşTürü,
@@ -368,10 +369,15 @@ export class Oyun
     if (bölge === null) return "engel";
     // Yürüme payı: binanın çevresindeki bir karoluk halkada başka bina olamaz.
     // Böylece en sık dizilişte bile her binanın dört yanında yürünecek yol kalır.
-    for (let dz = -YÜRÜME_PAYI; dz < boyut + YÜRÜME_PAYI; dz++) {
+    // Tarlanın üstünden yürünür: tarla payı gerektirmez, tarlanın yanına da
+    // bina bitişik kurulabilir.
+    const payGerekir = tür !== "tarla";
+    for (let dz = -YÜRÜME_PAYI; payGerekir && dz < boyut + YÜRÜME_PAYI; dz++) {
       for (let dx = -YÜRÜME_PAYI; dx < boyut + YÜRÜME_PAYI; dx++) {
         if (dx >= 0 && dz >= 0 && dx < boyut && dz < boyut) continue;
-        if (harita.içindeMi(x + dx, z + dz) && harita.binaKimliği(x + dx, z + dz) !== 0) {
+        const kx = x + dx;
+        const kz = z + dz;
+        if (harita.binaKimliği(kx, kz) !== 0 && !harita.yürünebilirBinaMı(kx, kz)) {
           return "bitişik";
         }
       }
@@ -874,7 +880,6 @@ export class Oyun
     }
     this.hayvanYöneticisi.güncelle(this, dt);
     this.kayıplarıKaldır();
-    this.tükenenTarlalarıKaldır();
     this.birimYöneticisi.güncelle(dt);
   }
 
@@ -986,12 +991,21 @@ export class Oyun
     return enYakın;
   }
 
-  /** Yiyeceği biten tarla çöker; üzerindeki köylü bir sonraki karede yeni iş arar. */
-  private tükenenTarlalarıKaldır(): void {
-    for (let i = this.binalar.length - 1; i >= 0; i--) {
-      const bina = this.binalar[i]!;
-      if (bina.tür === "tarla" && bina.tamamlandı && bina.kalanYiyecek <= 0) this.binaKaldır(bina);
-    }
+  /**
+   * Yiyeceği bitmiş tarlanın ekim bedelini öder; tarlaya gelen ya da orada
+   * bekleyen köylü eker. Tarla ekim beklemiyorsa ya da bedel zaten ödendiyse
+   * bir şey yapmaz.
+   */
+  tarlayıEk(bina: Bina): "tamam" | "kaynakYetmiyor" {
+    if (!bina.ekimBekliyor || bina.ekimÖdendi) return "tamam";
+    if (!this.hazine(bina.takım).harca(EKİM_BEDELİ)) return "kaynakYetmiyor";
+    bina.ekimÖdendi = true;
+    return "tamam";
+  }
+
+  /** Tarlanın otomatik ekimini açar ya da kapatır. */
+  otomatikEkDeğiştir(bina: Bina): void {
+    if (bina.tür === "tarla") bina.otomatikEk = !bina.otomatikEk;
   }
 
   /** Köylüleri kendi hasarlı binasını onarmaya yollar; başlayan sayısını döndürür. */
@@ -1050,10 +1064,12 @@ export class Oyun
 
   private binaEkle(tür: BinaTürü, takım: Takım, x: number, z: number, ilerleme: number): Bina {
     const bina = new Bina(this.sonrakiBinaKimliği++, tür, takım, x, z, ilerleme);
-    this.harita.binaYerleştir(bina.kimlik, x, z, bina.boyut);
+    // Tarlanın üstünden yürünür; içinde kalan birimler çıkarılmaz.
+    const yürünebilir = tür === "tarla";
+    this.harita.binaYerleştir(bina.kimlik, x, z, bina.boyut, yürünebilir);
     this.binalar.push(bina);
     this.binalarDeğişti();
-    this.engelDeğişti(bina);
+    if (!yürünebilir) this.engelDeğişti(bina);
     return bina;
   }
 
