@@ -33,16 +33,22 @@ describe("dışKuşakÜret", () => {
     expect(karaVar).toBe(true);
   });
 
-  it("kenarı tamamen su olan yerde dış kuşak da kenarda sudur", () => {
-    for (let x = 0; x < harita.genişlik; x++) {
-      let su = true;
-      for (let dx = -5; dx <= 5 && su; dx++) {
-        for (let z = 0; z <= 5; z++) {
-          const a = harita.arazi(Math.min(Math.max(x + dx, 0), harita.genişlik - 1), z);
-          if (a === "çimen" || a === "kum") su = false;
-        }
+  // Kuşak haritanın gürültüsünü sürdürür: sınırın iki yanındaki karolar çoğunlukla aynı türdendir.
+  it("sınırın iki yanında arazi kesilmeden sürer", () => {
+    const tür = (x: number, z: number) => (kuşak.arazi(x, z) === "su" ? "su" : "kara");
+    let aynı = 0;
+    let toplam = 0;
+    for (let i = 0; i < harita.genişlik; i++) {
+      for (const [ix, iz, dx, dz] of [
+        [i, 0, i, -1],
+        [i, harita.derinlik - 1, i, harita.derinlik],
+        [0, i, -1, i],
+        [harita.genişlik - 1, i, harita.genişlik, i],
+      ] as const) {
+        toplam++;
+        if (tür(ix, iz) === tür(dx, dz)) aynı++;
       }
-      if (su) expect(kuşak.arazi(x, -1)).toBe("su");
     }
+    expect(aynı / toplam).toBeGreaterThan(0.9);
   });
 });

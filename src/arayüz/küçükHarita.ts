@@ -1,6 +1,7 @@
 import type { Takım } from "../birimler/birim";
 import type { DışArazi, DışKuşak } from "../dünya/dışKuşak";
 import type { Arazi, KaynakTürü } from "../dünya/harita";
+import { ormanMı, zeminGürültüleri } from "../dünya/haritaÜreteci";
 import type { Oyun } from "../oyun/oyun";
 
 /** Küçük haritanın kenar uzunluğu (CSS pikseli). */
@@ -18,10 +19,15 @@ const ARAZİ_RENKLERİ: Record<Arazi, [number, number, number]> = {
 const DIŞ_RENKLER: Record<DışArazi, [number, number, number]> = {
   su: [91, 159, 194],
   kum: [241, 220, 156],
-  çimen: [120, 186, 90],
+  çimen: [140, 207, 101],
   kaya: [150, 143, 130],
   kar: [240, 242, 244],
 };
+/** Oynanabilir alanın sınır çizgisi; kalınlığı karo cinsindendir. */
+const SINIR_RENGİ = "rgb(216 53 42)";
+const SINIR_KALINLIĞI = 0.9;
+/** Bundan yüksek yamaçlarda orman çizilmez; sahnedeki kuşakla aynı sınır. */
+const AĞAÇ_SINIRI = 3;
 const KÖPRÜ_RENGİ: [number, number, number] = [150, 105, 65];
 const KAYNAK_RENKLERİ: Record<KaynakTürü, [number, number, number]> = {
   ağaç: [47, 122, 58],
@@ -161,13 +167,18 @@ export class KüçükHarita {
     const { harita } = this.oyun;
     const resim = this.zeminResmi;
     const p = this.pay;
+    const orman = zeminGürültüleri(harita.tohum).orman;
     for (let z = -p; z < harita.derinlik + p; z++) {
       for (let x = -p; x < harita.genişlik + p; x++) {
         if (harita.içindeMi(x, z)) continue;
         const arazi = kuşak.arazi(x, z);
-        const [r, g, b] = DIŞ_RENKLER[arazi];
+        // Ormanlar haritadaki ağaç rengiyle çizilir; sınırın iki yanı aynı görünür.
+        const ağaçlı =
+          arazi === "çimen" && kuşak.yükseklik(x, z) <= AĞAÇ_SINIRI && ormanMı(orman, x, z);
+        const [r, g, b] = ağaçlı ? KAYNAK_RENKLERİ.ağaç : DIŞ_RENKLER[arazi];
         // Yükseldikçe çimen koyulaşır; dağlar küçük haritada da okunur.
-        const koyu = arazi === "çimen" ? Math.max(0.7, 1 - kuşak.yükseklik(x, z) * 0.05) : 1;
+        const koyu =
+          arazi === "çimen" && !ağaçlı ? Math.max(0.7, 1 - kuşak.yükseklik(x, z) * 0.05) : 1;
         const i = ((z + p) * resim.width + (x + p)) * 4;
         resim.data[i] = r * koyu;
         resim.data[i + 1] = g * koyu;
@@ -219,6 +230,10 @@ export class KüçükHarita {
 
     ç.imageSmoothingEnabled = false;
     ç.drawImage(this.zemin, -this.pay, -this.pay);
+    // Oynanabilir alanın sınırı: ince kırmızı bir çizgi.
+    ç.lineWidth = SINIR_KALINLIĞI;
+    ç.strokeStyle = SINIR_RENGİ;
+    ç.strokeRect(0, 0, harita.genişlik, harita.derinlik);
 
     for (const bina of this.oyun.binalar) {
       const stil = TAKIM_STİLLERİ[bina.takım];

@@ -303,6 +303,7 @@ async function başlat(): Promise<void> {
         binaGörünümü,
         birimGörünümü,
         haritaGörünümü,
+        çizici,
       },
     });
   }

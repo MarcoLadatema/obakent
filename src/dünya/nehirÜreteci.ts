@@ -47,39 +47,16 @@ export function nehriÜret(
 ): Uint8Array {
   const { genişlik, derinlik } = harita;
   const r = new Rastgele((tohum ^ 0x5e1f) >>> 0);
-  const ölçek = genişlik / 128;
-  // Merkez çizgisi: merkezden geçen öbür köşegen (d) ve ona dik (n) eksen.
-  const cx = genişlik / 2;
-  const cz = derinlik / 2;
-  const d = { x: Math.SQRT1_2, z: -Math.SQRT1_2 };
-  const n = { x: Math.SQRT1_2, z: Math.SQRT1_2 };
-  const L = Math.hypot(genişlik, derinlik) / 2;
-  // Tek fonksiyon: f(-u) = -f(u). Aynadaki karo, eğrinin öbür yanına aynı uzaklıkta düşer.
-  const k1 = r.aralık(2.5, 3.5);
-  const g1 = r.aralık(9, 13) * ölçek * (r.sonraki() < 0.5 ? -1 : 1);
-  const k2 = r.aralık(6.5, 9.5);
-  const g2 = r.aralık(2.5, 4) * ölçek;
-  const k3 = r.aralık(4, 7);
-  const kayma = (u: number) => g1 * Math.sin(k1 * u) + g2 * Math.sin(k2 * u);
-  const eğim = (u: number) => (g1 * k1 * Math.cos(k1 * u) + g2 * k2 * Math.cos(k2 * u)) / L;
-  // Çift fonksiyon: yer yer daralır, aynada da aynı yerde daralır.
-  const yarıGenişlik = (u: number) => 1.6 + 0.45 * (Math.cos(k3 * u) + 1) * 0.5;
+  const eğri = nehirEğrisiKur(genişlik, derinlik, r);
+  const { cx, cz, d, n, L, kayma, eğim } = eğri;
 
   const nehir = new Uint8Array(genişlik * derinlik);
   for (let z = 0; z < derinlik; z++) {
     for (let x = 0; x < genişlik; x++) {
-      const px = x + 0.5 - cx;
-      const pz = z + 0.5 - cz;
-      const s = px * d.x + pz * d.z;
-      const v = px * n.x + pz * n.z;
-      const u = s / L;
-      const fark = v - kayma(u);
+      const { fark, uzaklık, yarıGenişlik: yg } = eğri.ölç(x, z);
       const i = harita.indeks(x, z);
       harita.yakalar[i] = fark > 0 ? 1 : 0;
       if (korunan(x, z)) continue;
-      const e = eğim(u);
-      const uzaklık = Math.abs(fark) / Math.sqrt(1 + e * e);
-      const yg = yarıGenişlik(u);
       if (uzaklık < yg) {
         nehir[i] = 1;
         harita.araziler[i] = "su";
@@ -122,6 +99,58 @@ export function nehriÜret(
     }
   }
   return temiz;
+}
+
+/** Nehrin kıvrımlı merkez çizgisi; dış kuşak da nehri harita dışında sürdürmek için kullanır. */
+export interface NehirEğrisi {
+  cx: number;
+  cz: number;
+  d: { x: number; z: number };
+  n: { x: number; z: number };
+  L: number;
+  kayma: (u: number) => number;
+  eğim: (u: number) => number;
+  /** Karonun nehrin hangi yanında olduğu, merkez çizgisine uzaklığı ve oradaki yarı genişlik. */
+  ölç: (x: number, z: number) => { fark: number; uzaklık: number; yarıGenişlik: number };
+}
+
+/** Nehrin kıvrım ve genişlik değerlerini çeker; `r` nehir üretecinin rastgele üretecidir. */
+function nehirEğrisiKur(genişlik: number, derinlik: number, r: Rastgele): NehirEğrisi {
+  const ölçek = genişlik / 128;
+  // Merkez çizgisi: merkezden geçen öbür köşegen (d) ve ona dik (n) eksen.
+  const cx = genişlik / 2;
+  const cz = derinlik / 2;
+  const d = { x: Math.SQRT1_2, z: -Math.SQRT1_2 };
+  const n = { x: Math.SQRT1_2, z: Math.SQRT1_2 };
+  const L = Math.hypot(genişlik, derinlik) / 2;
+  // Tek fonksiyon: f(-u) = -f(u). Aynadaki karo, eğrinin öbür yanına aynı uzaklıkta düşer.
+  const k1 = r.aralık(2.5, 3.5);
+  const g1 = r.aralık(9, 13) * ölçek * (r.sonraki() < 0.5 ? -1 : 1);
+  const k2 = r.aralık(6.5, 9.5);
+  const g2 = r.aralık(2.5, 4) * ölçek;
+  const k3 = r.aralık(4, 7);
+  const kayma = (u: number) => g1 * Math.sin(k1 * u) + g2 * Math.sin(k2 * u);
+  const eğim = (u: number) => (g1 * k1 * Math.cos(k1 * u) + g2 * k2 * Math.cos(k2 * u)) / L;
+  // Çift fonksiyon: yer yer daralır, aynada da aynı yerde daralır.
+  const yarıGenişlik = (u: number) => 1.6 + 0.45 * (Math.cos(k3 * u) + 1) * 0.5;
+  const ölç = (x: number, z: number) => {
+    const px = x + 0.5 - cx;
+    const pz = z + 0.5 - cz;
+    const u = (px * d.x + pz * d.z) / L;
+    const fark = px * n.x + pz * n.z - kayma(u);
+    const e = eğim(u);
+    return { fark, uzaklık: Math.abs(fark) / Math.sqrt(1 + e * e), yarıGenişlik: yarıGenişlik(u) };
+  };
+  return { cx, cz, d, n, L, kayma, eğim, ölç };
+}
+
+/** Haritanın nehir eğrisi; harita üretilirken kullanılanla aynıdır. */
+export function nehirEğrisi(harita: Harita): NehirEğrisi {
+  return nehirEğrisiKur(
+    harita.genişlik,
+    harita.derinlik,
+    new Rastgele((harita.tohum ^ 0x5e1f) >>> 0),
+  );
 }
 
 /** Nehrin o noktada kapladığı karolardan geçidin dikdörtgenini çıkarır. */
