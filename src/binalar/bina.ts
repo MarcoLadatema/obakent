@@ -183,6 +183,10 @@ export const TEMEL_CAN_ORANI = 0.1;
 
 /** Tarladaki toplama hızı (yiyecek/sn); geliştirmelerle artar. */
 export const TARLA_HIZI = 0.45;
+/** Yiyeceği biten tarlayı yeniden ekmenin bedeli. */
+export const EKİM_BEDELİ = { odun: 40 } as const;
+/** Tek köylünün tarlayı yeniden ekme süresi (saniye). */
+export const EKİM_SÜRESİ = 6;
 
 /** Bir binanın üretim sırasına aynı anda alınabilecek en fazla birim. */
 export const ÜRETİM_SIRASI_SINIRI = 5;
@@ -217,7 +221,13 @@ export class Bina {
   sonHasar = -Infinity;
   /** Onarılıyor ama bedeli karşılanamadığı için duruyor mu? */
   onarımBekliyor = false;
-  /** Oyundan kaldırıldı mı (yıkıldı, iptal edildi, tükendi)? Eski başvurular bunu denetler. */
+  /** Tarla: yiyeceği bitince köylü kendiliğinden yeniden eksin mi? */
+  otomatikEk = true;
+  /** Tarla: yeniden ekimin bedeli ödendi mi? Ödenmişse gelen köylü eker. */
+  ekimÖdendi = false;
+  /** Tarla: ekimin ilerlemesi, 0 ile 1 arası. */
+  ekimİlerlemesi = 0;
+  /** Oyundan kaldırıldı mı (yıkıldı, iptal edildi)? Eski başvurular bunu denetler. */
   kaldırıldı = false;
 
   constructor(
@@ -249,6 +259,11 @@ export class Bina {
 
   get tamamlandı(): boolean {
     return this.ilerleme >= 1;
+  }
+
+  /** Yiyeceği bitmiş, yeniden ekilmeyi bekleyen tarla mı? */
+  get ekimBekliyor(): boolean {
+    return this.tür === "tarla" && this.tamamlandı && this.kalanYiyecek <= 0;
   }
 
   /** Bitmiş ve en az bir cins kaynak kabul eden bir bina mı? */

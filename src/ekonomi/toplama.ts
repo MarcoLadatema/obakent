@@ -1,4 +1,4 @@
-import { binaDuruşNoktası, köşeKarosuMu, TARLA_HIZI, type Bina } from "../binalar/bina";
+import { EKİM_BEDELİ, EKİM_SÜRESİ, TARLA_HIZI, type Bina } from "../binalar/bina";
 import type { Gelişim } from "../çağlar/geliştirme";
 import { BİRİM_YARIÇAPI, type Birim, type DünyaNoktası, type Takım } from "../birimler/birim";
 import type { Harita, KaroKonumu } from "../dünya/harita";
@@ -10,8 +10,6 @@ import { KAYNAĞIN_CİNSİ, type Hazine, type KaynakCinsi } from "./kaynak";
 export const TAŞIMA_KAPASİTESİ = 10;
 /** Tarla tükenince ya da doluysa boş tarla bu yarıçapta aranır (karo). */
 export const TARLA_ARAMA_YARIÇAPI = 8;
-/** Tarlada köşe karoda durmanın bedeli; kenar tercih edilir. */
-const TARLA_KÖŞE_CEZASI = 0.4;
 
 /** Köylünün av hayvanına mızrak fırlattığı uzaklık (gövdeler arası, karo). */
 export const AV_MENZİLİ = 3;
@@ -47,6 +45,8 @@ export const VARIŞ_PAYI = 0.12;
 export const YERDEN_KOPMA = 0.3;
 /** Köylü, binanın kenarına bu kadar yaklaşınca yükünü bırakır. */
 const BIRAKMA_ERİŞİMİ = 0.85;
+/** Tarladaki köylünün tarla merkezinden kayması (karo); merkezdeki ekine bakar. */
+const TARLA_İÇİ_KAYMASI = 0.45;
 /** Kaynak tükenince yenisi bu yarıçap içinde aranır. */
 const YENİ_KAYNAK_YARIÇAPI = 9;
 /** Yol bulunamazsa yeniden denemeden önce beklenecek süre (saniye). */
@@ -151,7 +151,7 @@ export function toplamayaBaşlat(birim: Birim, harita: Harita, karo: KaroKonumu)
  */
 export function tarlayaBaşlat(ortam: ToplamaOrtamı, birim: Birim, tarla: Bina): boolean {
   if (birim.tür !== "köylü" || tarla.tür !== "tarla" || !tarla.tamamlandı) return false;
-  if (tarla.takım !== birim.takım || tarla.kalanYiyecek <= 0) return false;
+  if (tarla.takım !== birim.takım || !tarlaÇalışılabilirMi(ortam, tarla)) return false;
   if (tarladakiKöylü(ortam, tarla, birim)) return false;
   const başkaYük =
     birim.taşınan !== null && birim.taşınan.miktar > 0 && birim.taşınan.cins !== "yiyecek";
@@ -200,6 +200,16 @@ export function avaBaşlat(birim: Birim, hayvan: Hayvan): boolean {
   return true;
 }
 
+/**
+ * Tarlada iş var mı: yiyeceği duruyor ya da yeniden ekilebiliyor (bedeli
+ * ödenmiş ya da otomatik ekim açık ve odun yetiyor).
+ */
+export function tarlaÇalışılabilirMi(ortam: ToplamaOrtamı, tarla: Bina): boolean {
+  if (tarla.kaldırıldı || !tarla.tamamlandı) return false;
+  if (tarla.kalanYiyecek > 0 || tarla.ekimÖdendi) return true;
+  return tarla.otomatikEk && ortam.hazine(tarla.takım).karşılarMı(EKİM_BEDELİ);
+}
+
 /** Tarlada çalışan (ya da ona giden) köylü; `hariç` sayılmaz. */
 export function tarladakiKöylü(
   ortam: ToplamaOrtamı,
@@ -224,7 +234,7 @@ export function yakındakiBoşTarla(
   let enİyiUzaklık = yarıçap;
   for (const bina of ortam.binalar) {
     if (bina === hariç || bina.tür !== "tarla" || !bina.tamamlandı) continue;
-    if (bina.takım !== birim.takım || bina.kalanYiyecek <= 0) continue;
+    if (bina.takım !== birim.takım || !tarlaÇalışılabilirMi(ortam, bina)) continue;
     const u = bina.uzaklık(nokta);
     if (u > enİyiUzaklık || tarladakiKöylü(ortam, bina, birim)) continue;
     enİyi = bina;
@@ -237,7 +247,7 @@ export function yakındakiBoşTarla(
 function kaynakDuruyor(ortam: ToplamaOrtamı, görev: ToplamaGörevi): boolean {
   const hayvan = görev.hayvan;
   if (hayvan) return !hayvan.kaldırıldı && (hayvan.canlı || hayvan.kalanYiyecek > 0);
-  if (görev.tarla) return görev.tarla.kalanYiyecek > 0 && ortam.binalar.includes(görev.tarla);
+  if (görev.tarla) return tarlaÇalışılabilirMi(ortam, görev.tarla);
   return ortam.harita.kaynak(görev.kaynak.x, görev.kaynak.z) !== null;
 }
 
@@ -322,6 +332,10 @@ export function toplamaGüncelle(ortam: ToplamaOrtamı, birim: Birim, dt: number
         return;
       }
       const tarla = görev.tarla;
+      if (tarla && tarla.kalanYiyecek <= 0) {
+        tarlayıEkmeyeÇalış(ortam, birim, tarla, dt);
+        return;
+      }
       const hayvan = görev.hayvan;
       const hedefX = tarla ? tarla.merkez.x : hayvan ? hayvan.x : görev.kaynak.x + 0.5;
       const hedefZ = tarla ? tarla.merkez.z : hayvan ? hayvan.z : görev.kaynak.z + 0.5;
@@ -498,7 +512,10 @@ function yereYürü(ortam: ToplamaOrtamı, birim: Birim, görev: ToplamaGörevi)
   return true;
 }
 
-/** Tarlanın çevresinde, başkasının tutmadığı ve yürüme yolu en kısa yere gider. */
+/**
+ * Köylü tarlanın içinde çalışır: tarlanın orta karosuna, merkezden biraz
+ * kaymış bir noktaya yürür. Tarlada tek köylü çalıştığı için yer paylaşılmaz.
+ */
 function tarlaYerineYürü(
   ortam: ToplamaOrtamı,
   birim: Birim,
@@ -506,17 +523,34 @@ function tarlaYerineYürü(
   tarla: Bina,
 ): boolean {
   const { harita } = ortam;
-  const tutulan = tutulanYerler(ortam, birim);
-  const adaylar = tarla
-    .çevreKaroları(harita, birim)
-    .filter((k) => !tutulan.has(`${k.x},${k.z}`))
-    .map((karo) => ({ karo, ceza: köşeKarosuMu(tarla, karo) ? TARLA_KÖŞE_CEZASI : 0 }));
-  const bulunan = yolBulEnYakına(harita, birim.karo, adaylar);
-  if (!bulunan) return false;
-  const karo = adaylar[bulunan.hedef]!.karo;
-  görev.yer = { karo, nokta: binaDuruşNoktası(tarla, karo) };
-  birim.yolAta(harita, bulunan.yol, görev.yer.nokta);
+  const merkez = tarla.merkez;
+  const karo = harita.karoBul(merkez.x, merkez.z);
+  const yol = yolBul(harita, birim.karo, karo);
+  if (yol === null) return false;
+  // Köylü merkezin hemen gerisinde durup ekine bakar.
+  const nokta = { x: merkez.x - TARLA_İÇİ_KAYMASI, z: merkez.z };
+  görev.yer = { karo, nokta };
+  birim.yolAta(harita, yol, nokta);
   return true;
+}
+
+/**
+ * Yiyeceği bitmiş tarlada: bedel ödenmediyse ve otomatik ekim açıksa öder,
+ * sonra eker. Ekim bitince tarla yeniden dolar ve köylü toplamaya devam eder.
+ * Ödenemiyorsa bir şey yapmaz; kaynak durmadığı için köylü sonraki karede
+ * başka tarlaya geçer ya da boşa çıkar.
+ */
+function tarlayıEkmeyeÇalış(ortam: ToplamaOrtamı, birim: Birim, tarla: Bina, dt: number): void {
+  if (!tarla.ekimÖdendi) {
+    if (!tarla.otomatikEk || !ortam.hazine(tarla.takım).harca(EKİM_BEDELİ)) return;
+    tarla.ekimÖdendi = true;
+  }
+  birim.yön = Math.atan2(tarla.merkez.x - birim.x, tarla.merkez.z - birim.z);
+  tarla.ekimİlerlemesi += dt / EKİM_SÜRESİ;
+  if (tarla.ekimİlerlemesi < 1) return;
+  tarla.ekimİlerlemesi = 0;
+  tarla.ekimÖdendi = false;
+  tarla.kalanYiyecek = tarla.bilgi.tarlaYiyeceği ?? 0;
 }
 
 /**

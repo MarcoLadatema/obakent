@@ -167,6 +167,10 @@ async function başlat(): Promise<void> {
       const sonuç = oyun.çağAtla(oba);
       if (sonuç !== "tamam") hud.uyar(`uyarı.${sonuç}`);
     },
+    tarlayıEk: (bina) => {
+      if (oyun.tarlayıEk(bina) !== "tamam") hud.uyar("uyarı.kaynakYetersiz");
+    },
+    otomatikEkDeğiştir: (bina) => oyun.otomatikEkDeğiştir(bina),
     geliştir: (bina, ad) => {
       const sonuç = oyun.geliştir(bina, ad);
       if (sonuç !== "tamam") hud.uyar(`uyarı.${sonuç}`);

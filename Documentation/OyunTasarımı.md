@@ -145,11 +145,13 @@ Taş Devri'nde üç bina kurulur; Tunç ve Demir Çağı ekonomi binalarını a�
 
 ### Tarla
 
-- Tarla bir yiyecek kaynağıdır: 300 yiyecek verir, tükenince çöker ve kaybolur. Yeniden yiyecek için yenisi kurulur.
-- Üzerinde aynı anda **bir** köylü çalışır; köylü tarlanın kenarında durur. Toplama hızı 0,45/sn (saban ve pullukla 0,54 ve 0,63).
+- Tarla bir yiyecek kaynağıdır: 300 yiyecek verir. Tükenince yıkılmaz, **ekim bekler** (7d-3): toprak çıplak kalır, panelde "Ekim bekliyor" yazar.
+- **Yeniden ekim (7d-3):** bedeli 40 odun, tek köylüyle 6 saniye sürer; bitince tarla yeniden 300 yiyecek olur. Her tarlanın panelde **Otomatik ek** anahtarı vardır (başta açık): açıksa yiyecek bitince tarladaki köylü odunu ödeyip kendiliğinden eker. Kapalıysa ya da odun yetmiyorsa köylü yükünü bırakıp 8 karo içindeki başka bir tarlaya geçer, yoksa boşa çıkar. Panelden "Yeniden ek" düğmesiyle bedel elle ödenir; tarlaya gelen köylü eker. Ekim bedeli ödenmemiş, otomatik ekimi kapalı tarlaya köylü gönderilemez.
+- **Tarlanın üstünden yürünür (7d-3):** tarla yerleşimde engeldir (üstüne bina kurulmaz) ama birimler içinden geçer. Bu yüzden tarlalar yan yana, öteki binalar da tarlanın hemen yanına kurulabilir; yürüme payı tarlaya uygulanmaz.
+- Üzerinde aynı anda **bir** köylü çalışır; köylü tarlanın **içinde**, ortasının hemen yanında durur (7d-3). Toplama hızı 0,45/sn (saban ve pullukla 0,54 ve 0,63).
 - Tarlayı kuran köylü tarla bitince kendiliğinden çalışmaya başlar. Köylü seçiliyken boş tarlaya sağ tıklamak onu tarlaya yollar. Dolu tarlaya gönderilen köylü 8 karo içindeki boş bir tarlaya geçer; yoksa boşta kalır.
 - Köylü yükünü yiyecek kabul eden en yakın binaya (oba, ambar, değirmen) bırakır ve tarlaya döner. Tarla tükenince köylü 8 karo içindeki boş bir tarlaya geçer; yoksa boşa çıkar.
-- Tarla seçilince kalan yiyecek ve çalışan köylü görünür.
+- Tarla seçilince kalan yiyecek (ekimdeyse ekimin ilerlemesi), çalışan köylü ve ekim düğmeleri görünür. Eken köylünün durumu "Tarlayı ekiyor"dur.
 
 ## Bölgeler
 
@@ -324,7 +326,7 @@ Kolay ve Normal hiç hile yapmaz; aradaki fark kararların sıklığı, ekonomin
 - Köylüleri çağa göre bir oranla dağıtır (yiyecek / odun / taş / altın): Taş Devri %50 / %40 / %10 / 0, Tunç Çağı %50 / %30 / %5 / %15, Demir Çağı %40 / %30 / %10 / %20, Orta Çağ %40 / %25 / %10 / %25. Boşa çıkan köylü oranın en gerisinde kalan kaynağa gider; her kararda en fazla iki köylü fazlalıktan eksiğe kaydırılır. Bir kararda en fazla 8 boştaki köylü işe gönderilir.
 - **Birikim:** hazinede biriken kaynak toplamayı yavaşlatır. Taşta 300, öbür kaynaklarda 800'ün üstündeki kaynağın payı ×0,3 sayılır; çağ için biriktirilen ve henüz yetmeyen kaynağın payı ×1,6 sayılır.
 - **Ulaşılamayan kaynak:** rakip, obalarından yürüyerek varılabilen karoların haritasını tutar (bina değişince ya da 10 saniyede bir yenilenir) ve yalnızca bunlardaki kaynağı seçer. Gönderildiği kaynakta toplamaya başlayamadan boşa çıkan köylünün kaynağı ve 2 karo çevresi 90 saniye seçilmez.
-- Yiyecek önce çalılardan toplanır. Tunç Çağı'ndan sonra obanın 12 karo yakınında çalı kalmadıysa tarla kurar; boş tarla varsa köylüyü oraya yollar. Tarla oba ya da değirmenin 3–5 karo yakınına, yer yoksa obadan 6–10 karo uzağa kurulur.
+- Yiyecek önce çalılardan toplanır. Tunç Çağı'ndan sonra obanın 12 karo yakınında çalı kalmadıysa tarla kurar; boş tarla varsa köylüyü oraya yollar. Tarla oba ya da değirmenin 3–5 karo yakınına, yer yoksa obadan 6–10 karo uzağa kurulur. Rakibin tarlalarında otomatik ekim açıktır; ekim bekleyen tarla, odunu yetiyorsa boş tarla sayılır ve önce ona köylü yollanır (7d-3).
 - Kaynağı en yakın bırakma yerinden 10 karodan uzak düşen en az üç köylü varsa o kaynağın yanına ambar kurar.
 - Nüfus sınırına 3 kalınca çadır kurar. Aynı anda en fazla iki temeli olur (Kolay bir).
 - **Bina yeri:** bina yalnızca çevresindeki bir karoluk halka tamamen açıksa ve köylülerin varabileceği bir yerdeyse kurulur; böylece rakip kendi geçidini kapatmaz. Ulaşılamaz kalan temel iptal edilir.
@@ -407,7 +409,7 @@ Oyun kendi deposunda yaşar. Kişisel site (`MarcoLadatema.github.io`) yalnızca
 | 7a        | Bina, köy ve kaynak modelleri, iki dönem                               | ✅    |
 | 7b        | Birim ve hayvan modelleri, animasyonlar                                | ✅    |
 | 7d-1      | Dış kuşak (dağlar, açık deniz), küçük harita kuşağı, karesel kamera    | ✅    |
-| 7d-2      | Bina ızgarası, yeni yerleştirme, binalar arası yürüme payı             |       |
+| 7d-2      | Bina ızgarası, yeni yerleştirme, binalar arası yürüme payı             | ✅    |
 | 7d-3      | Tarlada ekim aşaması, tarlanın içinde çalışan köylü                    |       |
 | 7c        | Ses efektleri ve müzik                                                 |       |
 | 8         | Ana menü, sitedeki "Oyna" düğmesi ve çerçeve sayfası                   |       |

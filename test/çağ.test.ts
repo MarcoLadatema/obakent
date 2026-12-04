@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BİNA_BİLGİSİ, TARLA_HIZI } from "../src/binalar/bina";
+import { BİNA_BİLGİSİ, EKİM_BEDELİ, EKİM_SÜRESİ, TARLA_HIZI } from "../src/binalar/bina";
 import { ÇAĞ_ATLAMA } from "../src/çağlar/çağ";
 import { GELİŞTİRME_BİLGİSİ } from "../src/çağlar/geliştirme";
 import { Harita } from "../src/dünya/harita";
@@ -177,16 +177,70 @@ describe("Tarla", () => {
     expect(tarlalar.filter((t) => t === null)).toHaveLength(1);
   });
 
-  it("tükenen tarla kalkar, köylü yükünü bırakıp boşa çıkar", () => {
+  it("tükenen tarla kalkmaz: otomatik ekim 40 odunla yeniden eker, köylü çalışmayı sürdürür", () => {
     const { oyun, tarla } = tarlalıOyun();
     tarla.kalanYiyecek = 4;
+    oyun.hazine(0).ekle("odun", 100);
+    const köylü = oyun.birimYöneticisi.ekle("köylü", 0, { x: 13.5, z: 18.5 });
+    oyun.tarlayaGönder([köylü], tarla);
+    const odun = oyun.hazine(0).miktar("odun");
+    ilerlet(oyun, 25 + EKİM_SÜRESİ);
+    expect(oyun.binalar.includes(tarla)).toBe(true);
+    expect(oyun.hazine(0).miktar("odun")).toBe(odun - EKİM_BEDELİ.odun);
+    expect(tarla.kalanYiyecek).toBeGreaterThan(BİNA_BİLGİSİ.tarla.tarlaYiyeceği! - 20);
+    expect(toplamaGörevi(köylü)?.tarla).toBe(tarla);
+  });
+
+  it("otomatik ekim kapalıysa tarla ekim bekler, köylü yükünü bırakıp boşa çıkar", () => {
+    const { oyun, tarla } = tarlalıOyun();
+    tarla.kalanYiyecek = 4;
+    oyun.otomatikEkDeğiştir(tarla);
+    expect(tarla.otomatikEk).toBe(false);
     const köylü = oyun.birimYöneticisi.ekle("köylü", 0, { x: 13.5, z: 18.5 });
     oyun.tarlayaGönder([köylü], tarla);
     const önce = oyun.hazine(0).miktar("yiyecek");
+    const odun = oyun.hazine(0).miktar("odun");
     ilerlet(oyun, 30);
-    expect(oyun.binalar.includes(tarla)).toBe(false);
+    expect(oyun.binalar.includes(tarla)).toBe(true);
+    expect(tarla.ekimBekliyor).toBe(true);
     expect(oyun.hazine(0).miktar("yiyecek")).toBe(önce + 4);
+    expect(oyun.hazine(0).miktar("odun")).toBe(odun);
     expect(köylü.görev?.tür ?? null).not.toBe("toplama");
+    // Boş tarlaya ekim bedeli ödenmeden köylü gönderilemez.
+    expect(oyun.tarlayaGönder([köylü], tarla)).toBe(0);
+  });
+
+  it("el ile ekim bedeli öder; gönderilen köylü eker ve toplar", () => {
+    const { oyun, tarla } = tarlalıOyun();
+    tarla.kalanYiyecek = 0;
+    tarla.otomatikEk = false;
+    oyun.hazine(0).ekle("odun", -oyun.hazine(0).miktar("odun") + 30);
+    expect(oyun.tarlayıEk(tarla)).toBe("kaynakYetmiyor");
+    oyun.hazine(0).ekle("odun", 10);
+    expect(oyun.tarlayıEk(tarla)).toBe("tamam");
+    expect(oyun.hazine(0).miktar("odun")).toBe(0);
+    const köylü = oyun.birimYöneticisi.ekle("köylü", 0, { x: 13.5, z: 18.5 });
+    expect(oyun.tarlayaGönder([köylü], tarla)).toBe(1);
+    ilerlet(oyun, 10 + EKİM_SÜRESİ);
+    expect(tarla.ekimBekliyor).toBe(false);
+    expect(tarla.kalanYiyecek).toBeLessThan(BİNA_BİLGİSİ.tarla.tarlaYiyeceği!);
+  });
+
+  it("köylü tarlanın içinde çalışır; tarlanın üstünden yürünür", () => {
+    const { oyun, tarla } = tarlalıOyun();
+    expect(oyun.harita.geçilebilirMi(16, 16)).toBe(true);
+    const köylü = oyun.birimYöneticisi.ekle("köylü", 0, { x: 13.5, z: 18.5 });
+    oyun.tarlayaGönder([köylü], tarla);
+    ilerlet(oyun, 8);
+    expect(toplamaGörevi(köylü)?.aşama).toBe("topluyor");
+    expect(tarla.içerirMi(köylü.karo.x, köylü.karo.z)).toBe(true);
+  });
+
+  it("tarlalar yan yana, binalar tarlanın hemen yanına kurulabilir; tarlanın üstüne kurulamaz", () => {
+    const { oyun } = tarlalıOyun();
+    expect(oyun.yerleşimDenetle("tarla", 0, 18, 15)).toBe("uygun");
+    expect(oyun.yerleşimDenetle("çadır", 0, 15, 18)).toBe("uygun");
+    expect(oyun.yerleşimDenetle("çadır", 0, 16, 16)).toBe("engel");
   });
 
   it("tarlayı kuran köylü bitince orada çalışmaya başlar", () => {

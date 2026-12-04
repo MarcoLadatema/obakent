@@ -689,8 +689,14 @@ export class BinaGörünümü {
       // Kurulan bina yerden yükselir; boyu ilerlemeyle büyür. Hiç kurulmamış
       // temelde yalnızca toprak ve kazıklar görünür.
       if (model.ekin && bina.tamamlandı) {
-        const oran = bina.kalanYiyecek / (bina.bilgi.tarlaYiyeceği ?? 1);
-        model.ekin.scale.y = 0.15 + 0.85 * oran;
+        // Ekin yiyecekle kısalır; biten tarla çıplak toprak olur, ekilirken
+        // filizler yeniden belirir.
+        const bitti = bina.ekimBekliyor;
+        const oran = bitti
+          ? bina.ekimİlerlemesi * 0.15
+          : bina.kalanYiyecek / (bina.bilgi.tarlaYiyeceği ?? 1);
+        model.ekin.visible = !bitti || bina.ekimİlerlemesi > 0;
+        model.ekin.scale.y = bitti ? Math.max(0.02, oran) : 0.15 + 0.85 * oran;
       }
       if (model.pervane && bina.tamamlandı) model.pervane.rotation.z = -zaman * 1.4;
       model.gövde.visible = bina.ilerleme > 0;

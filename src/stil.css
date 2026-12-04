@@ -821,3 +821,18 @@ kbd {
 .dokunmatik :is(.kısayollar, .seçim-paneli kbd, .yerleştirme-fare-ipucu) {
   display: none;
 }
+
+/* Tarlanın otomatik ekim anahtarı: durum küçük bir rozet olarak yazılır. */
+.otomatik-ek .anahtar-durumu {
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: #d8d2c4;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.otomatik-ek[aria-pressed="true"] .anahtar-durumu {
+  background: #2f8a3c;
+  color: #fff;
+}

@@ -1,5 +1,6 @@
 import {
   BİNA_BİLGİSİ,
+  EKİM_BEDELİ,
   KURULABİLİR_BİNALAR,
   ÜRETİM_SIRASI_SINIRI,
   type Bina,
@@ -67,6 +68,10 @@ export interface HudEylemleri {
   /** Obada bir sonraki çağa geçişi başlatır. */
   çağAtla(oba: Bina): void;
   geliştir(bina: Bina, ad: GeliştirmeAdı): void;
+  /** Yiyeceği biten tarlanın ekim bedelini öder. */
+  tarlayıEk(bina: Bina): void;
+  /** Tarlanın otomatik ekimini açar ya da kapatır. */
+  otomatikEkDeğiştir(bina: Bina): void;
   /** Köye 100 kaynak satar ya da köyden alır. */
   takasYap(köy: Köy, cins: TakasCinsi, yön: "sat" | "al"): void;
 }
@@ -124,6 +129,7 @@ type KöylüDurumu =
   | "kuruyor"
   | "alanaGidiyor"
   | "tarlada"
+  | "ekiyor"
   | "saldırıyor"
   | "avlanıyor"
   | "kaçıyor"
@@ -369,7 +375,9 @@ export class Hud {
     const üretim = bina.kuyruk[0];
     let oran: number;
     if (bina.tür === "tarla" && bina.tamamlandı) {
-      oran = bina.kalanYiyecek / (bina.bilgi.tarlaYiyeceği ?? 1);
+      oran = bina.ekimBekliyor
+        ? bina.ekimİlerlemesi
+        : bina.kalanYiyecek / (bina.bilgi.tarlaYiyeceği ?? 1);
     } else if (!bina.tamamlandı) oran = bina.ilerleme;
     else if (üretim) oran = 1 - üretim.kalanSüre / üretim.toplamSüre;
     else return;
@@ -443,7 +451,8 @@ export class Hud {
         return `temel:${b.kimlik}:${kuranSayısı(this.oyun.birimler, b)}:${Math.ceil(b.can)}`;
       }
       if (b.tür === "tarla") {
-        return `tarla:${b.kimlik}:${Math.ceil(b.kalanYiyecek)}:${tarladakiKöylü(this.oyun, b) !== null}:${Math.ceil(b.can)}:${this.onarımİmzası(b)}`;
+        const ekim = `${b.ekimBekliyor}:${b.ekimÖdendi}:${b.ekimİlerlemesi > 0}:${b.otomatikEk}:${this.karşılarMı(EKİM_BEDELİ)}`;
+        return `tarla:${b.kimlik}:${Math.ceil(b.kalanYiyecek)}:${tarladakiKöylü(this.oyun, b) !== null}:${Math.ceil(b.can)}:${this.onarımİmzası(b)}:${ekim}`;
       }
       const karşılar = this.açıkBirimler(b)
         .map((t) => (this.karşılarMı(BİRİM_BİLGİSİ[t].maliyet) ? 1 : 0))
@@ -615,6 +624,7 @@ export class Hud {
       kuruyor: "durum.kuruyor",
       alanaGidiyor: "durum.alanaGidiyor",
       tarlada: "durum.tarlada",
+      ekiyor: "durum.ekiyor",
       saldırıyor: "durum.saldırıyor",
       kaçıyor: "durum.kaçıyor",
       avlanıyor: "durum.avlanıyor",
@@ -1297,10 +1307,9 @@ export class Hud {
     const çubuk = yap("span", "ilerleme");
     çubukKabı.append(çubuk);
     this.ilerlemeÇubuğu = çubuk;
-    const kalan = this.çevirmen.metin("tarla.kalan", {
-      kalan: Math.ceil(bina.kalanYiyecek),
-      toplam,
-    });
+    const kalan = bina.ekimBekliyor
+      ? this.çevirmen.metin(bina.ekimİlerlemesi > 0 ? "tarla.ekiliyor" : "tarla.ekimBekliyor")
+      : this.çevirmen.metin("tarla.kalan", { kalan: Math.ceil(bina.kalanYiyecek), toplam });
     const kalanYazısı = this.rozet(KAYNAK_SİMGELERİ.yiyecek, kalan);
     const satır = yap("div", "panel-satır");
     satır.append(
@@ -1309,13 +1318,49 @@ export class Hud {
       this.canRozeti(bina.can, bina.enYüksekCan),
       this.yıkDüğmesi(bina),
     );
+    // Ekim: elle ekme düğmesi (bedel ödenmediyse) ve otomatik ekim anahtarı.
+    const ekimSatırı = yap("div", "panel-satır iş-düğmeleri");
+    if (bina.ekimBekliyor && !bina.ekimÖdendi) {
+      ekimSatırı.append(
+        this.işDüğmesi(
+          BİNA_SİMGELERİ.tarla,
+          this.çevirmen.metin("tarla.ek"),
+          EKİM_BEDELİ,
+          this.çevirmen.metin("tarla.ekİpucu"),
+          null,
+          () => this.eylemler.tarlayıEk(bina),
+        ),
+      );
+    }
+    const anahtar = yap("button", "üret-düğmesi otomatik-ek") as HTMLButtonElement;
+    anahtar.type = "button";
+    anahtar.title = this.çevirmen.metin("tarla.otomatikİpucu");
+    anahtar.setAttribute("aria-pressed", String(bina.otomatikEk));
+    anahtar.append(
+      yap("span", "üret-adı", this.çevirmen.metin("tarla.otomatik")),
+      yap(
+        "span",
+        "anahtar-durumu",
+        this.çevirmen.metin(bina.otomatikEk ? "tarla.açık" : "tarla.kapalı"),
+      ),
+    );
+    anahtar.addEventListener("click", () => this.eylemler.otomatikEkDeğiştir(bina));
+    ekimSatırı.append(anahtar);
+
     const çalışan = tarladakiKöylü(this.oyun, bina) !== null;
-    const not = çalışan
-      ? yap("p", "panel-not", this.çevirmen.metin("tarla.çalışan"))
-      : yap("p", "panel-not uyarı-notu", this.çevirmen.metin("tarla.boş"));
+    let not: HTMLElement;
+    if (bina.ekimBekliyor && !bina.ekimÖdendi && !çalışan) {
+      not = yap("p", "panel-not uyarı-notu", this.çevirmen.metin("tarla.ekimNotu"));
+    } else if (bina.ekimBekliyor && !çalışan) {
+      not = yap("p", "panel-not uyarı-notu", this.çevirmen.metin("tarla.ödendiNotu"));
+    } else if (çalışan) {
+      not = yap("p", "panel-not", this.çevirmen.metin("tarla.çalışan"));
+    } else {
+      not = yap("p", "panel-not uyarı-notu", this.çevirmen.metin("tarla.boş"));
+    }
     const onarım = this.onarımNotu(bina);
     const başlık = this.başlık(BİNA_SİMGELERİ.tarla, this.çevirmen.metin("bina.tarla"));
-    return onarım ? [başlık, satır, onarım, not] : [başlık, satır, not];
+    return onarım ? [başlık, satır, ekimSatırı, onarım, not] : [başlık, satır, ekimSatırı, not];
   }
 
   private başlık(simge: string, yazı: string): HTMLElement {
@@ -1366,7 +1411,7 @@ function köylüDurumu(b: Birim): KöylüDurumu {
   if (b.kaçış) return "kaçıyor";
   if (b.görev?.tür === "saldırı") return "saldırıyor";
   if (b.görev?.tür === "toplama" && b.görev.tarla && b.görev.aşama === "topluyor") {
-    return "tarlada";
+    return b.görev.tarla.ekimBekliyor ? "ekiyor" : "tarlada";
   }
   if (b.görev?.tür === "toplama" && b.görev.hayvan?.canlı && b.görev.aşama === "kaynağaGidiyor") {
     return "avlanıyor";
