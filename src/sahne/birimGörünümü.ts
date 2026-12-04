@@ -183,12 +183,6 @@ interface BirimModeli {
   biriken: number;
 }
 
-/**
- * Ekran dışındaki birimin animasyonu her bu kadar karede bir, biriken süreyle
- * güncellenir. Animasyon karıştırıcıları birim görünümünün en pahalı işidir;
- * görünmeyen birimin karesi kimse fark etmeden atlanabilir.
- */
-const EKRAN_DIŞI_ARALIĞI = 4;
 /** Birimin ekranda sayılması için çevresinde bırakılan pay (karo). */
 const GÖRÜŞ_PAYI = 1.5;
 const görüş = new Frustum();
@@ -275,14 +269,15 @@ export class BirimGörünümü {
             birim.hareketEdiyorMu ? "yürü" : vuruyor ? "saldır" : çalışıyor ? "çalış" : "dur",
           );
         }
-        // Ekran dışındaki birimin animasyonu seyrek, biriken süreyle ilerler.
+        // Animasyon karıştırıcıları birim görünümünün en pahalı işidir. Ekran dışındaki
+        // birimin animasyonu hiç ilerlemez; süre birikir, birim ekrana girdiği karede
+        // (çizimden önce) tek seferde ilerler: kaldığı yerden değil, olması gereken yerden sürer.
         model.biriken += dt;
         let güncellenir = true;
         if (kamera) {
           birimKüresi.center.copy(model.kök.position);
           birimKüresi.radius = GÖRÜŞ_PAYI;
-          güncellenir =
-            görüş.intersectsSphere(birimKüresi) || (kare + birim.kimlik) % EKRAN_DIŞI_ARALIĞI === 0;
+          güncellenir = görüş.intersectsSphere(birimKüresi);
         }
         if (güncellenir) {
           model.binici?.karıştırıcı.update(model.biriken);
