@@ -107,11 +107,16 @@ export class Menü {
     this.göster(sayfa);
   }
 
-  /** Esc: alt sayfadan geri döner; duraklatmadaysa oyuna döner. Ana menüde bir şey yapmaz. */
+  /**
+   * Esc ve Geri: alt sayfadan bir önceki sayfaya döner. Geçmiş boşsa maç
+   * sürüyorken oyuna, maç başlamadıysa ana menüye döner (sayfa yenilenip
+   * doğrudan bir alt sayfada açıldığında geçmiş boştur). Ana menüde bir şey yapmaz.
+   */
   geri(): void {
     const önceki = this.geçmiş.pop();
     if (önceki) this.göster(önceki);
     else if (this.maçBaşladı) this.kapat();
+    else if (this.şimdiki !== "ana") this.göster("ana");
   }
 
   kapat(): void {
