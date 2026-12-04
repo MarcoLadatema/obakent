@@ -1,14 +1,23 @@
 :root {
-  --yazı: #2d2a26;
-  --yazı-soluk: #6b6359;
-  --panel: rgb(255 250 240 / 0.9);
-  --panel-kenar: rgb(154 115 80 / 0.35);
-  --vurgu: #3d7be0;
-  --uyarı: #c2412d;
-  --gölge: 0 4px 14px rgb(60 40 20 / 0.18);
-  --köşe: 12px;
+  /* Parşömen (8b): kâğıt zemin, mürekkep yazı, kırmızı mühür vurgusu. */
+  --yazı: #3a2a1a;
+  --yazı-soluk: #6e5638;
+  --kâğıt: #f3e6c6;
+  --kâğıt-açık: #fbf3df;
+  --panel: radial-gradient(ellipse at 50% 35%, #f7eed6 50%, #e5d2a7 100%);
+  --panel-kenar: #a88a5a;
+  --çizgi: rgb(140 110 70 / 0.35);
+  --düğme: rgb(255 251 238 / 0.55);
+  --birincil: #3a2a1a;
+  --vurgu: #9b2d20;
+  --uyarı: #b0301f;
+  --gölge: 0 2px 0 #c9b083, 0 6px 14px rgb(60 40 10 / 0.3);
+  --köşe: 4px;
+  font-size: 17px;
   color-scheme: light;
-  font-family: system-ui, "Segoe UI", Roboto, sans-serif;
+  font-family: Alegreya, Georgia, "Times New Roman", serif;
+  /* Alegreya'nın rakamları varsayılan olarak eski biçimlidir; sayaçlar düz rakam ister. */
+  font-variant-numeric: lining-nums;
 }
 
 * {
@@ -78,6 +87,7 @@ body {
 .duyuru,
 .uyarı,
 .mobil-kontroller,
+.panel-düğmesi,
 .menü-kartı,
 .maç-sonu-kartı {
   zoom: var(--arayüz-ölçeği, 1);
@@ -98,12 +108,12 @@ kbd {
   display: inline-block;
   min-width: 1.6em;
   padding: 1px 6px;
-  border: 1px solid var(--panel-kenar);
-  border-bottom-width: 2px;
-  border-radius: 5px;
-  background: #fff;
+  border: 0;
+  border-radius: 2px;
+  background: var(--birincil);
+  color: var(--kâğıt-açık);
   font:
-    600 0.78rem/1.4 ui-monospace,
+    700 0.72rem/1.4 ui-monospace,
     "Cascadia Mono",
     Consolas,
     monospace;
@@ -155,7 +165,7 @@ kbd {
   align-items: center;
   gap: 5px;
   font-weight: 700;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
 .sayaç .değer {
@@ -180,18 +190,21 @@ kbd {
   gap: 6px;
   padding: 4px 10px;
   border: 1px solid var(--panel-kenar);
-  border-radius: 8px;
-  background: #fff3c4;
+  border-radius: 3px;
+  background: var(--vurgu);
+  border-color: #7a2116;
+  color: var(--kâğıt-açık);
   font-size: 0.85rem;
 }
 
 .boştakiler .değer {
   font-weight: 700;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
 .boştakiler.yok {
   background: transparent;
+  border-color: var(--panel-kenar);
   color: var(--yazı-soluk);
 }
 
@@ -205,7 +218,7 @@ kbd {
   gap: 8px;
   min-width: 260px;
   max-width: min(calc(100vw - 24px), 560px);
-  padding: 10px 14px;
+  padding: 10px 40px 10px 14px;
   user-select: none;
 }
 
@@ -248,10 +261,10 @@ kbd {
   gap: 4px;
   padding: 2px 8px;
   border-radius: 999px;
-  background: rgb(154 115 80 / 0.12);
+  background: rgb(140 110 70 / 0.16);
   font-size: 0.85rem;
   font-weight: 600;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
 .üret-düğmesi {
@@ -260,8 +273,8 @@ kbd {
   gap: 8px;
   padding: 6px 10px;
   border: 1px solid var(--panel-kenar);
-  border-radius: 9px;
-  background: #fff;
+  border-radius: 3px;
+  background: var(--düğme);
   font-weight: 600;
 }
 
@@ -277,7 +290,7 @@ kbd {
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
   color: var(--yazı-soluk);
 }
 
@@ -291,22 +304,111 @@ kbd {
   align-items: center;
   gap: 2px;
   font-weight: 600;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
   color: var(--yazı-soluk);
 }
 
-.kurma-satırı {
-  flex-wrap: wrap;
+/* Kurma menüsü: her grup bir satır, solda eğik kırmızı grup adı. */
+.kurma-menüsü {
+  display: grid;
   gap: 6px;
   padding-top: 8px;
-  border-top: 1px solid var(--panel-kenar);
+  border-top: 1px solid var(--çizgi);
 }
 
-.kurma-satırı .üret-düğmesi {
+.kurma-grubu {
+  display: grid;
+  grid-template-columns: 5.2em minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
+}
+
+.kurma-grubu /* Köy takası: her kaynak bir satır, sat ve al düğmeleri yan yana. */
+.takas-tablosu {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.takas-tablosu th {
+  padding: 0 6px 3px;
+  text-align: left;
+  font-size: 0.85rem;
+  font-style: italic;
+  color: var(--vurgu);
+}
+
+.takas-tablosu td {
+  padding: 3px 6px;
+}
+
+.takas-tablosu tr + tr td {
+  border-top: 1px dashed var(--çizgi);
+}
+
+.takas-kaynağı {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.takas-düğmesi {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 5.2em;
+  padding: 2px 8px;
+  border: 1px solid var(--panel-kenar);
+  border-radius: 3px;
+  background: var(--düğme);
+  font-weight: 700;
+}
+
+.takas-düğmesi.al {
+  background: var(--birincil);
+  border-color: var(--birincil);
+  color: var(--kâğıt-açık);
+}
+
+.takas-düğmesi.yetersiz {
+  opacity: 0.45;
+}
+
+.takas-düğmesi:hover {
+  border-color: var(--vurgu);
+}
+
+.satır-etiketi {
+  padding-top: 5px;
+  color: var(--vurgu);
+  font-style: italic;
+  font-size: 0.9rem;
+}
+
+.kurma-düğmeleri {
+  display: flex;
+  flex-wrap: wrap;
   gap: 5px;
-  padding: 4px 8px;
-  font-size: 0.88rem;
+}
+
+.kurma-düğmeleri .üret-düğmesi {
+  gap: 5px;
+  padding: 3px 7px;
+  font-size: 0.9rem;
   white-space: nowrap;
+}
+
+.üret-düğmesi.kilitli {
+  opacity: 0.5;
+  cursor: default;
+  border-style: dashed;
+  background: transparent;
+}
+
+.kilit-çağı {
+  font-size: 0.78rem;
+  font-style: italic;
+  color: var(--yazı-soluk);
 }
 
 .satır-etiketi {
@@ -332,7 +434,7 @@ kbd {
 .yüzde {
   min-width: 3em;
   font-weight: 700;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
 .iptal-düğmesi:hover {
@@ -354,7 +456,7 @@ kbd {
 
 .kuyruk li.boş {
   border: 1px dashed var(--panel-kenar);
-  border-radius: 7px;
+  border-radius: 3px;
 }
 
 .kuyruk-öğesi {
@@ -366,8 +468,8 @@ kbd {
   padding: 0;
   overflow: hidden;
   border: 1px solid var(--panel-kenar);
-  border-radius: 7px;
-  background: #fff;
+  border-radius: 3px;
+  background: var(--düğme);
 }
 
 .kuyruk-öğesi:hover {
@@ -455,14 +557,14 @@ kbd {
 .maç-sonu-düğmeleri button {
   padding: 8px 16px;
   border: 1px solid var(--panel-kenar);
-  border-radius: 8px;
-  background: #fffaf0;
+  border-radius: 3px;
+  background: var(--düğme);
   font-weight: 600;
 }
 
 #yeni-maç {
-  background: #245dac;
-  color: #fff;
+  background: var(--birincil);
+  color: var(--kâğıt-açık);
 }
 
 /* Maç başındaki zorluk seçimi: üç büyük düğme, son seçilen vurgulu. */
@@ -478,19 +580,19 @@ kbd {
   padding: 10px 14px;
   text-align: left;
   border: 1px solid var(--panel-kenar);
-  border-radius: 8px;
-  background: #fffaf0;
+  border-radius: 3px;
+  background: var(--düğme);
   cursor: pointer;
 }
 
 .zorluk-düğmeleri button:hover,
 .zorluk-düğmeleri button:focus-visible {
-  border-color: #245dac;
+  border-color: var(--birincil);
 }
 
 .zorluk-düğmeleri button.seçili {
-  border-color: #245dac;
-  box-shadow: inset 0 0 0 1px #245dac;
+  border-color: var(--birincil);
+  box-shadow: inset 0 0 0 1px var(--birincil);
 }
 
 .zorluk-düğmeleri span {
@@ -670,8 +772,8 @@ kbd {
 .mobil-eylemler button {
   padding: 3px 8px;
   border: 1px solid var(--panel-kenar);
-  border-radius: 8px;
-  background: #fffaf0;
+  border-radius: 3px;
+  background: var(--kâğıt);
   box-shadow: var(--gölge);
   font-size: 0.875rem;
   line-height: 1.12;
@@ -682,8 +784,8 @@ kbd {
 }
 
 .mobil-eylemler button[aria-pressed="true"] {
-  background: #245dac;
-  color: #fff;
+  background: var(--birincil);
+  color: var(--kâğıt-açık);
 }
 
 /* Yerleştirilen binanın yanında duran kur ve vazgeç düğmeleri; yeri koddan gelir. */
@@ -710,7 +812,7 @@ kbd {
   border: 2px solid #fff;
   border-radius: 50%;
   box-shadow: var(--gölge);
-  color: #fff;
+  color: var(--kâğıt-açık);
   font-size: 1.5rem;
   font-weight: 700;
   line-height: 1;
@@ -749,15 +851,15 @@ kbd {
 .otomatik-ek .anahtar-durumu {
   margin-left: 6px;
   padding: 0 6px;
-  border-radius: 8px;
-  background: #d8d2c4;
+  border-radius: 3px;
+  background: #d9c7a0;
   font-size: 0.75rem;
   font-weight: 700;
 }
 
 .otomatik-ek[aria-pressed="true"] .anahtar-durumu {
   background: #2f8a3c;
-  color: #fff;
+  color: var(--kâğıt-açık);
 }
 
 .ses-başlığı {
@@ -769,15 +871,15 @@ kbd {
 .ses-başlığı button {
   font-size: 0.85rem;
   border: 1px solid var(--panel-kenar);
-  border-radius: 8px;
+  border-radius: 3px;
   padding: 3px 10px;
-  background: #fffaf0;
+  background: var(--düğme);
 }
 
 .ses-başlığı button[aria-pressed="true"] {
   background: #b8392d;
   border-color: #b8392d;
-  color: #fff;
+  color: var(--kâğıt-açık);
 }
 
 .ses-ayarları label {
@@ -797,8 +899,8 @@ kbd {
   place-items: center;
   padding: 4px;
   border: 1px solid var(--panel-kenar);
-  border-radius: 8px;
-  background: #fffaf0;
+  border-radius: 3px;
+  background: var(--düğme);
 }
 
 .menü-düğmesi .simge {
@@ -808,7 +910,8 @@ kbd {
 }
 
 /* Maç başlamadan oyunun panelleri gizlenir; menünün arkasında yalnızca harita görünür. */
-.ana-menüde :is(.üst-şerit, .küçük-harita, .seçim-paneli, .mobil-kontroller, .uyarı) {
+.ana-menüde
+  :is(.üst-şerit, .küçük-harita, .seçim-paneli, .mobil-kontroller, .uyarı, .panel-düğmesi) {
   visibility: hidden;
 }
 
@@ -883,21 +986,21 @@ kbd {
 .harita-seçimi button {
   padding: 9px 16px;
   border: 1px solid var(--panel-kenar);
-  border-radius: 8px;
-  background: #fffaf0;
+  border-radius: 3px;
+  background: var(--düğme);
   font-weight: 600;
 }
 
 .menü-listesi button:hover,
 .menü-alt-düğmeler button:hover,
 .harita-seçimi button:hover {
-  border-color: #245dac;
+  border-color: var(--birincil);
 }
 
 .menü button.birincil {
-  background: #245dac;
-  border-color: #245dac;
-  color: #fff;
+  background: var(--birincil);
+  border-color: var(--birincil);
+  color: var(--kâğıt-açık);
 }
 
 .menü-alt-düğmeler {
@@ -927,17 +1030,17 @@ kbd {
   width: 9em;
   padding: 7px 9px;
   border: 1px solid var(--panel-kenar);
-  border-radius: 8px;
-  background: #fff;
+  border-radius: 3px;
+  background: var(--düğme);
   font: inherit;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
 .ayar-grubu {
   display: grid;
   gap: 6px;
   padding-top: 10px;
-  border-top: 1px solid var(--panel-kenar);
+  border-top: 1px solid var(--çizgi);
 }
 
 .ayar-satırı {
@@ -968,15 +1071,15 @@ label.ayar-satırı input[type="range"] {
 .seçenekler button {
   padding: 4px 10px;
   border: 1px solid var(--panel-kenar);
-  border-radius: 8px;
-  background: #fffaf0;
+  border-radius: 3px;
+  background: var(--düğme);
   font-size: 0.85rem;
 }
 
 .seçenekler button[aria-pressed="true"] {
-  background: #245dac;
-  border-color: #245dac;
-  color: #fff;
+  background: var(--birincil);
+  border-color: var(--birincil);
+  color: var(--kâğıt-açık);
 }
 
 .kısayollar {
@@ -999,9 +1102,117 @@ label.ayar-satırı input[type="range"] {
 .nasıl-fare,
 .mobil-rehber {
   padding-top: 10px;
-  border-top: 1px solid var(--panel-kenar);
+  border-top: 1px solid var(--çizgi);
 }
 
 .mobil-rehber p {
   margin-top: 6px;
+}
+
+/* Panel küçültme düğmeleri: seçim panelinin sağ üst köşesinde ve küçük haritanın köşesinde. */
+.panel-düğmesi {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--panel-kenar);
+  border-radius: 3px;
+  background: var(--kâğıt);
+  font-weight: 800;
+  line-height: 1;
+}
+
+.panel-düğmesi::before {
+  content: "\2212";
+}
+
+.panel-düğmesi.kapalı::before {
+  content: "+";
+}
+
+.panel-düğmesi:hover {
+  border-color: var(--vurgu);
+}
+
+.panel-düğmesi-seçim {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+}
+
+.panel-düğmesi-harita {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+}
+
+/* Harita gizliyken düğme haritanın yerinde, gölgeli bir parşömen kare olarak kalır. */
+.panel-düğmesi-harita.kapalı {
+  top: 12px;
+  right: 12px;
+  width: 34px;
+  height: 34px;
+  box-shadow: var(--gölge);
+}
+
+.küçük-harita.küçültülmüş {
+  display: none;
+}
+
+.seçim-paneli.küçültülmüş > :not(:first-child, .panel-düğmesi) {
+  display: none;
+}
+
+.dokunmatik .panel-düğmesi {
+  min-width: 32px;
+  min-height: 32px;
+}
+
+.dokunmatik .panel-düğmesi-harita {
+  top: calc(var(--mobil-üst) + 2px);
+  right: calc(var(--mobil-sağ) + 2px);
+}
+
+.dokunmatik .panel-düğmesi-harita.kapalı {
+  top: var(--mobil-üst);
+  right: var(--mobil-sağ);
+}
+
+.dokunmatik .seçim-paneli {
+  padding-right: 46px;
+}
+
+/* Telefonda üst şerit kısa kalsın: oyunun adı gizlenir, menü düğmesi biraz küçülür. */
+.dokunmatik .oyun-adı {
+  display: none;
+}
+
+.dokunmatik .menü-düğmesi {
+  min-width: 38px;
+  min-height: 38px;
+}
+
+.dokunmatik .boştakiler {
+  min-height: 34px;
+  padding: 2px 8px;
+}
+
+/* Telefonda bina grupları alt alta: grup adı üstte, düğmeler altında. */
+.dokunmatik .kurma-grubu {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3px;
+}
+
+.dokunmatik .kurma-grubu .satır-etiketi {
+  padding-top: 0;
+}
+
+.dokunmatik .kurma-düğmeleri .üret-düğmesi {
+  min-height: 40px;
+}
+
+.seçim-paneli.küçültülmüş .panel-düğmesi-seçim {
+  top: 50%;
+  transform: translateY(-50%);
 }

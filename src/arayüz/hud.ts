@@ -40,6 +40,7 @@ import { alışBedeli, satışGeliri, TAKAS_MİKTARI, takasYaparMı } from "../k
 import type { Seçim } from "../girdi/seçimDenetleyici";
 import type { Oyun } from "../oyun/oyun";
 import type { Zorluk } from "../yapayZekâ/zorluk";
+import { PanelDüğmesi } from "./panelGizleme";
 import type { Çevirmen, MetinAnahtarı } from "./çeviri";
 import {
   BİNA_SİMGELERİ,
@@ -89,6 +90,14 @@ export const KURMA_TUŞLARI: Record<BinaTürü, { kod: string; yazı: string }> 
   gözcüKulesi: { kod: "KeyY", yazı: "Y" },
   kale: { kod: "KeyU", yazı: "U" },
 };
+
+/** Kurma menüsünün grupları; her bina tam bir gruptadır (testi var). */
+export const KURMA_GRUPLARI: readonly [KurmaGrubu, readonly BinaTürü[]][] = [
+  ["ekonomi", ["çadır", "ambar", "oba", "tarla", "değirmen", "demirci"]],
+  ["askerî", ["kışla", "atışAlanı", "ahır"]],
+  ["savunma", ["gözcüKulesi", "kale"]],
+];
+type KurmaGrubu = "ekonomi" | "askerî" | "savunma";
 
 /** Seçili binada sıradaki birimleri üreten tuşlar: ilk birim K, ikinci L. */
 export const ÜRETİM_TUŞLARI = [
@@ -164,6 +173,7 @@ export class Hud {
   private sonÇağ: Çağ = 0;
   /** Panelin içeriği en son ne zaman denetlendi; seçim değişmedikçe saniyede 10 kez yeter. */
   private sonPanelDenetimi = 0;
+  private readonly küçültme: PanelDüğmesi;
   private sonSeçimİzi: {
     bina: Bina | null;
     kaynak: KaroKonumu | null;
@@ -180,6 +190,12 @@ export class Hud {
     private readonly eylemler: HudEylemleri,
   ) {
     this.panel = öğe("seçim-paneli");
+    // Panel küçültülünce yalnızca başlığı görünür; düğme her yeniden kurulumda sona eklenir.
+    this.küçültme = new PanelDüğmesi("seçim", this.panel, çevirmen, {
+      gizle: "panel.küçült",
+      göster: "panel.aç",
+    });
+    this.küçültme.değişince = () => this.panelBoyunuYaz();
     this.uyarı = öğe("uyarı");
     this.boştakiDüğmesi = öğe("boştakiler") as HTMLButtonElement;
     this.boştakiDüğmesi.addEventListener("click", () => eylemler.boştakiniSeç());
@@ -350,10 +366,15 @@ export class Hud {
       this.sonİlerleme = -1;
       this.panel.replaceChildren(
         ...(yerleştirilen ? this.yerleştirmePaneli(yerleştirilen) : this.panelİçeriği(seçim)),
+        this.küçültme.düğme,
       );
-      // Uyarı yazısı panelin hemen üstünde durur; panel uzayınca o da yukarı kayar.
-      document.documentElement.style.setProperty("--panel-boyu", `${this.panel.offsetHeight}px`);
+      this.panelBoyunuYaz();
     }
+  }
+
+  /** Uyarı yazısı panelin hemen üstünde durur; panel uzayınca o da yukarı kayar. */
+  private panelBoyunuYaz(): void {
+    document.documentElement.style.setProperty("--panel-boyu", `${this.panel.offsetHeight}px`);
   }
 
   /** İlerleme çubuğu her karede akar; paneli yeniden kurmaya gerek yok. */
@@ -646,24 +667,42 @@ export class Hud {
     ];
   }
 
-  /** Köylü seçiliyken görünen kurma düğmeleri. */
+  /**
+   * Köylü seçiliyken görünen kurma menüsü: binalar ekonomi, askerî ve savunma
+   * diye gruplanır. Henüz açılmamış binalar soluk görünür ve açılacağı çağı yazar.
+   */
   private kurmaSatırı(): HTMLElement {
-    const satır = yap("div", "panel-satır kurma-satırı");
-    satır.append(yap("span", "satır-etiketi", this.çevirmen.metin("kur.başlık")));
-    for (const tür of KURULABİLİR_BİNALAR) {
-      if (!this.oyun.binaAçıkMı(tür, 0)) continue;
-      const bilgi = BİNA_BİLGİSİ[tür];
-      const düğme = yap("button", "üret-düğmesi") as HTMLButtonElement;
-      düğme.type = "button";
-      düğme.title = this.çevirmen.metin(`binaAçıklaması.${tür}`);
-      düğme.classList.toggle("yetersiz", !this.karşılarMı(bilgi.maliyet));
-      düğme.innerHTML = BİNA_SİMGELERİ[tür];
-      düğme.append(yap("span", "üret-adı", this.çevirmen.metin(`bina.${tür}`)));
-      düğme.append(this.bedel(bilgi.maliyet), yap("kbd", "", KURMA_TUŞLARI[tür].yazı));
-      düğme.addEventListener("click", () => this.eylemler.yerleştirmeyeBaşla(tür));
-      satır.append(düğme);
+    const menü = yap("div", "kurma-menüsü");
+    for (const [grup, türler] of KURMA_GRUPLARI) {
+      const satır = yap("div", "kurma-grubu");
+      satır.append(yap("span", "satır-etiketi", this.çevirmen.metin(`kur.${grup}`)));
+      const düğmeler = yap("div", "kurma-düğmeleri");
+      for (const tür of türler) {
+        const bilgi = BİNA_BİLGİSİ[tür];
+        const açık = this.oyun.binaAçıkMı(tür, 0);
+        const düğme = yap("button", "üret-düğmesi") as HTMLButtonElement;
+        düğme.type = "button";
+        düğme.innerHTML = BİNA_SİMGELERİ[tür];
+        düğme.append(yap("span", "üret-adı", this.çevirmen.metin(`bina.${tür}`)));
+        if (açık) {
+          düğme.title = this.çevirmen.metin(`binaAçıklaması.${tür}`);
+          düğme.classList.toggle("yetersiz", !this.karşılarMı(bilgi.maliyet));
+          düğme.append(this.bedel(bilgi.maliyet));
+          düğme.addEventListener("click", () => this.eylemler.yerleştirmeyeBaşla(tür));
+        } else {
+          const çağ = this.çağAdı(bilgi.çağ);
+          düğme.classList.add("kilitli");
+          düğme.disabled = true;
+          düğme.title = this.çevirmen.metin("kur.kilitli", { çağ });
+          düğme.append(yap("span", "kilit-çağı", çağ));
+        }
+        düğme.append(yap("kbd", "", KURMA_TUŞLARI[tür].yazı));
+        düğmeler.append(düğme);
+      }
+      satır.append(düğmeler);
+      menü.append(satır);
     }
-    return satır;
+    return menü;
   }
 
   /** Bir bedelin simgeli yazımı: her cins kendi simgesiyle. */
@@ -970,40 +1009,68 @@ export class Hud {
     if (!takasYaparMı(k, 0)) return [];
     const m = (anahtar: MetinAnahtarı, değişkenler?: Record<string, string | number>) =>
       this.çevirmen.metin(anahtar, değişkenler);
-    const düğmeler = yap("div", "panel-satır iş-düğmeleri");
+    // Her kaynak bir satır: satınca gelen ve alınca ödenen altın yan yana.
+    const tablo = yap("table", "takas-tablosu");
+    const baş = yap("tr");
+    baş.append(
+      yap("th", "", m("takas.kaynak")),
+      yap("th", "", m("takas.sat")),
+      yap("th", "", m("takas.al")),
+    );
+    tablo.append(baş);
     for (const cins of TAKAS_CİNSLERİ) {
       const kaynak = m(`kaynakAdı.${cins}`);
       const gelir = satışGeliri(k, 0, cins);
-      düğmeler.append(
-        this.işDüğmesi(
-          KAYNAK_SİMGELERİ[cins],
-          m("köy.sat", { altın: gelir }),
-          { [cins]: TAKAS_MİKTARI },
+      const bedel = alışBedeli(k, cins);
+      const satır = yap("tr");
+      const ad = yap("td", "takas-kaynağı");
+      ad.innerHTML = KAYNAK_SİMGELERİ[cins];
+      ad.append(m(`kaynak.${cins}`));
+      satır.append(
+        ad,
+        this.takasHücresi(
+          `+${gelir}`,
+          this.karşılarMı({ [cins]: TAKAS_MİKTARI }),
           m("köy.satİpucu", { kaynak, altın: gelir }),
-          null,
           () => this.eylemler.takasYap(k, cins, "sat"),
         ),
-      );
-    }
-    for (const cins of TAKAS_CİNSLERİ) {
-      const bedel = alışBedeli(k, cins);
-      düğmeler.append(
-        this.işDüğmesi(
-          KAYNAK_SİMGELERİ[cins],
-          m("köy.al"),
-          { altın: bedel },
-          m("köy.alİpucu", { kaynak: m(`kaynakAdı.${cins}`), altın: bedel }),
-          null,
+        this.takasHücresi(
+          `\u2212${bedel}`,
+          this.karşılarMı({ altın: bedel }),
+          m("köy.alİpucu", { kaynak, altın: bedel }),
           () => this.eylemler.takasYap(k, cins, "al"),
+          "al",
         ),
       );
+      tablo.append(satır);
     }
     const kervan = this.kervanSayısı(k);
     const not =
       kervan > 0
         ? yap("p", "panel-not", m("köy.kervanSayısı", { adet: kervan }))
         : yap("p", "panel-not", m("köy.kervanNotu"));
-    return [yap("p", "panel-not", m("köy.takas")), düğmeler, not];
+    return [yap("p", "panel-not", m("köy.takas")), tablo, not];
+  }
+
+  /** Takas tablosunun bir düğmesi: altın simgesi ve miktar; kaynak yetmezse soluk. */
+  private takasHücresi(
+    yazı: string,
+    yeter: boolean,
+    ipucu: string,
+    eylem: () => void,
+    sınıf = "",
+  ): HTMLElement {
+    const hücre = yap("td");
+    const düğme = yap("button", `takas-düğmesi ${sınıf}`) as HTMLButtonElement;
+    düğme.type = "button";
+    düğme.title = ipucu;
+    düğme.setAttribute("aria-label", ipucu);
+    düğme.classList.toggle("yetersiz", !yeter);
+    düğme.innerHTML = KAYNAK_SİMGELERİ.altın;
+    düğme.append(yazı);
+    düğme.addEventListener("click", eylem);
+    hücre.append(düğme);
+    return hücre;
   }
 
   /** Takas düğmelerinin görünüşü: fiyatlar ve hangisine kaynak yettiği. */

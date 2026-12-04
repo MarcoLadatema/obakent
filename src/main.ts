@@ -1,10 +1,20 @@
 import { Vector3 } from "three";
+// Arayüz yazı tipi: Alegreya (SIL OFL), yalnızca Latin ve Türkçeyi kapsayan alt kümeler.
+import "@fontsource/alegreya/latin-500.css";
+import "@fontsource/alegreya/latin-ext-500.css";
+import "@fontsource/alegreya/latin-700.css";
+import "@fontsource/alegreya/latin-ext-700.css";
+import "@fontsource/alegreya/latin-800.css";
+import "@fontsource/alegreya/latin-ext-800.css";
+import "@fontsource/alegreya/latin-700-italic.css";
+import "@fontsource/alegreya/latin-ext-700-italic.css";
 import "./stil.css";
 import { Çevirmen, dilBelirle } from "./arayüz/çeviri";
 import { Hud, KURMA_TUŞLARI, type HudEylemleri } from "./arayüz/hud";
 import { KüçükHarita } from "./arayüz/küçükHarita";
 import { MobilKontroller } from "./arayüz/mobilKontroller";
 import { AyarlarPaneli } from "./arayüz/ayarlarPaneli";
+import { PanelDüğmesi } from "./arayüz/panelGizleme";
 import { açılışKararı, Menü, yenilenenSayfayıAyarla } from "./arayüz/menü";
 import { SesAyarlarıPaneli } from "./arayüz/sesAyarları";
 import { BİNA_BİLGİSİ, KURULABİLİR_BİNALAR, type Bina } from "./binalar/bina";
@@ -311,6 +321,18 @@ async function başlat(): Promise<void> {
     kamerayıTaşı: (x, z) => kameraDenetleyici.noktayaOdakla(x, z),
     komutVer: (x, z) => seçim.komutVer(x, z),
   });
+
+  // Küçük haritanın köşesindeki düğme haritayı gizler; gizliyken yerinde yalnızca düğme kalır.
+  const haritaDüğmesi = new PanelDüğmesi(
+    "harita",
+    document.getElementById("küçük-harita")!,
+    çevirmen,
+    {
+      gizle: "harita.gizle",
+      göster: "harita.göster",
+    },
+  );
+  document.body.append(haritaDüğmesi.düğme);
 
   // Sağ tık oyunun komutudur; tarayıcının menüsü panellerin üstünde de açılmaz.
   document.addEventListener("contextmenu", (o) => o.preventDefault());

@@ -408,6 +408,16 @@ Oyun kendi deposunda yaşar. Kişisel site (`MarcoLadatema.github.io`) yalnızca
 - **Ayarlar:** ses (efekt, müzik, ortam, sesi kapat), gölgeler (açık, kapalı), arayüz boyutu (küçük, olağan, büyük, çok büyük; oyun tuvali değişmez), kamera kaydırma hızı (%50 ile %200, klavye ve ekran kenarı için), dil (Türkçe, English). Her değişiklik hemen uygulanır ve tarayıcıda saklanır. Dil, maç başlamadıysa sayfa yenilenerek hemen değişir; maç sürüyorsa bir sonraki maçta değişir. Adresteki `?dil=` parametresi saklanan dilden önce gelir; dil değişince adres de güncellenir.
 - **Nasıl oynanır:** amaç, bölgeler ve köyler hakkında kısa bilgi, fare ve klavye kısayolları; dokunmatik cihazda kısayollar yerine dokunma rehberi görünür. Eski sağ alttaki Kontroller paneli kaldırıldı.
 
+## Arayüz görünümü (8b)
+
+Üç taslak arasından (sade modern, ahşap ve deri, parşömen) parşömen seçildi.
+
+- **Görünüm:** paneller kenarları kararmış kâğıt gibidir; yazı mürekkep rengi, vurgu kırmızı mühür rengidir. Seçili ve ana düğmeler koyu mürekkep zeminli, açık yazılıdır. Köşeler keskine yakındır (3 ile 4 piksel). Yazı tipi Alegreya'dır; sayaçlarda rakamlar düz ve eşit genişliktedir.
+- **Bina menüsü:** köylü seçiliyken binalar üç grupta durur: Ekonomi (çadır, ambar, oba, tarla, değirmen, demirci), Askerî (kışla, atış alanı, ahır), Savunma (gözcü kulesi, kale). Henüz açılmamış bina soluk, kesik kenarlı görünür ve açılacağı çağı yazar; tıklanmaz. Telefonda grup adı düğmelerin üstündedir.
+- **Takas:** köy panelindeki takas bir tablodur: her kaynak bir satır, yanında "100 sat" ile gelecek altın ve "100 al" ile ödenecek altın.
+- **Gizlenebilir paneller:** seçim panelinin ve küçük haritanın köşesindeki düğme paneli küçültür. Küçültülen seçim paneli yalnızca başlığını gösterir; küçük harita kapanır ve yerinde açma düğmesi kalır (kapalıyken çizilmez). Tercih tarayıcıda saklanır.
+- **Telefon:** üst şeritte oyunun adı gizlenir, menü ve Boşta düğmeleri biraz küçülür.
+
 ## Fazlar
 
 | Faz       | Kapsam                                                                  | Durum |
@@ -430,5 +440,5 @@ Oyun kendi deposunda yaşar. Kişisel site (`MarcoLadatema.github.io`) yalnızca
 | 7d-3      | Tarlada ekim aşaması, tarlanın içinde çalışan köylü                     | ✅    |
 | 7c        | Ses efektleri ve müzik                                                  | ✅    |
 | 8a        | Menüler: ana menü, duraklatma (Esc), ayarlar menüsü                     | ✅    |
-| 8b        | Oyun içi arayüzün yeniden tasarımı, gizlenebilir paneller (önce taslak) |       |
+| 8b        | Oyun içi arayüzün yeniden tasarımı, gizlenebilir paneller (önce taslak) | ✅    |
 | 8c        | Sitedeki "Oyna" düğmesi ve çerçeve sayfası                              |       |

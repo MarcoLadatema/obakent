@@ -15,3 +15,12 @@ describe("Arayüz metinleri", () => {
     expect(Object.keys(en).sort()).toEqual(Object.keys(tr).sort());
   });
 });
+
+describe("Kurma menüsü", () => {
+  it("kurulabilir her bina tam bir gruptadır", async () => {
+    const { KURMA_GRUPLARI } = await import("../src/arayüz/hud");
+    const { KURULABİLİR_BİNALAR } = await import("../src/binalar/bina");
+    const gruptakiler = KURMA_GRUPLARI.flatMap(([, türler]) => türler);
+    expect([...gruptakiler].sort()).toEqual([...KURULABİLİR_BİNALAR].sort());
+  });
+});
