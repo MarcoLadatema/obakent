@@ -13,7 +13,7 @@ const DÖNÜŞ_HIZI = 1.8;
  * uzaklaştıkça odak içeri çekilir, ekranın çoğu oynanabilir alanda kalır ve
  * kamera dış kuşağa fazla bakamaz.
  */
-const KENAR_ORANI = 0.4;
+const KENAR_ORANI = 0.32;
 
 /**
  * Tepeden bakan RTS kamerası.
