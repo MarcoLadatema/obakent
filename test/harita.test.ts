@@ -40,3 +40,22 @@ describe("haritaÜret", () => {
     }
   });
 });
+
+describe("Basamaklı zeminde bina", () => {
+  it("bina alanın en yüksek karosuna oturur; tarlada yürüyen de oraya basar", async () => {
+    const { Harita } = await import("../src/dünya/harita");
+    const harita = new Harita(10, 10, 0);
+    harita.yükseklikler[harita.indeks(3, 3)] = 0.16;
+    harita.yükseklikler[harita.indeks(2, 2)] = -0.03;
+    expect(harita.alanınEnYükseği(2, 2, 2)).toBeCloseTo(0.16);
+    expect(harita.alanınEnAlçağı(2, 2, 2)).toBeCloseTo(-0.03);
+    // Bina yokken her karo kendi yüksekliğindedir.
+    expect(harita.zeminYüksekliği(2.5, 2.5)).toBeCloseTo(-0.03);
+    harita.binaYerleştir(7, 2, 2, 2, true);
+    expect(harita.zeminYüksekliği(2.5, 2.5)).toBeCloseTo(0.16);
+    expect(harita.zeminYüksekliği(3.5, 2.5)).toBeCloseTo(0.16);
+    // Bina kalkınca zemin eski hâline döner.
+    harita.binaKaldır(7);
+    expect(harita.zeminYüksekliği(2.5, 2.5)).toBeCloseTo(-0.03);
+  });
+});

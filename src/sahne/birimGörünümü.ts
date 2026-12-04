@@ -1,3 +1,4 @@
+import { halkaZemini } from "./halkaZemini";
 import {
   BoxGeometry,
   Frustum,
@@ -253,8 +254,14 @@ export class BirimGörünümü {
         birim.can < enYüksek && (seçili || oyunZamanı - birim.sonHasar < ÇUBUK_GÖRÜNME_SÜRESİ);
       model.çubuk.grup.visible = çubukGörünür || (seçili && birim.tür !== "köylü");
       if (model.çubuk.grup.visible) model.çubuk.ayarla(birim.can / enYüksek);
-      // Halka zıplamaz; hep zeminde kalır.
-      model.halka.position.y = 0.02 - sallanma;
+      // Halka zıplamaz; hep zeminde kalır. Basamak kenarında yandaki yüksek
+      // karonun içine gömülmesin diye altındaki en yüksek zemine oturur.
+      const halkaY =
+        halkaZemini(this.harita, birim.x, birim.z, 0.37 * TÜR_ÖLÇÜLERİ[birim.tür].halka) -
+        model.y -
+        sallanma;
+      model.halka.position.y = halkaY + 0.02;
+      if (model.takımHalkası) model.takımHalkası.position.y = halkaY + 0.015;
 
       const aşama = birim.görev?.aşama;
       const vuruyor = aşama === "vuruyor";

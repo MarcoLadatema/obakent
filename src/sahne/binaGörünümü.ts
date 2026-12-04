@@ -1,3 +1,4 @@
+import { halkaZemini } from "./halkaZemini";
 import {
   BoxGeometry,
   ConeGeometry,
@@ -64,6 +65,10 @@ const ahşap = malzeme("#8a5a3b");
 const koyuAhşap = malzeme("#5e3b26");
 const tahta = malzeme("#b07a4f");
 const toprak = malzeme("#c9a46a");
+/** Basamaklı zeminde binanın altındaki kaide: sıkıştırılmış toprak rengi. */
+const kaideMalzemesi = malzeme("#9a7a4e");
+/** Birim boyda kaide kutusu; üst yüzü y = 0'da, aşağı doğru uzar. Binaya göre ölçeklenir. */
+const kaideGeometrisi = new BoxGeometry(1, 1, 1).translate(0, -0.5, 0);
 const sürülmüşToprak = malzeme("#8f6a42");
 const ekin = malzeme("#d9b44a");
 const taşDuvar = malzeme("#a3a3ad");
@@ -593,6 +598,8 @@ interface BinaModeli {
   ekin: Group | null;
   pervane: Group | null;
   temel: Group;
+  /** Bina en yüksek karoya oturur; alçak kalan karoların üstünü bu kaide doldurur. */
+  kaide: Mesh;
   halka: Mesh;
   toplanmaBayrağı: Group;
   çubuk: CanÇubuğu;
@@ -817,7 +824,17 @@ export class BinaGörünümü {
   private modelAl(bina: Bina, dönem: Dönem): BinaModeli {
     const model = this.havuz.get(havuzAnahtarı(bina, dönem))?.pop() ?? this.modelKur(bina, dönem);
     const { x, z } = bina.merkez;
-    model.yer.set(x, this.harita.zeminYüksekliği(x, z), z);
+    // Bina alanın en yüksek karosuna oturur; altındaki en alçak karoya kadar kaide iner.
+    const üst = this.harita.alanınEnYükseği(bina.x, bina.z, bina.boyut);
+    const derinlik = üst - this.harita.alanınEnAlçağı(bina.x, bina.z, bina.boyut);
+    model.kaide.visible = derinlik > 0.001;
+    // Üst yüzü zeminin biraz altında kalır ki temelin toprağıyla çakışıp titremesin.
+    model.kaide.scale.set(bina.boyut, derinlik + 0.02, bina.boyut);
+    model.kaide.position.y = -0.004;
+    model.yer.set(x, üst, z);
+    // Halka binanın dışına taşar; çevredeki yüksek karolara gömülmesin.
+    const halkaÜstü = halkaZemini(this.harita, x, z, bina.boyut * 0.57 + 0.14) - üst;
+    model.halka.position.y = Math.max(0.08, halkaÜstü + 0.04);
     model.kök.position.copy(model.yer);
     model.kök.rotation.y = binaYönü(this.harita, bina.merkez);
     model.kök.visible = true;
@@ -835,6 +852,7 @@ export class BinaGörünümü {
       pervane,
     } = binaGövdesiKur(bina.tür, bina.takım, dönem, binaÇeşidi(bina));
     const temel = temelKur(bina.boyut);
+    const kaide = parça(kaideGeometrisi, kaideMalzemesi, false);
     const halka = new Mesh(halkaGeometrisi(bina.boyut), seçimMalzemesi);
     halka.position.y = 0.08;
     halka.visible = false;
@@ -844,7 +862,7 @@ export class BinaGörünümü {
     çubuk.grup.position.y = modelParçaları("oba.0")
       ? new Box3().setFromObject(gövde).max.y + 0.35
       : ÇUBUK_YÜKSEKLİKLERİ[bina.tür];
-    kök.add(gövde, temel, halka, çubuk.grup);
+    kök.add(gövde, temel, kaide, halka, çubuk.grup);
     this.grup.add(kök);
 
     const toplanmaBayrağı = new Group();
@@ -862,6 +880,7 @@ export class BinaGörünümü {
       ekin,
       pervane,
       temel,
+      kaide,
       halka,
       toplanmaBayrağı,
       çubuk,

@@ -1,3 +1,4 @@
+import { halkaZemini } from "./halkaZemini";
 import {
   BoxGeometry,
   ConeGeometry,
@@ -105,7 +106,14 @@ export class HayvanGörünümü {
       model.kök.position.set(h.x, model.y + sallanma, h.z);
       model.kök.rotation.y = açıYaklaştır(model.kök.rotation.y, h.yön, dt * 10);
       model.halka.visible = seçili === h;
-      model.halka.position.y = 0.02 - sallanma;
+      if (model.halka.visible) {
+        // Basamak kenarında halka yandaki yüksek karoya gömülmesin.
+        model.halka.position.y =
+          halkaZemini(this.harita, h.x, h.z, 0.37 * model.halka.scale.x) -
+          model.y -
+          sallanma +
+          0.02;
+      }
 
       if (model.canlı) {
         // Otlarken arada başını eğip otlar, arada başını kaldırıp bakınır.

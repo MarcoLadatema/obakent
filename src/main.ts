@@ -98,7 +98,7 @@ async function başlat(): Promise<void> {
   const hayvanGörünümü = new HayvanGörünümü(harita);
   const geçitGörünümü = new GeçitGörünümü(harita);
   const köyGörünümü = new KöyGörünümü(harita, oyun.köyler);
-  const işaret = new HedefİşaretiGösterici();
+  const işaret = new HedefİşaretiGösterici(harita);
   // Tarayıcı sesi ilk dokunuştan önce başlatmaz; ses sistemi ilk tık ya da tuşta açılır.
   const ses = new SesSistemi();
   const sesiBaşlat = () => ses.başlat();

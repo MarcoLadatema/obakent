@@ -1,3 +1,4 @@
+import { halkaZemini } from "./halkaZemini";
 import { Mesh, MeshBasicMaterial, RingGeometry } from "three";
 import type { Harita, KaroKonumu } from "../dünya/harita";
 
@@ -18,7 +19,7 @@ export class KaynakHalkası {
     if (!kaynak) return;
     this.halka.position.set(
       kaynak.x + 0.5,
-      this.harita.yükseklik(kaynak.x, kaynak.z) + 0.03,
+      halkaZemini(this.harita, kaynak.x + 0.5, kaynak.z + 0.5, 0.58) + 0.03,
       kaynak.z + 0.5,
     );
   }
