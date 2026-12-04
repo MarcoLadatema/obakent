@@ -25,7 +25,7 @@ Yalnızca **CC0** ya da açıkça ticari ve türev kullanıma izin veren lisansl
 
 ## Seslerin hazırlanması
 
-Ses paketleri de depoya girmez; yalnızca hazırlanmış çıktıları girer: `src/ses/varlıklar/*.mp3` ve `süreler.json`. Hangi dosyanın hangi adla, nasıl kesilerek alınacağı `src/ses/sesListesi.ts` içindedir. Paketler tek bir klasörde şu alt klasörlere açılır, sonra komut çalıştırılır (ffmpeg gerekir):
+Ham ses paketleri `paketler/sesler`, `paketler/müzik` ve `paketler/ortam` altında arşiv olarak durur; oyun yalnızca hazırlanmış çıktıları kullanır: `src/ses/varlıklar/*.mp3` ve `süreler.json`. Hangi dosyanın hangi adla, nasıl kesilerek alınacağı `src/ses/sesListesi.ts` içindedir. Paketler tek bir klasörde şu alt klasörlere açılır, sonra komut çalıştırılır (ffmpeg gerekir):
 
 | Alt klasör      | İçerik                                                                            |
 | --------------- | --------------------------------------------------------------------------------- |
@@ -47,7 +47,7 @@ Her ses gerekiyorsa baştaki sessizliğinden ayıklanır, listedeki en uzun sür
 
 ## Modellerin hazırlanması
 
-Paketler depoya girmez; yalnızca hazırlanmış çıktıları girer: `src/sahne/varlıklar/modeller.glb`. Hangi dosyanın hangi adla, hangi boyda ve hangi animasyonlarla alınacağı `src/sahne/modelListesi.ts` içindedir. Paketler indirilip tek bir klasörde şu alt klasörlere açılır, sonra komut çalıştırılır:
+Ham model paketleri `paketler/modeller` altında arşiv olarak durur; oyun yalnızca hazırlanmış çıktıyı kullanır: `src/sahne/varlıklar/modeller.glb`. Hangi dosyanın hangi adla, hangi boyda ve hangi animasyonlarla alınacağı `src/sahne/modelListesi.ts` içindedir. Paketler indirilip tek bir klasörde şu alt klasörlere açılır, sonra komut çalıştırılır:
 
 | Alt klasör | İçerik                                                            |
 | ---------- | ----------------------------------------------------------------- |
