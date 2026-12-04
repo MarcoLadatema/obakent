@@ -151,7 +151,8 @@ export class YerleştirmeDenetleyici {
   }
 
   private basıldı(o: PointerEvent): void {
-    if (!this.tür || o.pointerType === "touch") return;
+    // Orta tuş kameraya kalır: yerleştirirken de harita sürüklenerek kaydırılır.
+    if (!this.tür || o.pointerType === "touch" || o.button === 1) return;
     o.stopImmediatePropagation();
     o.preventDefault();
     if (o.button === 2) {

@@ -1,4 +1,5 @@
 import { halkaZemini } from "./halkaZemini";
+import { alanınZeminRengi } from "./araziRengi";
 import {
   BoxGeometry,
   ConeGeometry,
@@ -65,8 +66,11 @@ const ahşap = malzeme("#8a5a3b");
 const koyuAhşap = malzeme("#5e3b26");
 const tahta = malzeme("#b07a4f");
 const toprak = malzeme("#c9a46a");
-/** Basamaklı zeminde binanın altındaki kaide: sıkıştırılmış toprak rengi. */
-const kaideMalzemesi = malzeme("#9a7a4e");
+/**
+ * Basamaklı zeminde binanın altındaki kaide. Rengi bina kurulurken altındaki
+ * baskın zeminden gelir (`alanınZeminRengi`); her modelin kendi kopyası vardır.
+ */
+const kaideMalzemesi = malzeme("#8ccf65");
 /** Birim boyda kaide kutusu; üst yüzü y = 0'da, aşağı doğru uzar. Binaya göre ölçeklenir. */
 const kaideGeometrisi = new BoxGeometry(1, 1, 1).translate(0, -0.5, 0);
 const sürülmüşToprak = malzeme("#8f6a42");
@@ -826,8 +830,13 @@ export class BinaGörünümü {
     const { x, z } = bina.merkez;
     // Bina alanın en yüksek karosuna oturur; altındaki en alçak karoya kadar kaide iner.
     const üst = this.harita.alanınEnYükseği(bina.x, bina.z, bina.boyut);
-    const derinlik = üst - this.harita.alanınEnAlçağı(bina.x, bina.z, bina.boyut);
+    const alçak = this.harita.alanınEnAlçağı(bina.x, bina.z, bina.boyut);
+    const derinlik = üst - alçak;
     model.kaide.visible = derinlik > 0.001;
+    if (model.kaide.visible) {
+      const renk = (model.kaide.material as MeshStandardMaterial).color;
+      alanınZeminRengi(this.harita, bina.x, bina.z, bina.boyut, alçak, renk);
+    }
     // Üst yüzü zeminin biraz altında kalır ki temelin toprağıyla çakışıp titremesin.
     model.kaide.scale.set(bina.boyut, derinlik + 0.02, bina.boyut);
     model.kaide.position.y = -0.004;
@@ -852,7 +861,7 @@ export class BinaGörünümü {
       pervane,
     } = binaGövdesiKur(bina.tür, bina.takım, dönem, binaÇeşidi(bina));
     const temel = temelKur(bina.boyut);
-    const kaide = parça(kaideGeometrisi, kaideMalzemesi, false);
+    const kaide = parça(kaideGeometrisi, kaideMalzemesi.clone(), false);
     const halka = new Mesh(halkaGeometrisi(bina.boyut), seçimMalzemesi);
     halka.position.y = 0.08;
     halka.visible = false;

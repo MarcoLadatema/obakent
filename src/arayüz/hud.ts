@@ -77,6 +77,8 @@ export interface HudEylemleri {
   otomatikEkDeğiştir(bina: Bina): void;
   /** Köye 100 kaynak satar ya da köyden alır. */
   takasYap(köy: Köy, cins: TakasCinsi, yön: "sat" | "al"): void;
+  /** Seçili askerler için saldırarak yürüme yerini seçme kipini açar. */
+  saldırarakYürü(): void;
 }
 
 /** Kurma menüsündeki kısayollar; harfin değil klavyedeki yerin karşılığıdır. */
@@ -120,6 +122,7 @@ const KISAYOLLAR: readonly [MetinAnahtarı | { sabit: string }, MetinAnahtarı][
   [{ sabit: "T" }, "eylem.çağAtla"],
   [{ sabit: "Delete" }, "eylem.temeliİptal"],
   [{ sabit: "M" }, "eylem.taşı"],
+  [{ sabit: "J" }, "eylem.saldırarakYürü"],
   [{ sabit: "H" }, "eylem.obaSeç"],
   [{ sabit: "." }, "eylem.boştaki"],
   ["tuş.esc", "eylem.menü"],
@@ -610,7 +613,21 @@ export class Hud {
       this.başlık(BİRİM_SİMGELERİ[birim.tür], this.çevirmen.metin(`birim.${birim.tür}`)),
       satır,
       yap("p", "panel-not", this.çevirmen.metin(`birimAçıklaması.${birim.tür}`)),
+      this.saldırıYürüyüşüDüğmesi(),
     ];
+  }
+
+  /** Askerler seçiliyken: bir yere yürü, yolda gördüğün düşmanla savaş. */
+  private saldırıYürüyüşüDüğmesi(): HTMLElement {
+    const düğme = yap("button", "üret-düğmesi saldırı-yürüyüşü-düğmesi") as HTMLButtonElement;
+    düğme.type = "button";
+    düğme.title = this.çevirmen.metin("birim.saldırarakYürüİpucu");
+    düğme.append(
+      yap("span", "üret-adı", this.çevirmen.metin("birim.saldırarakYürü")),
+      yap("kbd", "", "J"),
+    );
+    düğme.addEventListener("click", () => this.eylemler.saldırarakYürü());
+    return düğme;
   }
 
   /** Askerler (ve belki köylüler) birlikte seçili: türlere göre sayılar. */
@@ -632,6 +649,7 @@ export class Hud {
       this.başlık("", this.çevirmen.metin("birim.sayı", { adet: birimler.length })),
       satır,
     ];
+    if (birimler.some((b) => savaşçıMı(b.tür))) düğümler.push(this.saldırıYürüyüşüDüğmesi());
     if (birimler.some((b) => b.tür === "köylü")) düğümler.push(this.kurmaSatırı());
     return düğümler;
   }

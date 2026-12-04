@@ -21,7 +21,7 @@ import {
 } from "../binalar/kurma";
 import { köprüGüncelle, köprüKuranSayısı, köprüyeBaşlat } from "../binalar/köprüKurma";
 import type { Birim, BirimTürü, Takım } from "../birimler/birim";
-import { BİRİM_BİLGİSİ } from "../birimler/birimBilgisi";
+import { BİRİM_BİLGİSİ, savaşçıMı } from "../birimler/birimBilgisi";
 import { BirimYöneticisi } from "../birimler/birimYöneticisi";
 import { ÇAĞ_ATLAMA, sonrakiÇağ, type Çağ } from "../çağlar/çağ";
 import { GELİŞTİRME_BİLGİSİ, Gelişim, type GeliştirmeAdı } from "../çağlar/geliştirme";
@@ -46,9 +46,14 @@ import {
 } from "../ekonomi/toplama";
 import {
   binaAtışı,
+  birimMi,
   nöbetGüncelle,
   saldırıGüncelle,
   saldırıyaBaşlat,
+  saldırganlarıSay,
+  grubaSaldırt,
+  yardımÇağır,
+  enYakınTehdideGeç,
   type Saldıran,
   type SaldırıHedefi,
   type SavaşOrtamı,
@@ -823,14 +828,34 @@ export class Oyun
   /** Birimleri bir düşman birimine ya da binasına saldırtır; başlayan sayısını döndürür. */
   saldırtGönder(birimler: readonly Birim[], hedef: SaldırıHedefi): number {
     this.komutVerildi(birimler);
+    if (birimMi(hedef)) return grubaSaldırt(this, birimler, hedef);
     let başlayan = 0;
     for (const b of birimler) if (saldırıyaBaşlat(b, hedef)) başlayan++;
     return başlayan;
   }
 
-  /** Oyuncu komutu kaçışı bitirir: köylü artık verilen işi yapar. */
+  /**
+   * Askerleri bir yere saldırarak yürütür: yolda gördükleri düşmanla
+   * savaşır, sonra yola devam ederler. Köylüler seçimdeyse yalnızca yürür.
+   * Yürüyen birim sayısını döndürür.
+   */
+  saldırarakYürüt(birimler: readonly Birim[], hedef: KaroKonumu): number {
+    const sayı = this.yürüt(birimler, hedef);
+    for (const b of birimler) {
+      const yer = b.gidilenYer;
+      if (!savaşçıMı(b.tür) || !yer) continue;
+      b.yürüyüş = { x: yer.x, z: yer.z, saldırarak: true };
+      b.taramaSayacı = 0;
+    }
+    return sayı;
+  }
+
+  /** Oyuncu komutu kaçışı ve yarıda kalan yürüyüşü bitirir: birim artık verilen işi yapar. */
   private komutVerildi(birimler: readonly Birim[]): void {
-    for (const b of birimler) b.kaçış = null;
+    for (const b of birimler) {
+      b.kaçış = null;
+      b.yürüyüş = null;
+    }
   }
 
   atışEkle(x1: number, z1: number, x2: number, z2: number, taş: boolean): void {
@@ -879,8 +904,20 @@ export class Oyun
       }
       return;
     }
-    // Boştaki asker kendisine vurana döner.
-    if (hedef.görev === null) saldırıyaBaşlat(hedef, saldıran, true);
+    if (hedef.görev === null) {
+      if (hedef.hareketEdiyorMu) {
+        // Yürürken kuleden ok yiyen asker emrini sürdürür.
+        if (!saldıranBirim) return;
+        // Yürürken vurulan asker karşılık verir; savaş bitince yoluna devam eder.
+        const yer = hedef.gidilenYer;
+        if (!hedef.yürüyüş && yer) hedef.yürüyüş = { x: yer.x, z: yer.z, saldırarak: false };
+      }
+      // Boştaki asker kendisine vurana döner.
+      saldırıyaBaşlat(hedef, saldıran, true);
+    } else if (saldıranBirim) {
+      enYakınTehdideGeç(hedef, saldıranBirim);
+    }
+    if (saldıranBirim) yardımÇağır(this, hedef, saldıranBirim);
   }
 
   binayaHasar(saldıran: Birim, hedef: Bina, miktar: number): void {
@@ -1016,6 +1053,7 @@ export class Oyun
     }
     this.köprüleriİlerlet(dt);
     for (const köy of this.köyler) köyGüncelle(this, köy, dt);
+    saldırganlarıSay(this.birimler);
     for (const birim of this.birimler) {
       // İş verilen birim artık oyuncunun bıraktığı yerde beklemez.
       if (birim.görev && birim.görev.tür !== "bekleme") birim.yerindeBekle = false;

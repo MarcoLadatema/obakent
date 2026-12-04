@@ -19,7 +19,8 @@ import {
 } from "three";
 import { Rastgele } from "../çekirdek/rastgele";
 import type { DışKuşak } from "../dünya/dışKuşak";
-import { KAYNAK_MİKTARI, type Arazi, type Harita, type KaynakTürü } from "../dünya/harita";
+import { KAYNAK_MİKTARI, type Harita, type KaynakTürü } from "../dünya/harita";
+import { ARAZİ_RENKLERİ, ÇİMEN_AÇILMASI } from "./araziRengi";
 import { SU_SEVİYESİ } from "../dünya/haritaÜreteci";
 import { dışKuşakGörünümüKur } from "./dışKuşakGörünümü";
 import type { ModelAdı } from "./modelListesi";
@@ -38,13 +39,6 @@ const MEYVE_SAYISI = 5;
 const PARÇA_BOYU = 16;
 /** Su yüzeyinin kenar uzunluğu; kamera hiçbir açıdan ucunu göremez. */
 const SU_YÜZEYİ_BOYU = 2400;
-
-const ARAZİ_RENKLERİ: Record<Arazi, string> = {
-  çimen: "#8ccf65",
-  kum: "#f1dc9c",
-  su: "#5b9fc2",
-  sığ: "#b9c9a0",
-};
 
 /** Bir kaynak karosunu oluşturan tek bir örnek (ağacın tacı, kayalardan biri, bir meyve). */
 interface Parça {
@@ -232,7 +226,7 @@ export class HaritaGörünümü {
         const arazi = harita.arazi(x, z);
         // Yüksek çimen basamakları bir ton daha açık olur; tepeler okunur.
         const renk = this.tonla(ARAZİ_RENKLERİ[arazi], arazi === "su" ? 0.02 : 0.035);
-        if (arazi === "çimen") renk.offsetHSL(0, 0, üst * 0.35);
+        if (arazi === "çimen") renk.offsetHSL(0, 0, üst * ÇİMEN_AÇILMASI);
         örnekli.setColorAt(i, renk);
       }
     }

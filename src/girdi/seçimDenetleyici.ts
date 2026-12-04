@@ -78,6 +78,8 @@ export class SeçimDenetleyici {
   };
   private başlangıç: { x: number; y: number } | null = null;
   private sürükleniyor = false;
+  /** Saldırarak yürü kipi: sonraki sol tık (ya da dokunuş) yeri seçer. */
+  private saldırıYürüyüşü = false;
   private sonTıklama = { zaman: 0, birim: null as Birim | null };
   private readonly ışın = new Raycaster();
   private readonly zemin = new Plane(new Vector3(0, 1, 0), 0);
@@ -186,8 +188,51 @@ export class SeçimDenetleyici {
     this.birimleriSeç([]);
   }
 
+  /** Seçimde saldırarak yürüyebilecek (asker) birim var mı? */
+  get saldırıYürüyüşüVerilebilirMi(): boolean {
+    for (const b of this.seçiliBirimler) if (b.canlı && savaşçıMı(b.tür)) return true;
+    return false;
+  }
+
+  /** Saldırarak yürü kipi açık mı? Asker seçimden düşünce kendiliğinden kapanır. */
+  get saldırıYürüyüşüBekleniyor(): boolean {
+    if (this.saldırıYürüyüşü && !this.saldırıYürüyüşüVerilebilirMi) {
+      this.saldırıYürüyüşünüAyarla(false);
+    }
+    return this.saldırıYürüyüşü;
+  }
+
+  /** Kipi açar ya da kapatır; açıkken imleç nişangâha döner. */
+  saldırıYürüyüşünüAyarla(açık: boolean): void {
+    this.saldırıYürüyüşü = açık && this.saldırıYürüyüşüVerilebilirMi;
+    this.tuval.classList.toggle("saldırı-imleci", this.saldırıYürüyüşü);
+  }
+
+  /**
+   * Saldırarak yürü kipinde seçilen yer: düşmana tıklandıysa ona saldırılır,
+   * yere tıklandıysa askerler oraya saldırarak yürür. Kip kapanır.
+   */
+  saldırarakYürüt(ekranX: number, ekranY: number): void {
+    this.saldırıYürüyüşünüAyarla(false);
+    if (this.ekrandakiDüşmanaSaldırt(ekranX, ekranY)) return;
+    const nokta = this.zemindekiNokta(ekranX, ekranY);
+    if (!nokta) return;
+    const { harita } = this.oyun;
+    const karo = harita.karoBul(nokta.x, nokta.z);
+    if (!harita.içindeMi(karo.x, karo.z)) return;
+    if (this.oyun.saldırarakYürüt([...this.seçiliBirimler], karo) > 0) {
+      this.işaret.göster(nokta.x, harita.zeminYüksekliği(nokta.x, nokta.z), nokta.z, SALDIRI_RENGİ);
+    }
+  }
+
   private basıldı(o: PointerEvent): void {
     if (o.pointerType === "touch") return;
+    if (this.saldırıYürüyüşüBekleniyor && (o.button === 0 || o.button === 2)) {
+      // Sol tık yeri seçer, sağ tık kipten vazgeçer.
+      if (o.button === 0) this.saldırarakYürüt(o.clientX, o.clientY);
+      else this.saldırıYürüyüşünüAyarla(false);
+      return;
+    }
     if (o.button === 0) {
       this.başlangıç = { x: o.clientX, y: o.clientY };
       this.sürükleniyor = false;

@@ -202,6 +202,7 @@ async function başlat(): Promise<void> {
     },
     yerleştirmeyeBaşla: (tür) => {
       emirBekleniyor = false;
+      seçim.saldırıYürüyüşünüAyarla(false);
       yerleştirme.başla(tür);
     },
     temeliİptalEt: (bina) => {
@@ -222,9 +223,17 @@ async function başlat(): Promise<void> {
     },
     taşımayaBaşla: (bina) => {
       emirBekleniyor = false;
+      seçim.saldırıYürüyüşünüAyarla(false);
       yerleştirme.taşımayaBaşla(bina);
     },
     taşımayıİptalEt: (bina) => oyun.taşımayıİptalEt(bina),
+    saldırarakYürü: () => {
+      if (!seçim.saldırıYürüyüşüVerilebilirMi) return;
+      emirBekleniyor = false;
+      yerleştirme.vazgeç();
+      seçim.saldırıYürüyüşünüAyarla(true);
+      hud.uyar("uyarı.saldırıYeriSeç");
+    },
   };
   let yıkmaOnayı: { bina: Bina; zaman: number } | null = null;
   const hud = new Hud(çevirmen, oyun, eylemler);
@@ -261,6 +270,7 @@ async function başlat(): Promise<void> {
   const dokunmatik = new DokunmatikDenetleyici(çizici.domElement, {
     dokun: (x, y) => {
       if (yerleştirme.yerleştirilen) yerleştirme.dokunulanYereTaşı(x, y);
+      else if (seçim.saldırıYürüyüşüBekleniyor) seçim.saldırarakYürüt(x, y);
       else if (emirBekleniyor && emirVerilebilirMi(seçim.seçim)) {
         if (seçim.dokunarakKomutVer(x, y)) emirBekleniyor = false;
       } else {
@@ -273,7 +283,8 @@ async function başlat(): Promise<void> {
     döndür: (radyan) => kameraDenetleyici.döndür(radyan),
     tutulabilirMi: (x, y) => yerleştirme.hayaletinÜstündeMi(x, y),
     taşı: (x, y) => yerleştirme.sürükleyerekTaşı(x, y),
-    kutuSeçilebilirMi: () => !emirBekleniyor && yerleştirme.yerleştirilen === null,
+    kutuSeçilebilirMi: () =>
+      !emirBekleniyor && !seçim.saldırıYürüyüşüBekleniyor && yerleştirme.yerleştirilen === null,
     kutuyuÇiz: (x1, y1, x2, y2) => seçim.kutuyuÇiz(x1, y1, x2, y2),
     kutuyuSeç: (x1, y1, x2, y2) => seçim.kutuyuSeç(x1, y1, x2, y2),
     kutuyuGizle: () => seçim.kutuyuGizle(),
@@ -357,6 +368,7 @@ async function başlat(): Promise<void> {
         // Önce yerleştirme kipi kapanır, sonra emir kipi, sonra seçim; geriye
         // iptal edilecek bir şey kalmayınca oyun durur ve menü açılır.
         if (yerleştirme.yerleştirilen) yerleştirme.vazgeç();
+        else if (seçim.saldırıYürüyüşüBekleniyor) seçim.saldırıYürüyüşünüAyarla(false);
         else if (emirBekleniyor) emirBekleniyor = false;
         else if (seçimVarMı(seçim.seçim)) seçim.temizle();
         else duraklat();
@@ -394,6 +406,9 @@ async function başlat(): Promise<void> {
         }
         break;
       }
+      case "KeyJ":
+        if (!o.repeat) eylemler.saldırarakYürü();
+        break;
       case "KeyT": {
         const bina = seçim.seçim.bina;
         if (bina?.tür === "oba" && bina.takım === 0 && !o.repeat) eylemler.çağAtla(bina);

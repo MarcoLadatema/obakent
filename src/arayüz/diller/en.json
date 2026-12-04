@@ -334,5 +334,9 @@
   "durum.söküyor": "Taking down a building",
   "eylem.taşı": "Move the selected building",
   "menü.tamEkran": "Full screen",
-  "menü.tamEkrandanÇık": "Exit full screen"
+  "menü.tamEkrandanÇık": "Exit full screen",
+  "birim.saldırarakYürü": "Attack move",
+  "birim.saldırarakYürüİpucu": "Soldiers walk to the chosen spot, fight any enemy they meet on the way, then carry on.",
+  "uyarı.saldırıYeriSeç": "Choose where to attack move",
+  "eylem.saldırarakYürü": "Attack move (then click the ground)"
 }

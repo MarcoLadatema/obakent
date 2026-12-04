@@ -20,6 +20,18 @@ export interface DünyaNoktası {
   z: number;
 }
 
+/**
+ * Askerin yarıda kalan yürüyüşü. Saldırarak yürüyen asker yolda gördüğü
+ * düşmanla savaşır; yürürken vurulan asker karşılık verir. Savaş bitince
+ * ikisi de buraya yürümeye devam eder.
+ */
+export interface Yürüyüş {
+  x: number;
+  z: number;
+  /** Saldırarak yürü komutu: yolda gördüğü düşmana da saldırır. */
+  saldırarak: boolean;
+}
+
 /** Bir birimin süren işi. */
 export type Görev =
   | ToplamaGörevi
@@ -79,6 +91,12 @@ export class Birim {
   boştaSüre = 0;
   /** Oyundan çıkarılınca (ölünce) `false` olur; eski başvurular bunu denetler. */
   canlı = true;
+  /** Bu birime saldıran yakın dövüşçü sayısı; her karenin başında yeniden sayılır. */
+  yakınSaldırgan = 0;
+  /** Savaş bitince sürdürülecek yürüyüş; yoksa `null`. */
+  yürüyüş: Yürüyüş | null = null;
+  /** Yakındaki dostları yardıma çağırmadan önce beklenecek süre (saniye). */
+  yardımSayacı = 0;
 
   constructor(
     readonly kimlik: number,
@@ -208,6 +226,12 @@ export class Birim {
   /** Yolun son noktası (varış); duruyorsa `null`. */
   get varışNoktası(): DünyaNoktası | null {
     return this.yol[this.yol.length - 1] ?? null;
+  }
+
+  /** Gittiği yer: yolun sonu ya da yolu henüz aranmamış varış karosunun ortası. */
+  get gidilenYer(): DünyaNoktası | null {
+    const v = this.bekleyenVarış;
+    return this.varışNoktası ?? (v ? { x: v.x + 0.5, z: v.z + 0.5 } : null);
   }
 }
 

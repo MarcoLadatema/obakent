@@ -678,6 +678,11 @@ kbd {
   touch-action: none;
 }
 
+/* Saldırarak yürü kipi: sonraki tık yeri seçer. */
+canvas.saldırı-imleci {
+  cursor: crosshair;
+}
+
 .mobil-kontroller,
 .mobil-rehber,
 .yerleştirme-mobil-ipucu {

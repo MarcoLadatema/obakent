@@ -334,5 +334,9 @@
   "durum.söküyor": "Binayı söküyor",
   "eylem.taşı": "Seçili binayı taşı",
   "menü.tamEkran": "Tam ekran",
-  "menü.tamEkrandanÇık": "Tam ekrandan çık"
+  "menü.tamEkrandanÇık": "Tam ekrandan çık",
+  "birim.saldırarakYürü": "Saldırarak yürü",
+  "birim.saldırarakYürüİpucu": "Askerler seçtiğin yere yürür, yolda gördükleri düşmanla savaşıp yola devam eder.",
+  "uyarı.saldırıYeriSeç": "Saldırarak yürümek için bir yer seç",
+  "eylem.saldırarakYürü": "Saldırarak yürü (sonra yere tıkla)"
 }
