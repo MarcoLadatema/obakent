@@ -88,10 +88,18 @@ export function kaynakYıkmaGüncelle(ortam: KaynakYıkmaOrtamı, birim: Birim, 
     bitir(birim);
     return;
   }
+  // Okçu menzilindeki her geçilebilir karo aday olur; yakın dövüşçü için
+  // bu, kaynağın komşu karolarıdır.
+  const erim = bilgi.menzil + KOMŞU_PAYI;
+  const yarıçap = Math.ceil(erim);
   const adaylar: { karo: KaroKonumu }[] = [];
-  for (let dz = -1; dz <= 1; dz++) {
-    for (let dx = -1; dx <= 1; dx++) {
-      if ((dx !== 0 || dz !== 0) && harita.geçilebilirMi(x + dx, z + dz, birim.takım)) {
+  for (let dz = -yarıçap; dz <= yarıçap; dz++) {
+    for (let dx = -yarıçap; dx <= yarıçap; dx++) {
+      if (dx === 0 && dz === 0) continue;
+      const ax = Math.max(Math.abs(dx) - 0.5, 0);
+      const az = Math.max(Math.abs(dz) - 0.5, 0);
+      if (Math.hypot(ax, az) > erim) continue;
+      if (harita.geçilebilirMi(x + dx, z + dz, birim.takım)) {
         adaylar.push({ karo: { x: x + dx, z: z + dz } });
       }
     }

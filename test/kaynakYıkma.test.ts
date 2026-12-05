@@ -64,6 +64,20 @@ describe("Kaynak yıkma", () => {
     expect(30 - okçu.x).toBeGreaterThan(1.5);
   });
 
+  it("okçu, komşu karoları kapalı kaynağa menzilinden yetişir", () => {
+    const oyun = kur();
+    // Kaynağın çevresi iki halka ağaçla kapalı: yanına yürünemez.
+    for (let dz = -2; dz <= 2; dz++) {
+      for (let dx = -2; dx <= 2; dx++) oyun.harita.kaynakYerleştir(30 + dx, 20 + dz, "ağaç");
+    }
+    const okçu = ekle(oyun, "okçu", 0, 20, 20);
+    const önce = oyun.harita.kaynakMiktarı(30, 20);
+    oyun.kaynağıYıktır([okçu], { x: 30, z: 20 });
+    ilerlet(oyun, 10);
+    expect(okçu.görev?.tür).toBe("kaynakYıkma");
+    expect(oyun.harita.kaynakMiktarı(30, 20)).toBeLessThan(önce);
+  });
+
   it("köylü kaynağı yıkmaz, toplar", () => {
     const oyun = kur();
     oyun.harita.kaynakYerleştir(30, 20, "ağaç");
