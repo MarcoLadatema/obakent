@@ -73,6 +73,14 @@ export function sığınakDoluluğu(ortam: SığınmaOrtamı, bina: Bina): numbe
   return adet;
 }
 
+/** Bu sığınağa doğru yolda olan birim var mı? */
+function yoldaGelenVarMı(ortam: SığınmaOrtamı, bina: Bina): boolean {
+  for (const b of ortam.birimler) {
+    if (b.görev?.tür === "sığınma" && b.görev.bina === bina) return true;
+  }
+  return false;
+}
+
 /** İçerideki köylü sayısı; okları bu belirler. */
 export function içerideKöylü(bina: Bina): number {
   let adet = 0;
@@ -160,6 +168,8 @@ export function sığınmaGüncelle(ortam: SığınmaOrtamı, birim: Birim, dt: 
     işeDön(birim, görev);
     return;
   }
+  // Ölümcül yara almış birim temizlenmeyi bekler; içeri alınırsa listede kalır.
+  if (birim.can <= 0) return;
   if (bina.uzaklık(birim) <= GİRİŞ_PAYI) {
     içeriGir(birim, görev);
     return;
@@ -293,7 +303,13 @@ export function zilSustur(ortam: SığınmaOrtamı, oba: Bina): void {
  * ve zil susar. İçerisi boşsa ve zil çalmıyorsa bir şey yapmaz.
  */
 export function sığınakGüncelle(ortam: SığınmaOrtamı, bina: Bina, dt: number): void {
-  if (bina.sığınanlar.length === 0 && !bina.zilÇalıyor) {
+  // Yolda gelen varsa tehlike bilgisi korunur; yoksa saldırgan gidince içeri
+  // giren birim hiç çıkamaz.
+  if (
+    bina.sığınanlar.length === 0 &&
+    !bina.zilÇalıyor &&
+    (!bina.tehlikeGörüldü || !yoldaGelenVarMı(ortam, bina))
+  ) {
     bina.tehlikeGörüldü = false;
     bina.güvenliSüre = 0;
     return;

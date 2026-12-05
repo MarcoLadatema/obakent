@@ -78,6 +78,38 @@ describe("Obaya sığınma", () => {
     expect(düşmanlar[0]!.can).toBe(45 - 12);
   });
 
+  it("saldırgan köylü varmadan giderse köylü yine de sonunda çıkar", () => {
+    const { oyun, oba } = kur();
+    const köylü = ekle(oyun, "köylü", 0, 40, 20);
+    const asker = ekle(oyun, "kılıçlı", 1, 41, 20);
+    oyun.birimeHasar(asker, köylü, 1);
+    expect(köylü.görev?.tür).toBe("sığınma");
+    oyun.birimiKaldır(asker);
+    ilerlet(oyun, 0.5);
+    expect(oba.tehlikeGörüldü).toBe(true);
+    ilerlet(oyun, 25);
+    expect(köylü.sığınak).toBeNull();
+    expect(oba.sığınanlar.length).toBe(0);
+  });
+
+  it("ölümcül yara alan köylü sığınağa girmez", () => {
+    const { oyun, oba } = kur();
+    const köylü = ekle(oyun, "köylü", 0, 23, 20);
+    const asker = ekle(oyun, "kılıçlı", 1, 24, 21);
+    oyun.zilÇal(oba);
+    ilerlet(oyun, 0.2);
+    expect(köylü.görev?.tür).toBe("sığınma");
+    // Kapıya varmadan hemen önce ölümcül darbe alır; ölü birimin temizliği
+    // aynı karenin sonunda, sığınma güncellemesinden sonra yapılır.
+    oyun.birimeHasar(asker, köylü, 1000);
+    köylü.x = oba.merkez.x + 1.5;
+    köylü.z = oba.merkez.z;
+    expect(oba.uzaklık(köylü)).toBeLessThanOrEqual(0.75);
+    ilerlet(oyun, 0.1);
+    expect(oba.sığınanlar).not.toContain(köylü);
+    expect(oyun.birimler).not.toContain(köylü);
+  });
+
   it("obaya en fazla 20 birim sığar", () => {
     const { oyun, oba } = kur();
     köylüler(oyun, 25, 25, 15);
