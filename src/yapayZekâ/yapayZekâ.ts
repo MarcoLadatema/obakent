@@ -164,6 +164,8 @@ export class YapayZekâ {
   private kurulanObalar = 0;
   /** Saldırıya çıkmış askerler ve dalganın ilk büyüklüğü. */
   private readonly saldıranlar = new Set<Birim>();
+  /** Topluca saldırtılan köylüler; tehdit obadan uzaklaşınca işe döner. */
+  private readonly milisler = new Set<Birim>();
   private dalgaBoyu = 0;
   /** Son köylü siparişinin oyun zamanı; köylüler arasında `köylüAraSüresi` beklenir. */
   private sonKöylüZamanı = -Infinity;
@@ -799,6 +801,7 @@ export class YapayZekâ {
 
   /** Binalara yaklaşan düşmana evdeki bütün askerleri saldırtır. */
   private savun(d: Durum): void {
+    this.milisleriBırak(d);
     if (d.saldırganlar.length === 0) return;
     this.obalarıKoru(d);
     for (const asker of d.askerler) {
@@ -824,12 +827,7 @@ export class YapayZekâ {
       if (!this.saldıranlar.has(a) && this.evdeMi(d, a)) evdekiGüç += güç(a);
     for (const oba of d.obalar) {
       const bölge = oyun.binanınBölgesi(oba);
-      const tehditler = d.saldırganlar.filter(
-        (b) =>
-          savaşçıMı(b.tür) &&
-          (oba.uzaklık(b) <= TEHDİT_YARIÇAPI ||
-            oyun.harita.bölge(Math.floor(b.x), Math.floor(b.z)) === bölge),
-      );
+      const tehditler = d.saldırganlar.filter((b) => this.obayıTehditEder(oba, bölge, b));
       if (tehditler.length === 0) continue;
       let tehditGücü = 0;
       for (const t of tehditler) tehditGücü += güç(t);
@@ -839,6 +837,44 @@ export class YapayZekâ {
         continue;
       }
       if (!oba.zilÇalıyor) this.köylüleriSaldırt(d, tehditler);
+    }
+  }
+
+  /** Düşman savaşçısı obanın bölgesinde ya da yakınında mı? */
+  private obayıTehditEder(oba: Bina, bölge: number | null, b: Birim): boolean {
+    return (
+      savaşçıMı(b.tür) &&
+      (oba.uzaklık(b) <= TEHDİT_YARIÇAPI ||
+        this.oyun.harita.bölge(Math.floor(b.x), Math.floor(b.z)) === bölge)
+    );
+  }
+
+  /**
+   * Hedefi ölen ya da obaların bölgesinden çıkan köylüyü kovalamaktan
+   * vazgeçirir; boşta kalan köylüyü iş dağıtımı yeniden işe yollar. Böylece
+   * kaçan bir atlı köylüleri haritanın öbür ucuna sürükleyemez.
+   */
+  private milisleriBırak(d: Durum): void {
+    for (const k of this.milisler) {
+      const görev = k.görev;
+      if (!k.canlı || görev?.tür !== "saldırı" || !("canlı" in görev.hedef)) {
+        this.milisler.delete(k);
+        continue;
+      }
+      const hedef = görev.hedef;
+      let içeride = false;
+      if (hedef.canlı) {
+        for (const oba of d.obalar) {
+          if (this.obayıTehditEder(oba, this.oyun.binanınBölgesi(oba), hedef)) {
+            içeride = true;
+            break;
+          }
+        }
+      }
+      if (içeride) continue;
+      k.dur();
+      k.görev = null;
+      this.milisler.delete(k);
     }
   }
 
@@ -865,7 +901,9 @@ export class YapayZekâ {
     adaylar.sort((a, b) => a.uzaklık - b.uzaklık);
     for (const { köylü } of adaylar.slice(0, gereken)) {
       const hedef = enYakın(tehditler, köylü);
-      if (hedef) this.oyun.saldırtGönder([köylü], hedef);
+      if (!hedef) continue;
+      this.oyun.saldırtGönder([köylü], hedef);
+      this.milisler.add(köylü);
     }
   }
 

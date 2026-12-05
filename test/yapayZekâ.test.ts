@@ -288,6 +288,30 @@ describe("Obayı koruma", () => {
     for (const k of köylüler) if (k.canlı) expect(k.görev?.tür).not.toBe("saldırı");
   });
 
+  it("düşman bölgeden çıkınca köylüler kovalamayı bırakır", () => {
+    const { oyun, zekâ, köylüler } = köylülüMaç();
+    // Haritanın sol şeridi ayrı bir bölge: oradaki düşman obayı tehdit etmez.
+    for (let z = 0; z < 40; z++) for (let x = 0; x < 6; x++) oyun.harita.bölgeler[z * 40 + x] = 1;
+    oyna(oyun, [zekâ], 5);
+    const bey = oyun.birimYöneticisi.ekle("bey", 0, { x: 30.5, z: 30.5 });
+    bey.can = bey.bilgi.can = 100000;
+    let saldıran = 0;
+    for (let t = 0; t < 10 && saldıran < 6; t += 0.5) {
+      oyna(oyun, [zekâ], 0.5);
+      saldıran = köylüler.filter((k) => k.görev?.tür === "saldırı" && k.görev.hedef === bey).length;
+    }
+    expect(saldıran).toBeGreaterThanOrEqual(6);
+    bey.dur();
+    bey.görev = null;
+    bey.x = 2.5;
+    bey.z = 20.5;
+    oyna(oyun, [zekâ], 5);
+    for (const k of köylüler) {
+      if (!k.canlı) continue;
+      expect(k.görev?.tür === "saldırı" && k.görev.hedef === bey).toBe(false);
+    }
+  });
+
   it("dört asker gelince zil çalar", () => {
     const { oyun, oba, zekâ } = köylülüMaç();
     oyna(oyun, [zekâ], 5);
