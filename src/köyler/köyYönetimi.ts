@@ -88,7 +88,7 @@ function eleGeçirmeGüncelle(ortam: KöyOrtamı, köy: Köy, dt: number): void 
   let birinci = false;
   let ikinci = false;
   for (const b of ortam.birimler) {
-    if (!savaşçıMı(b.tür) || köy.uzaklık(b) > ELE_GEÇİRME_YARIÇAPI) continue;
+    if (!savaşçıMı(b.tür) || b.sığınak || köy.uzaklık(b) > ELE_GEÇİRME_YARIÇAPI) continue;
     if (b.takım === 0) birinci = true;
     else ikinci = true;
   }
@@ -138,6 +138,7 @@ function köyAtışı(ortam: KöyOrtamı, köy: Köy, dt: number): void {
   let hedef: Birim | null = null;
   let enYakın = menzil * menzil;
   for (const b of ortam.birimler) {
+    if (b.sığınak) continue;
     if (köy.sahip !== null) {
       if (b.takım === köy.sahip) continue;
     } else if (b.görev?.tür !== "saldırı" || b.görev.hedef !== köy) {

@@ -4,7 +4,14 @@ import { hasarHesapla, savaşçıMı } from "../birimler/birimBilgisi";
 import { Geçit } from "../dünya/geçit";
 import type { Harita } from "../dünya/harita";
 import { Köy } from "../köyler/köy";
-import { yolBul, yolBulEnYakına, yolBütçesiVarMı } from "../yolBulma/aYıldız";
+import { okEkHasarı, okSayısı } from "../oyun/sığınma";
+import {
+  yolBul,
+  yolBulEnYakına,
+  yolBütçesiVarMı,
+  yoldakiDuvar,
+  type YolHedefi,
+} from "../yolBulma/aYıldız";
 
 /** Boştaki askerin ve hedefi ölen birimin düşman aradığı yarıçap (karo). */
 export const GÖRÜŞ = 6;
@@ -16,6 +23,20 @@ const TARAMA_ARALIĞI = 0.5;
 const YOL_YENİLEME = 0.6;
 /** Hedef, yolun gittiği karodan bu kadar uzaklaşınca yol yeniden aranır (karo). */
 const HEDEF_KAYMASI = 1.5;
+/**
+ * Bir birime aynı anda en fazla bu kadar yakın dövüşçü saldırır. Fazlası
+ * yakındaki başka bir düşmanı seçer; kalabalık tek kişinin çevresine yığılıp
+ * ona ulaşamadan beklemez, savaş birebir dağılır. Okçular sınıra girmez.
+ */
+export const BİREBİR_SINIRI = 3;
+/** Saldır emrinde tıklanan düşmanın çevresinde grup sayılan alan (karo). */
+export const GRUP_YARIÇAPI = 5;
+/** Savaşa giren askerin boştaki dostlarını yardıma çağırdığı yarıçap (karo). */
+export const YARDIM_YARIÇAPI = 8;
+/** Aynı asker dostlarını en sık bu aralıkla çağırır (saniye). */
+const YARDIM_ARALIĞI = 1;
+/** Sınırı dolmuş hedefin puanına eklenen ceza; başka hedef yoksa yine seçilebilir. */
+const DOLU_CEZASI = 1000;
 
 /** Vuran taraf: asker, ok atan bina ya da köyün kulesi. */
 export type Saldıran = Birim | Bina | Köy;
@@ -38,6 +59,11 @@ export interface SaldırıGörevi {
   yenileme: number;
   /** Toplama ve kurmadaki duruş yeriyle aynı alan; saldırıda kullanılmaz. */
   yer: null;
+  /**
+   * Yolu duvarla kesilen birimin asıl hedefi: birim önce yoldaki duvarı
+   * yıkar (`hedef`), sonra buna döner.
+   */
+  asılHedef: SaldırıHedefi | null;
 }
 
 /** Savaş mantığının oyundan ihtiyaç duyduğu her şey. Hasarın sonucunu oyun uygular. */
@@ -49,6 +75,8 @@ export interface SavaşOrtamı {
   binayaHasar(saldıran: Birim, hedef: Bina, miktar: number): void;
   köprüyeHasar(saldıran: Birim, hedef: Geçit, miktar: number): void;
   köyeHasar(saldıran: Birim, hedef: Köy, miktar: number): void;
+  /** Kimliği verilen bina; yoksa `null`. Duvar kırma, yolu kesen parçayı bununla bulur. */
+  binaBul(kimlik: number): Bina | null;
   /** Görünüm için bir ok ya da mancınık taşı uçuşu. */
   atışEkle(x1: number, z1: number, x2: number, z2: number, taş: boolean): void;
 }
@@ -58,7 +86,7 @@ export function birimMi(hedef: SaldırıHedefi): hedef is Birim {
 }
 
 export function hedefAyaktaMı(hedef: SaldırıHedefi): boolean {
-  if (birimMi(hedef)) return hedef.canlı;
+  if (birimMi(hedef)) return hedef.canlı && hedef.sığınak === null;
   if (hedef instanceof Köy) return !hedef.teslim;
   return hedef instanceof Geçit ? hedef.yıkılabilir : !hedef.kaldırıldı;
 }
@@ -84,6 +112,14 @@ export function saldırıyaBaşlat(
   if (birim.bilgi.saldırmaz) return false;
   if ((hedef instanceof Geçit || hedef instanceof Köy) && birim.tür === "köylü") return false;
   const önceki = birim.görev?.tür === "saldırı" ? birim.görev : null;
+  // Birebir sınırı için sayaçlar hemen güncellenir: aynı karede verilen
+  // emirler birbirinin seçimini görür. Kare başında yeniden sayılır.
+  if (yakınDövüşçüMü(birim)) {
+    if (önceki && birimMi(önceki.hedef) && önceki.hedef.yakınSaldırgan > 0) {
+      önceki.hedef.yakınSaldırgan--;
+    }
+    if (birimMi(hedef)) hedef.yakınSaldırgan++;
+  }
   birim.dur();
   birim.görev = {
     tür: "saldırı",
@@ -95,9 +131,111 @@ export function saldırıyaBaşlat(
     yolHedefi: null,
     yenileme: 0,
     yer: null,
+    asılHedef: null,
   };
   birim.yerindeBekle = false;
   return true;
+}
+
+/** Yakın dövüşçü mü? Birebir sınırı yalnızca bunlar için geçerlidir. */
+export function yakınDövüşçüMü(birim: Birim): boolean {
+  return birim.bilgi.saldırıTürü === "yakın";
+}
+
+/** Her birime saldıran yakın dövüşçüleri baştan sayar; karenin başında bir kez çağrılır. */
+export function saldırganlarıSay(birimler: readonly Birim[]): void {
+  for (const b of birimler) b.yakınSaldırgan = 0;
+  for (const b of birimler) {
+    const görev = b.görev;
+    if (görev?.tür === "saldırı" && birimMi(görev.hedef) && yakınDövüşçüMü(b)) {
+      görev.hedef.yakınSaldırgan++;
+    }
+  }
+}
+
+/**
+ * Bir askerin saldıracağı düşman birimi: (mx, mz) çevresinde `yarıçap`
+ * içindeki düşmanlardan askere en yakını. Yakın dövüşçü, birebir sınırı
+ * dolmuş düşmanı ancak başka seçenek kalmazsa seçer. Yoksa `null`.
+ */
+export function hedefSeç(
+  ortam: SavaşOrtamı,
+  birim: Birim,
+  mx: number,
+  mz: number,
+  yarıçap: number,
+): Birim | null {
+  const yakın = yakınDövüşçüMü(birim);
+  const r2 = yarıçap * yarıçap;
+  let enİyi: Birim | null = null;
+  let enİyiPuan = Infinity;
+  for (const b of ortam.birimler) {
+    if (b.takım === birim.takım || b.can <= 0 || b.sığınak) continue;
+    const dx = b.x - mx;
+    const dz = b.z - mz;
+    if (dx * dx + dz * dz > r2) continue;
+    let puan = Math.hypot(b.x - birim.x, b.z - birim.z);
+    if (yakın && b.yakınSaldırgan >= BİREBİR_SINIRI) puan += DOLU_CEZASI;
+    if (puan < enİyiPuan) {
+      enİyi = b;
+      enİyiPuan = puan;
+    }
+  }
+  return enİyi;
+}
+
+/**
+ * Oyuncunun saldır emri. Okçular tıklanan düşmana ateş eder; yakın
+ * dövüşçüler önce tıklanana, onun birebir sınırı dolunca grubundaki en yakın
+ * boş düşmana dağılır. Hedefe yakın olan önce seçer. Başlayan sayısını döndürür.
+ */
+export function grubaSaldırt(ortam: SavaşOrtamı, birimler: readonly Birim[], hedef: Birim): number {
+  const sıralı = [...birimler].sort(
+    (a, b) => Math.hypot(a.x - hedef.x, a.z - hedef.z) - Math.hypot(b.x - hedef.x, b.z - hedef.z),
+  );
+  let başlayan = 0;
+  for (const b of sıralı) {
+    let seçilen: Birim = hedef;
+    if (yakınDövüşçüMü(b) && hedef.yakınSaldırgan >= BİREBİR_SINIRI) {
+      seçilen = hedefSeç(ortam, b, hedef.x, hedef.z, GRUP_YARIÇAPI) ?? hedef;
+    }
+    if (saldırıyaBaşlat(b, seçilen)) başlayan++;
+  }
+  return başlayan;
+}
+
+/**
+ * Savaşa giren askerin çevresindeki boştaki dost askerler de düşman grubuna
+ * saldırır. Ordunun bir kısmı savaşırken geri kalanı seyretmesin diye.
+ * Aynı asker saniyede en çok bir kez çağırır; çağrılanlar zincirleme çağırmaz.
+ */
+export function yardımÇağır(ortam: SavaşOrtamı, çağıran: Birim, düşman: Birim): void {
+  if (çağıran.yardımSayacı > 0 || !düşman.canlı) return;
+  çağıran.yardımSayacı = YARDIM_ARALIĞI;
+  const r2 = YARDIM_YARIÇAPI * YARDIM_YARIÇAPI;
+  for (const b of ortam.birimler) {
+    if (b.takım !== çağıran.takım || b === çağıran || !savaşçıMı(b.tür)) continue;
+    if (b.görev !== null || (b.hareketEdiyorMu && b.yürüyüş?.saldırarak !== true)) continue;
+    const dx = b.x - çağıran.x;
+    const dz = b.z - çağıran.z;
+    if (dx * dx + dz * dz > r2) continue;
+    const hedef = hedefSeç(ortam, b, düşman.x, düşman.z, GRUP_YARIÇAPI) ?? düşman;
+    saldırıyaBaşlat(b, hedef, true);
+  }
+}
+
+/**
+ * Kendiliğinden savaşan asker, kendisine vuran düşman o an kovaladığından
+ * yakınsa ona döner. Yakın dövüşçü, sınırı dolmuş bir düşmana dönmez.
+ */
+export function enYakınTehdideGeç(birim: Birim, saldıran: Birim): void {
+  const görev = birim.görev;
+  if (görev?.tür !== "saldırı" || !görev.kendiliğinden || görev.hedef === saldıran) return;
+  if (yakınDövüşçüMü(birim) && saldıran.yakınSaldırgan >= BİREBİR_SINIRI) return;
+  const yakınMı =
+    görev.aşama === "yaklaşıyor" ||
+    hedefeUzaklık(birim, saldıran) + 0.5 < hedefeUzaklık(birim, görev.hedef);
+  if (yakınMı) saldırıyaBaşlat(birim, saldıran, true);
 }
 
 /** Birimin çevresindeki en yakın düşman birimi; yoksa `null`. */
@@ -109,7 +247,7 @@ export function düşmanAra(
   let enYakın: Birim | null = null;
   let enYakınUzaklık = yarıçap * yarıçap;
   for (const b of ortam.birimler) {
-    if (b.takım === birim.takım) continue;
+    if (b.takım === birim.takım || b.sığınak) continue;
     const dx = b.x - birim.x;
     const dz = b.z - birim.z;
     const u = dx * dx + dz * dz;
@@ -124,6 +262,7 @@ export function düşmanAra(
 /** Bir birimin saldırı işini bir kare ilerletir. */
 export function saldırıGüncelle(ortam: SavaşOrtamı, birim: Birim, dt: number): void {
   if (birim.saldırıSayacı > 0) birim.saldırıSayacı -= dt;
+  if (birim.yardımSayacı > 0) birim.yardımSayacı -= dt;
   const görev = birim.görev;
   if (görev?.tür !== "saldırı") return;
   if (görev.yenileme > 0) görev.yenileme -= dt;
@@ -136,7 +275,8 @@ export function saldırıGüncelle(ortam: SavaşOrtamı, birim: Birim, dt: numbe
   if (görev.kendiliğinden) {
     const uzaklık = Math.hypot(birim.x - görev.başlangıç.x, birim.z - görev.başlangıç.z);
     if (uzaklık > KOVALAMA_SINIRI) {
-      yerineDön(ortam, birim, görev.başlangıç);
+      if (birim.yürüyüş) yürüyüşeDön(ortam, birim);
+      else yerineDön(ortam, birim, görev.başlangıç);
       return;
     }
   }
@@ -180,9 +320,9 @@ function hedefeYürü(ortam: SavaşOrtamı, birim: Birim, görev: SaldırıGöre
   görev.yenileme = YOL_YENİLEME;
 
   if (birimMi(hedef)) {
-    const yol = yolBul(harita, birim.karo, hedef.karo);
+    const yol = yolBul(harita, birim.karo, hedef.karo, birim.takım);
     if (yol === null) {
-      birim.görev = null;
+      if (!duvaraYönel(ortam, birim, görev, [{ karo: hedef.karo }])) birim.görev = null;
       return;
     }
     görev.yolHedefi = { x: hedef.x, z: hedef.z };
@@ -190,20 +330,63 @@ function hedefeYürü(ortam: SavaşOrtamı, birim: Birim, görev: SaldırıGöre
     return;
   }
   const hedefler = hedef.çevreKaroları(harita, birim).map((karo) => ({ karo }));
-  const bulunan = yolBulEnYakına(harita, birim.karo, hedefler);
+  const bulunan = yolBulEnYakına(harita, birim.karo, hedefler, birim.takım);
   if (!bulunan) {
-    birim.görev = null;
+    if (!duvaraYönel(ortam, birim, görev, hedefler)) birim.görev = null;
     return;
   }
   görev.yolHedefi = hedef.merkez;
   birim.yolAta(harita, bulunan.yol);
 }
 
-/** Hedef öldü ya da yıkıldı: yakındaki bir düşmana geç, yoksa dur ya da yerine dön. */
+/**
+ * Hedefe yol yok: düşman duvarları bedelle geçilebilir sayılarak yeniden
+ * aranır ve yoldaki ilk duvar parçası hedef olur. Duvar yıkılınca birim
+ * asıl hedefine döner. Yolda duvar da yoksa `false`.
+ */
+function duvaraYönel(
+  ortam: SavaşOrtamı,
+  birim: Birim,
+  görev: SaldırıGörevi,
+  hedefler: readonly YolHedefi[],
+): boolean {
+  if (!yolBütçesiVarMı()) return true;
+  const karo = yoldakiDuvar(ortam.harita, birim.karo, hedefler, birim.takım);
+  if (!karo) return false;
+  const duvar = ortam.binaBul(ortam.harita.binaKimliği(karo.x, karo.z));
+  if (!duvar) return false;
+  görev.asılHedef ??= görev.hedef;
+  görev.hedef = duvar;
+  görev.aşama = "yaklaşıyor";
+  görev.yolHedefi = null;
+  görev.yenileme = 0;
+  return true;
+}
+
+/**
+ * Hedef öldü ya da yıkıldı: yolu açmak için yıkılan duvarsa asıl hedefe
+ * dön; değilse yakındaki bir düşmana geç, yoksa yarıda kalan yürüyüşü
+ * sürdür, yerine dön ya da dur.
+ */
 function hedefBitti(ortam: SavaşOrtamı, birim: Birim, görev: SaldırıGörevi): void {
-  const yeni = düşmanAra(ortam, birim, GÖRÜŞ);
+  const asıl = görev.asılHedef;
+  if (asıl) {
+    görev.asılHedef = null;
+    if (hedefAyaktaMı(asıl) && asıl.takım !== birim.takım) {
+      görev.hedef = asıl;
+      görev.aşama = "yaklaşıyor";
+      görev.yolHedefi = null;
+      görev.yenileme = 0;
+      return;
+    }
+  }
+  const yeni = hedefSeç(ortam, birim, birim.x, birim.z, GÖRÜŞ);
   if (yeni) {
     saldırıyaBaşlat(birim, yeni, görev.kendiliğinden);
+    return;
+  }
+  if (birim.yürüyüş) {
+    yürüyüşeDön(ortam, birim);
     return;
   }
   if (görev.kendiliğinden) {
@@ -221,21 +404,53 @@ function yerineDön(ortam: SavaşOrtamı, birim: Birim, yer: DünyaNoktası): vo
   birim.yerindeBekle = true;
   birim.taramaSayacı = TARAMA_ARALIĞI * 2;
   const karo = ortam.harita.karoBul(yer.x, yer.z);
-  const yol = yolBul(ortam.harita, birim.karo, karo);
+  const yol = yolBul(ortam.harita, birim.karo, karo, birim.takım);
   if (yol) birim.yolAta(ortam.harita, yol, yer);
 }
 
-/** Boştaki asker çevresinde düşman görürse kendiliğinden saldırır. Köylüler bakmaz. */
+/** Savaş bitti: yarıda kalan yürüyüşün varış noktasına yürümeyi sürdürür. */
+function yürüyüşeDön(ortam: SavaşOrtamı, birim: Birim): void {
+  const yürüyüş = birim.yürüyüş!;
+  birim.dur();
+  birim.görev = null;
+  birim.yerindeBekle = true;
+  birim.taramaSayacı = TARAMA_ARALIĞI;
+  const yol = yolBul(
+    ortam.harita,
+    birim.karo,
+    ortam.harita.karoBul(yürüyüş.x, yürüyüş.z),
+    birim.takım,
+  );
+  if (yol) birim.yolAta(ortam.harita, yol, { x: yürüyüş.x, z: yürüyüş.z });
+  else birim.yürüyüş = null;
+}
+
+/**
+ * Boştaki asker çevresinde düşman görürse kendiliğinden saldırır ve yakındaki
+ * dostlarını yardıma çağırır. Saldırarak yürüyen asker yürürken de bakar.
+ * Köylüler bakmaz.
+ */
 export function nöbetGüncelle(ortam: SavaşOrtamı, birim: Birim, dt: number): void {
-  if (!savaşçıMı(birim.tür) || birim.görev !== null || birim.hareketEdiyorMu) return;
+  if (!savaşçıMı(birim.tür) || birim.görev !== null) return;
+  if (birim.yürüyüş && !birim.hareketEdiyorMu) birim.yürüyüş = null; // Vardı.
+  if (birim.hareketEdiyorMu && birim.yürüyüş?.saldırarak !== true) return;
   birim.taramaSayacı -= dt;
   if (birim.taramaSayacı > 0) return;
   birim.taramaSayacı = TARAMA_ARALIĞI;
-  const düşman = düşmanAra(ortam, birim, GÖRÜŞ);
-  if (düşman) saldırıyaBaşlat(birim, düşman, true);
+  const düşman = hedefSeç(ortam, birim, birim.x, birim.z, GÖRÜŞ);
+  if (!düşman) return;
+  saldırıyaBaşlat(birim, düşman, true);
+  yardımÇağır(ortam, birim, düşman);
 }
 
-/** Ok atan bitmiş bina, menzildeki en yakın düşman birimine ok atar. */
+/** Bir atışta seçilen hedefler; her atışta yeni dizi açılmasın diye yeniden yazılır. */
+const atışHedefleri: Birim[] = [];
+
+/**
+ * Ok atan bitmiş bina menzildeki düşman birimlerine ok atar. Sığınağında
+ * köylü olan oba birden çok ok atar: oklar en yakından başlayarak ayrı
+ * düşmanlara gider, düşman azsa birine birden çok ok düşer.
+ */
 export function binaAtışı(ortam: SavaşOrtamı, bina: Bina, dt: number): void {
   const ok = bina.bilgi.ok;
   if (!ok || !bina.tamamlandı) return;
@@ -244,13 +459,45 @@ export function binaAtışı(ortam: SavaşOrtamı, bina: Bina, dt: number): void
     return;
   }
   const merkez = bina.merkez;
-  const hedef = düşmanAra(
-    ortam,
-    { x: merkez.x, z: merkez.z, takım: bina.takım },
-    ok.menzil + bina.boyut / 2,
-  );
-  if (!hedef) return;
+  const menzil = ok.menzil + bina.boyut / 2;
+  const adet = okSayısı(bina);
+  atışHedefleri.length = 0;
+  for (let i = 0; i < adet; i++) {
+    const hedef = seçilmemişEnYakın(ortam, merkez.x, merkez.z, bina.takım, menzil);
+    if (!hedef) break;
+    atışHedefleri.push(hedef);
+  }
+  if (atışHedefleri.length === 0) return;
   bina.atışSayacı = ok.aralık;
-  ortam.atışEkle(merkez.x, merkez.z, hedef.x, hedef.z, false);
-  ortam.birimeHasar(bina, hedef, Math.max(1, ok.saldırı - hedef.bilgi.zırh.ok));
+  const saldırı = ok.saldırı + okEkHasarı(bina);
+  for (let i = 0; i < adet; i++) {
+    const hedef = atışHedefleri[i % atışHedefleri.length]!;
+    if (!hedef.canlı) continue;
+    ortam.atışEkle(merkez.x, merkez.z, hedef.x, hedef.z, false);
+    ortam.birimeHasar(bina, hedef, Math.max(1, saldırı - hedef.bilgi.zırh.ok));
+  }
+  atışHedefleri.length = 0;
+}
+
+/** Menzildeki, bu atışta henüz seçilmemiş en yakın düşman birimi. */
+function seçilmemişEnYakın(
+  ortam: SavaşOrtamı,
+  x: number,
+  z: number,
+  takım: number,
+  menzil: number,
+): Birim | null {
+  let enYakın: Birim | null = null;
+  let enYakınUzaklık = menzil * menzil;
+  for (const b of ortam.birimler) {
+    if (b.takım === takım || b.sığınak || atışHedefleri.includes(b)) continue;
+    const dx = b.x - x;
+    const dz = b.z - z;
+    const u = dx * dx + dz * dz;
+    if (u <= enYakınUzaklık) {
+      enYakın = b;
+      enYakınUzaklık = u;
+    }
+  }
+  return enYakın;
 }

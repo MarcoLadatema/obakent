@@ -16,6 +16,7 @@ import type { Takım } from "../birimler/birim";
 import { Rastgele } from "../çekirdek/rastgele";
 import type { Harita } from "../dünya/harita";
 import { KÖY_BOYUTU, type Köy } from "../köyler/köy";
+import { alanınZeminRengi } from "./araziRengi";
 import { TAKIM_RENKLERİ } from "./birimGörünümü";
 import { modelKopyası } from "./modeller";
 
@@ -107,7 +108,10 @@ export class KöyGörünümü {
     // Köy alanının en yüksek karosuna oturur; alçak kalan karoların üstünü kaide doldurur.
     const derinlik = y - harita.alanınEnAlçağı(köy.x, köy.z, KÖY_BOYUTU);
     if (derinlik > 0.001) {
-      const kaide = new Mesh(kutu, zeminRengi);
+      // Kaide altındaki baskın zeminin rengini alır; çevreden ayrı bir toprak gibi görünmez.
+      const kaideRengi = düzMalzeme("#8ccf65");
+      alanınZeminRengi(harita, köy.x, köy.z, KÖY_BOYUTU, y - derinlik, kaideRengi.color);
+      const kaide = new Mesh(kutu, kaideRengi);
       kaide.scale.set(KÖY_BOYUTU, derinlik + 0.02, KÖY_BOYUTU);
       kaide.position.y = -(derinlik + 0.02) - 0.004;
       kaide.receiveShadow = true;

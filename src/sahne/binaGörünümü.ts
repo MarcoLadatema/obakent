@@ -1,4 +1,5 @@
 import { halkaZemini } from "./halkaZemini";
+import { alanınZeminRengi } from "./araziRengi";
 import {
   BoxGeometry,
   ConeGeometry,
@@ -18,7 +19,7 @@ import {
   Vector3,
   type Material,
 } from "three";
-import { BİNA_BİLGİSİ, type Bina, type BinaTürü } from "../binalar/bina";
+import { BİNA_BİLGİSİ, duvarMı, type Bina, type BinaTürü } from "../binalar/bina";
 import type { Takım } from "../birimler/birim";
 import type { Harita } from "../dünya/harita";
 import { TAKIM_RENKLERİ } from "./birimGörünümü";
@@ -37,6 +38,8 @@ const ÇEŞİT_SAYISI: Partial<Record<BinaTürü, number>> = { çadır: 3 };
 
 /** Binanın çeşidi: aynı türden yan yana binalar birbirinden ayrılsın diye. */
 function binaÇeşidi(bina: Bina): number {
+  // Duvar ailesinin çeşidi malzemesidir: 0 tahta, 1 taş.
+  if (duvarMı(bina.tür)) return bina.taşMı ? 1 : 0;
   const adet = ÇEŞİT_SAYISI[bina.tür];
   // Yedek şekillerin tek çeşidi vardır; havuz da çeşide bölünmez.
   if (!adet || !modelParçaları(`${bina.tür}.0.0` as ModelAdı)) return 0;
@@ -65,8 +68,11 @@ const ahşap = malzeme("#8a5a3b");
 const koyuAhşap = malzeme("#5e3b26");
 const tahta = malzeme("#b07a4f");
 const toprak = malzeme("#c9a46a");
-/** Basamaklı zeminde binanın altındaki kaide: sıkıştırılmış toprak rengi. */
-const kaideMalzemesi = malzeme("#9a7a4e");
+/**
+ * Basamaklı zeminde binanın altındaki kaide. Rengi bina kurulurken altındaki
+ * baskın zeminden gelir (`alanınZeminRengi`); her modelin kendi kopyası vardır.
+ */
+const kaideMalzemesi = malzeme("#8ccf65");
 /** Birim boyda kaide kutusu; üst yüzü y = 0'da, aşağı doğru uzar. Binaya göre ölçeklenir. */
 const kaideGeometrisi = new BoxGeometry(1, 1, 1).translate(0, -0.5, 0);
 const sürülmüşToprak = malzeme("#8f6a42");
@@ -183,6 +189,19 @@ const geometriler = {
     .scale(1, 0.5, 0.85)
     .translate(0, 0.94, -0.5),
   balya: new BoxGeometry(0.34, 0.22, 0.24).translate(0, 0.11, 0),
+  // Duvar ailesi: ortada bir direk, komşu duvara uzanan kollar. Kol +x yönüne
+  // kurulur, dönerek öbür yönlere bakar; yan yana parçaların kolları birleşir.
+  taşDireği: new BoxGeometry(0.56, 0.86, 0.56).translate(0, 0.43, 0),
+  taşKolu: new BoxGeometry(0.5, 0.7, 0.44).translate(0.25, 0.35, 0),
+  taşKoluDişi: new BoxGeometry(0.16, 0.14, 0.44).translate(0.34, 0.77, 0),
+  tahtaDireği: new BoxGeometry(0.22, 0.86, 0.22).translate(0, 0.43, 0),
+  tahtaKolu: new BoxGeometry(0.5, 0.6, 0.3).translate(0.25, 0.3, 0),
+  kazıkUcu: new ConeGeometry(0.1, 0.2, 4).translate(0, 0.7, 0),
+  kapıKanadı: new BoxGeometry(0.32, 0.56, 0.12).translate(0, 0.28, 0),
+  kapıDireği: new BoxGeometry(0.18, 0.95, 0.5).translate(0, 0.475, 0),
+  duvarKulesi: new BoxGeometry(0.92, 1.6, 0.92).translate(0, 0.8, 0),
+  duvarKulesiTepesi: new BoxGeometry(1.06, 0.14, 1.06).translate(0, 1.67, 0),
+  duvarKulesiDişi: new BoxGeometry(0.2, 0.2, 0.2).translate(0, 1.84, 0),
   // Gözcü kulesi
   kuleGövdesi: new CylinderGeometry(0.3, 0.38, 1.5, 8).translate(0, 0.75, 0),
   kuleTepesi: new BoxGeometry(0.86, 0.14, 0.86).translate(0, 1.55, 0),
@@ -237,6 +256,11 @@ export interface BinaGövdesi {
   ekin: Group | null;
   /** Değirmenin dönen kanatları. */
   pervane: Group | null;
+  /**
+   * Duvarın +x, -x, +z, -z yönündeki kolları; komşu duvar varsa görünür.
+   * Kapıda iki yana açılan kanatların grubu tek öğedir ve çizginin yönüne döner.
+   */
+  kollar?: Group[];
 }
 
 /**
@@ -249,6 +273,7 @@ function modelliGövde(
   dönem: Dönem,
   çeşit: number,
 ): BinaGövdesi | null {
+  if (duvarMı(tür)) return duvarModeli(tür, takım, çeşit === 1);
   const kök = new Group();
   if (tür === "tarla") {
     const toprak = modelKopyası("tarla.toprak", takım);
@@ -269,6 +294,50 @@ function modelliGövde(
     kök.add(bayrakKur(takım, köşe, köşe));
   }
   return { kök, alev: null, ekin: null, pervane: null };
+}
+
+/**
+ * Paketteki modelden duvar, kapı ya da kule. Duvarın düz kesiti kollara
+ * bölünür: dört yarım kol (+x, -x, +z, -z) ve iki tam kesit (x, z). İki yanı
+ * da dolu parçada yarımlar yerine tam kesit görünür; tek ağ çizilir.
+ */
+function duvarModeli(tür: BinaTürü, takım: Takım, taş: boolean): BinaGövdesi | null {
+  const ad = `${tür}.${taş ? "taş" : "tahta"}` as ModelAdı;
+  if (!modelParçaları(ad)) return null;
+  const kök = new Group();
+  const boş = { alev: null, ekin: null, pervane: null };
+  if (tür === "kule") {
+    kök.add(modelKopyası(ad, takım)!);
+    if (!modelParçaları(ad)!.some((p) => p.takımRengi)) {
+      const bayrak = bayrakKur(takım, 0, 0);
+      bayrak.position.y = new Box3().setFromObject(kök).max.y;
+      kök.add(bayrak);
+    }
+    return { kök, ...boş, kollar: [] };
+  }
+  if (tür === "kapı") {
+    const kapı = new Group();
+    kapı.add(modelKopyası(ad, takım)!);
+    if (!modelParçaları(ad)!.some((p) => p.takımRengi)) kapı.add(bayrakKur(takım, 0.5, 0));
+    kök.add(kapı);
+    return { kök, ...boş, kollar: [kapı] };
+  }
+  const uzunluk = MODEL_KAYNAKLARI[ad].genişlik;
+  const kollar: Group[] = [];
+  const kolKur = (açı: number, boy: number, kayma: number) => {
+    const kol = new Group();
+    kol.rotation.y = açı;
+    const model = modelKopyası(ad, takım)!;
+    model.scale.x = boy / uzunluk;
+    model.position.x = kayma;
+    kol.add(model);
+    kollar.push(kol);
+    kök.add(kol);
+  };
+  for (const açı of KOL_AÇILARI) kolKur(açı, 0.5, 0.25);
+  kolKur(0, 1, 0);
+  kolKur(Math.PI / 2, 1, 0);
+  return { kök, ...boş, kollar };
 }
 
 /**
@@ -484,6 +553,13 @@ export function binaGövdesiKur(
       return { kök, alev: null, ekin: null, pervane: null };
     }
 
+    case "duvar":
+    case "kapı":
+    case "kule": {
+      // Çeşit 1 taştır, 0 tahta (`binaÇeşidi`).
+      const kollar = duvarGövdesiKur(kök, tür, takım, çeşit === 1);
+      return { kök, alev: null, ekin: null, pervane: null, kollar };
+    }
     case "gözcüKulesi": {
       kök.add(parça(geometriler.kuleGövdesi, taşDuvar), parça(geometriler.kuleTepesi, koyuAhşap));
       for (const [x, z] of [
@@ -529,6 +605,73 @@ export function binaGövdesiKur(
   }
 }
 
+/** Kolların yönleri: +x, -x, +z, -z (kol +x'e kurulur, y çevresinde döner). */
+const KOL_AÇILARI = [0, Math.PI, -Math.PI / 2, Math.PI / 2] as const;
+
+/**
+ * Duvar, kapı ve kule; taş ya da tahta. Duvarın kollarını, kapının dönen
+ * grubunu döndürür; kulede kol yoktur.
+ */
+function duvarGövdesiKur(kök: Group, tür: BinaTürü, takım: Takım, taş: boolean): Group[] {
+  const gövdeMalz = taş ? taşDuvar : tahta;
+  const koyu = taş ? koyuTaş : koyuAhşap;
+  if (tür === "kule") {
+    kök.add(parça(geometriler.duvarKulesi, gövdeMalz), parça(geometriler.duvarKulesiTepesi, koyu));
+    for (const [x, z] of [
+      [-0.38, -0.38],
+      [0.38, -0.38],
+      [-0.38, 0.38],
+      [0.38, 0.38],
+    ] as const) {
+      const diş = parça(geometriler.duvarKulesiDişi, gövdeMalz);
+      diş.position.set(x, 0, z);
+      kök.add(diş);
+    }
+    const bayrak = bayrakKur(takım, 0, 0);
+    bayrak.position.y = 1.72;
+    kök.add(bayrak);
+    return [];
+  }
+  if (tür === "kapı") {
+    // Kapı x yönünde kurulur; çizgi z boyuncaysa grup çeyrek döner.
+    const kapı = new Group();
+    for (const x of [-0.41, 0.41]) {
+      const direk = parça(geometriler.kapıDireği, gövdeMalz);
+      direk.position.x = x;
+      kapı.add(direk);
+    }
+    for (const x of [-0.16, 0.16]) {
+      const kanat = parça(geometriler.kapıKanadı, koyuAhşap);
+      kanat.position.x = x;
+      kapı.add(kanat);
+    }
+    const bayrak = bayrakKur(takım, 0.41, 0);
+    bayrak.position.y = 0.9;
+    kapı.add(bayrak);
+    kök.add(kapı);
+    return [kapı];
+  }
+  kök.add(parça(taş ? geometriler.taşDireği : geometriler.tahtaDireği, gövdeMalz));
+  const kollar: Group[] = [];
+  for (const açı of KOL_AÇILARI) {
+    const kol = new Group();
+    kol.rotation.y = açı;
+    if (taş) {
+      kol.add(parça(geometriler.taşKolu, gövdeMalz), parça(geometriler.taşKoluDişi, koyu));
+    } else {
+      kol.add(parça(geometriler.tahtaKolu, gövdeMalz));
+      for (const x of [0.125, 0.375]) {
+        const uç = parça(geometriler.kazıkUcu, gövdeMalz);
+        uç.position.x = x;
+        kol.add(uç);
+      }
+    }
+    kollar.push(kol);
+    kök.add(kol);
+  }
+  return kollar;
+}
+
 /** Takım renginde küçük bir bayrak. */
 function bayrakKur(takım: Takım, x: number, z: number): Group {
   const bayrak = new Group();
@@ -571,6 +714,9 @@ const ÇUBUK_YÜKSEKLİKLERİ: Record<BinaTürü, number> = {
   ahır: 1.4,
   gözcüKulesi: 2.2,
   kale: 2.3,
+  duvar: 1.2,
+  kapı: 1.2,
+  kule: 2.3,
 };
 
 /** Temelin köşe kazıkları ve toprağı; bina bitince gizlenir. */
@@ -597,6 +743,8 @@ interface BinaModeli {
   alev: Mesh | null;
   ekin: Group | null;
   pervane: Group | null;
+  /** Duvarın kolları ya da kapının dönen grubu; yoksa boş. */
+  kollar: Group[];
   temel: Group;
   /** Bina en yüksek karoya oturur; alçak kalan karoların üstünü bu kaide doldurur. */
   kaide: Mesh;
@@ -607,6 +755,9 @@ interface BinaModeli {
   anahtar: string;
   /** Modelin dönemi; taraf çağ atlayınca model değişir. */
   dönem: Dönem;
+  /** Modelin türü ve çeşidi; duvar kapıya, kuleye ya da taşa dönünce model değişir. */
+  tür: BinaTürü;
+  çeşit: number;
   /** Modelin en son hangi karede bir binaya eşlendiği; eşlenmeyen model yıkılmış binanındır. */
   kare: number;
   /** Yıkılma animasyonunda geçen süre. */
@@ -679,8 +830,11 @@ export class BinaGörünümü {
     for (const bina of binalar) {
       const istenen = dönem(bina.takım);
       let model = this.modeller.get(bina.kimlik);
-      if (model && model.dönem !== istenen) {
-        // Taraf çağ atladı: bina yeni dönemin modeline geçer, eskisi havuza döner.
+      if (
+        model &&
+        (model.dönem !== istenen || model.tür !== bina.tür || model.çeşit !== binaÇeşidi(bina))
+      ) {
+        // Taraf çağ atladı ya da duvar dönüştü: bina yeni modele geçer, eskisi havuza döner.
         this.havuzaKoy(model);
         model = undefined;
       }
@@ -706,6 +860,7 @@ export class BinaGörünümü {
         model.ekin.scale.y = bitti ? Math.max(0.02, oran) : 0.15 + 0.85 * oran;
       }
       if (model.pervane && bina.tamamlandı) model.pervane.rotation.z = -zaman * 1.4;
+      if (model.kollar.length > 0) this.kollarıAyarla(model.kollar, bina);
       model.gövde.visible = bina.ilerleme > 0;
       // Taşınmak için sökülen bina kurulurken olduğu gibi yavaş yavaş alçalır.
       const boy = bina.sökülüyor ? 1 - bina.sökümİlerlemesi : bina.ilerleme;
@@ -740,6 +895,36 @@ export class BinaGörünümü {
     }
     this.yıkımlarıOynat(dt);
     this.tozlarıOynat(dt);
+  }
+
+  /** Duvar kolları komşu duvara uzanır; kapı çizginin yönüne döner. */
+  private kollarıAyarla(kollar: Group[], bina: Bina): void {
+    const h = this.harita;
+    const { x, z, takım } = bina;
+    const xKomşu = h.duvarTakımı(x + 1, z) === takım || h.duvarTakımı(x - 1, z) === takım;
+    const zKomşu = h.duvarTakımı(x, z + 1) === takım || h.duvarTakımı(x, z - 1) === takım;
+    if (kollar.length === 1) {
+      kollar[0]!.rotation.y = zKomşu && !xKomşu ? Math.PI / 2 : 0;
+      return;
+    }
+    const artıX = h.duvarTakımı(x + 1, z) === takım;
+    const eksiX = h.duvarTakımı(x - 1, z) === takım;
+    const artıZ = h.duvarTakımı(x, z + 1) === takım;
+    const eksiZ = h.duvarTakımı(x, z - 1) === takım;
+    // Tek komşulu parça karşı yöne de uzanır; çizginin ucu kesik durmaz.
+    const yalnız = !xKomşu && !zKomşu;
+    kollar[0]!.visible = artıX || yalnız || (eksiX && !zKomşu);
+    kollar[1]!.visible = eksiX || yalnız || (artıX && !zKomşu);
+    kollar[2]!.visible = artıZ || (eksiZ && !xKomşu);
+    kollar[3]!.visible = eksiZ || (artıZ && !xKomşu);
+    if (kollar.length < 6) return;
+    // Paket modelinde iki yarım yerine tek tam kesit çizilir.
+    const tamX = kollar[0]!.visible && kollar[1]!.visible;
+    const tamZ = kollar[2]!.visible && kollar[3]!.visible;
+    kollar[4]!.visible = tamX;
+    kollar[5]!.visible = tamZ;
+    if (tamX) kollar[0]!.visible = kollar[1]!.visible = false;
+    if (tamZ) kollar[2]!.visible = kollar[3]!.visible = false;
   }
 
   private yıkımıBaşlat(model: BinaModeli): void {
@@ -826,8 +1011,13 @@ export class BinaGörünümü {
     const { x, z } = bina.merkez;
     // Bina alanın en yüksek karosuna oturur; altındaki en alçak karoya kadar kaide iner.
     const üst = this.harita.alanınEnYükseği(bina.x, bina.z, bina.boyut);
-    const derinlik = üst - this.harita.alanınEnAlçağı(bina.x, bina.z, bina.boyut);
+    const alçak = this.harita.alanınEnAlçağı(bina.x, bina.z, bina.boyut);
+    const derinlik = üst - alçak;
     model.kaide.visible = derinlik > 0.001;
+    if (model.kaide.visible) {
+      const renk = (model.kaide.material as MeshStandardMaterial).color;
+      alanınZeminRengi(this.harita, bina.x, bina.z, bina.boyut, alçak, renk);
+    }
     // Üst yüzü zeminin biraz altında kalır ki temelin toprağıyla çakışıp titremesin.
     model.kaide.scale.set(bina.boyut, derinlik + 0.02, bina.boyut);
     model.kaide.position.y = -0.004;
@@ -836,7 +1026,8 @@ export class BinaGörünümü {
     const halkaÜstü = halkaZemini(this.harita, x, z, bina.boyut * 0.57 + 0.14) - üst;
     model.halka.position.y = Math.max(0.08, halkaÜstü + 0.04);
     model.kök.position.copy(model.yer);
-    model.kök.rotation.y = binaYönü(this.harita, bina.merkez);
+    // Duvar ailesi haritanın ızgarasına göre durur; yönünü kollar belirler.
+    model.kök.rotation.y = duvarMı(bina.tür) ? 0 : binaYönü(this.harita, bina.merkez);
     model.kök.visible = true;
     model.gövde.rotation.z = 0;
     this.modeller.set(bina.kimlik, model);
@@ -850,9 +1041,10 @@ export class BinaGörünümü {
       alev,
       ekin,
       pervane,
+      kollar = [],
     } = binaGövdesiKur(bina.tür, bina.takım, dönem, binaÇeşidi(bina));
     const temel = temelKur(bina.boyut);
-    const kaide = parça(kaideGeometrisi, kaideMalzemesi, false);
+    const kaide = parça(kaideGeometrisi, kaideMalzemesi.clone(), false);
     const halka = new Mesh(halkaGeometrisi(bina.boyut), seçimMalzemesi);
     halka.position.y = 0.08;
     halka.visible = false;
@@ -879,6 +1071,7 @@ export class BinaGörünümü {
       alev,
       ekin,
       pervane,
+      kollar,
       temel,
       kaide,
       halka,
@@ -886,6 +1079,8 @@ export class BinaGörünümü {
       çubuk,
       anahtar: havuzAnahtarı(bina, dönem),
       dönem,
+      tür: bina.tür,
+      çeşit: binaÇeşidi(bina),
       kare: 0,
       yıkım: 0,
       yıkımBoyu: 0,

@@ -1,5 +1,5 @@
 import { BİNA_BİLGİSİ, type Bina, type BinaTürü } from "../binalar/bina";
-import type { KurmaSonucu, Oyun, TaşımaSonucu } from "../oyun/oyun";
+import { duvarÇizgisi, type KurmaSonucu, type Oyun, type TaşımaSonucu } from "../oyun/oyun";
 import type { YerleştirmeHayaleti } from "../sahne/yerleştirmeHayaleti";
 import type { SeçimDenetleyici } from "./seçimDenetleyici";
 
@@ -24,6 +24,10 @@ interface Alan {
  * Taşıma: `taşımayaBaşla` aynı kipi taşınan binanın türüyle açar. Köylü
  * seçimi gerekmez; kurulunca temel yerine `Oyun.taşı` çağrılır.
  *
+ * Duvar: fareyle başlangıç karosuna basılıp sürüklenir, bırakınca çizgi
+ * boyunca parçalar konur (Shift basılıysa kip açık kalır). Dokunmatikte ilk
+ * dokunuş başlangıcı, sonrakiler bitişi seçer; "Kur" düğmesi parçaları koyar.
+ *
  * Kurulamayan yerde nedeni `bildir` ile söylenir.
  */
 export class YerleştirmeDenetleyici {
@@ -35,6 +39,15 @@ export class YerleştirmeDenetleyici {
   private sabit: Alan | null = null;
   /** İmleci izleyen hayaletin yeri; her karede yeni nesne oluşturmadan yeniden yazılır. */
   private readonly geçiciAlan: Alan = { x: 0, z: 0 };
+  /** Duvar çizgisinin başlangıcı; fareyle basılıyken ya da dokunmatikte seçilince dolar. */
+  private duvarBaşı: Alan | null = null;
+  /** Dokunmatikte başlangıç seçildi mi? Seçildiyse sonraki dokunuş bitişi taşır. */
+  private duvarBaşıSeçildi = false;
+  /** Çizilen çizgi; uçlar değişmedikçe yeniden hesaplanmaz. */
+  private çizgi: Alan[] = [];
+  private çizgiUçları = { ax: NaN, az: NaN, bx: NaN, bz: NaN };
+  /** Çizginin her parçasının uygunluğu: 1 uygun, 0 değil. */
+  private readonly uygunlar = new Uint8Array(40);
 
   constructor(
     private readonly tuval: HTMLCanvasElement,
@@ -53,6 +66,13 @@ export class YerleştirmeDenetleyici {
     tuval.addEventListener("pointerleave", (o) => {
       if (o.pointerType !== "touch") this.fare = null;
     });
+    // Bırakma tuvalin dışında da olabilir.
+    window.addEventListener("pointerup", (o) => this.bırakıldı(o));
+  }
+
+  /** Duvar kipi mi? */
+  private get duvarMı(): boolean {
+    return this.tür === "duvar" && this.taşınanBina === null;
   }
 
   /** Yerleştirilen bina; kip kapalıysa `null`. */
@@ -74,6 +94,8 @@ export class YerleştirmeDenetleyici {
     this.tür = tür;
     this.taşınanBina = null;
     this.sabit = null;
+    this.duvarBaşı = null;
+    this.duvarBaşıSeçildi = false;
     // Dokunmatikte imleç yoktur: hayalet ekranın ortasındaki karoya konur.
     if (this.dokunmatikMi()) {
       const kutu = this.tuval.getBoundingClientRect();
@@ -91,6 +113,8 @@ export class YerleştirmeDenetleyici {
     this.tür = null;
     this.taşınanBina = null;
     this.sabit = null;
+    this.duvarBaşı = null;
+    this.duvarBaşıSeçildi = false;
     this.hayalet.gizle();
   }
 
@@ -100,13 +124,22 @@ export class YerleştirmeDenetleyici {
     const alan = this.alan(x, y);
     if (!alan) return;
     this.sabit = alan;
+    if (this.duvarMı) {
+      // İlk dokunuş başlangıçtır; sonrakiler yalnızca bitişi taşır.
+      if (!this.duvarBaşıSeçildi) {
+        this.duvarBaşı = { ...alan };
+        this.duvarBaşıSeçildi = true;
+      }
+      return;
+    }
     const sonuç = this.oyun.yerleşimDenetle(this.tür, 0, alan.x, alan.z);
     if (sonuç !== "uygun") this.bildir(sonuç);
   }
 
   /** Parmak hayaletin üstünde mi? Öyleyse sürükleme hayaleti taşır, kamerayı değil. */
   hayaletinÜstündeMi(x: number, y: number): boolean {
-    if (!this.tür || !this.sabit) return false;
+    // Duvarda sürükleme kameranındır; uçlar dokunarak seçilir.
+    if (!this.tür || !this.sabit || this.duvarMı) return false;
     const nokta = this.seçim.zemindekiNokta(x, y);
     if (!nokta) return false;
     const boyut = BİNA_BİLGİSİ[this.tür].boyut;
@@ -129,7 +162,9 @@ export class YerleştirmeDenetleyici {
 
   /** Dokunmatik "Kur" düğmesi: sabit yere temeli koyar. */
   sabitYereKur(): void {
-    if (this.sabit) this.kur(this.sabit, false);
+    if (!this.sabit) return;
+    if (this.duvarMı) this.duvarıKur(this.duvarBaşı ?? this.sabit, this.sabit, false);
+    else this.kur(this.sabit, false);
   }
 
   /** Her karede hayaleti yerine koyar ve rengini yerin uygunluğuna göre ayarlar. */
@@ -146,12 +181,79 @@ export class YerleştirmeDenetleyici {
       this.hayalet.gizle();
       return;
     }
+    if (this.duvarMı) {
+      this.duvarıGöster(this.duvarBaşı ?? alan, alan);
+      return;
+    }
     const uygun = this.oyun.yerleşimDenetle(this.tür, 0, alan.x, alan.z) === "uygun";
     this.hayalet.göster(this.tür, alan.x, alan.z, uygun, this.sabit !== null);
   }
 
+  /** Çizgiyi uçları değişince yeniden hesaplar; parçaların uygunluğunu her karede sınar. */
+  private duvarıGöster(baş: Alan, son: Alan): void {
+    const u = this.çizgiUçları;
+    if (u.ax !== baş.x || u.az !== baş.z || u.bx !== son.x || u.bz !== son.z) {
+      u.ax = baş.x;
+      u.az = baş.z;
+      u.bx = son.x;
+      u.bz = son.z;
+      this.çizgi = duvarÇizgisi(baş, son);
+    }
+    const bedel = this.oyun.binaBedeli("duvar", 0);
+    const hazine = this.oyun.hazine(0);
+    // Hazine kaç parçaya yetiyorsa o kadarı yeşildir; sonrakiler kırmızı.
+    let yeten = Infinity;
+    for (const cins in bedel) {
+      const miktar = bedel[cins as keyof typeof bedel] ?? 0;
+      if (miktar > 0) {
+        yeten = Math.min(yeten, Math.floor(hazine.miktar(cins as keyof typeof bedel) / miktar));
+      }
+    }
+    for (let i = 0; i < this.çizgi.length; i++) {
+      const k = this.çizgi[i]!;
+      const uygun = this.oyun.yerleşimDenetle("duvar", 0, k.x, k.z) === "uygun" && yeten > 0;
+      if (uygun) yeten--;
+      this.uygunlar[i] = uygun ? 1 : 0;
+    }
+    this.hayalet.duvarGöster(this.çizgi, this.uygunlar, this.duvarBaşı !== null);
+  }
+
+  /** Çizgi boyunca parçaları koyar; hiçbiri konamazsa nedenini söyler. */
+  private duvarıKur(baş: Alan, son: Alan, sürdür: boolean): void {
+    if (!this.köylüVarMı()) return;
+    const konan = this.oyun.duvarÇiz(0, baş, son, this.köylüler());
+    if (konan === 0) {
+      let neden: Exclude<KurmaSonucu, "uygun"> = "kaynakYetersiz";
+      const sonuç = this.oyun.yerleşimDenetle("duvar", 0, baş.x, baş.z);
+      if (
+        sonuç !== "uygun" &&
+        !duvarÇizgisi(baş, son).some(
+          (k) => this.oyun.yerleşimDenetle("duvar", 0, k.x, k.z) === "uygun",
+        )
+      ) {
+        neden = sonuç;
+      }
+      this.bildir(neden);
+      this.duvarBaşı = null;
+      this.duvarBaşıSeçildi = false;
+      return;
+    }
+    if (sürdür) {
+      this.duvarBaşı = null;
+      this.duvarBaşıSeçildi = false;
+      this.sabit = null;
+    } else this.vazgeç();
+  }
+
+  private bırakıldı(o: PointerEvent): void {
+    if (!this.duvarMı || o.pointerType === "touch" || o.button !== 0 || !this.duvarBaşı) return;
+    const son = this.alan(o.clientX, o.clientY) ?? this.duvarBaşı;
+    this.duvarıKur(this.duvarBaşı, son, o.shiftKey);
+  }
+
   private basıldı(o: PointerEvent): void {
-    if (!this.tür || o.pointerType === "touch") return;
+    // Orta tuş kameraya kalır: yerleştirirken de harita sürüklenerek kaydırılır.
+    if (!this.tür || o.pointerType === "touch" || o.button === 1) return;
     o.stopImmediatePropagation();
     o.preventDefault();
     if (o.button === 2) {
@@ -162,6 +264,11 @@ export class YerleştirmeDenetleyici {
     this.fare = { x: o.clientX, y: o.clientY };
     const alan = this.alan(o.clientX, o.clientY);
     if (!alan) return;
+    if (this.duvarMı) {
+      // Basılı tutulur, sürüklenir; bırakınca `bırakıldı` kurar.
+      this.duvarBaşı = alan;
+      return;
+    }
     if (o.shiftKey) {
       this.kur(alan, true);
       return;

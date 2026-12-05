@@ -51,6 +51,16 @@ export interface ZorlukAyarı {
   kervanHedefi: number;
   /** Aynı anda en fazla temel sayısı. */
   temelSınırı: number;
+  /** Saldırı altındaki obanın zilini çalar mı? */
+  zilÇalar: boolean;
+  /** Tehlikedeki beyi, canı yarının altına inince obaya ya da kaleye sığındırır mı? */
+  beyiSığındırır: boolean;
+  /** Beyin yanındaki düşman askerleri dostlardan çoksa beyi hemen sığındırır mı? */
+  beyiKollar: boolean;
+  /** Saldırı yolundaki beyi Demir Çağı'ndan sonra saldırı dalgasına katar mı? */
+  beyiSaldırtır: boolean;
+  /** Saldırı dalgası yakında gördüğü oyuncu beyine yüklenir mi? */
+  beyeYüklenir: boolean;
 }
 
 export const ZORLUK_AYARLARI: Record<Zorluk, ZorlukAyarı> = {
@@ -76,6 +86,11 @@ export const ZORLUK_AYARLARI: Record<Zorluk, ZorlukAyarı> = {
     köyleİlgilenir: false,
     kervanHedefi: 0,
     temelSınırı: 1,
+    zilÇalar: false,
+    beyiSığındırır: false,
+    beyiKollar: false,
+    beyiSaldırtır: false,
+    beyeYüklenir: false,
   },
   normal: {
     kararAralığı: 1.5,
@@ -99,6 +114,11 @@ export const ZORLUK_AYARLARI: Record<Zorluk, ZorlukAyarı> = {
     köyleİlgilenir: true,
     kervanHedefi: 2,
     temelSınırı: 2,
+    zilÇalar: true,
+    beyiSığındırır: true,
+    beyiKollar: false,
+    beyiSaldırtır: false,
+    beyeYüklenir: true,
   },
   zor: {
     kararAralığı: 1,
@@ -122,6 +142,11 @@ export const ZORLUK_AYARLARI: Record<Zorluk, ZorlukAyarı> = {
     köyleİlgilenir: true,
     kervanHedefi: 3,
     temelSınırı: 2,
+    zilÇalar: true,
+    beyiSığındırır: true,
+    beyiKollar: true,
+    beyiSaldırtır: true,
+    beyeYüklenir: true,
   },
 };
 

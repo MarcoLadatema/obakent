@@ -1,4 +1,4 @@
-import type { BirimTürü, DünyaNoktası, Takım } from "../birimler/birim";
+import type { Birim, BirimTürü, DünyaNoktası, Takım } from "../birimler/birim";
 import type { Harita, KaroKonumu } from "../dünya/harita";
 import type { Çağ } from "../çağlar/çağ";
 import type { GeliştirmeAdı } from "../çağlar/geliştirme";
@@ -15,7 +15,10 @@ export type BinaTürü =
   | "atışAlanı"
   | "ahır"
   | "gözcüKulesi"
-  | "kale";
+  | "kale"
+  | "duvar"
+  | "kapı"
+  | "kule";
 
 /** Kurma menüsündeki sıra; menüde yalnızca açılmış olanlar görünür. */
 export const KURULABİLİR_BİNALAR: readonly BinaTürü[] = [
@@ -30,7 +33,15 @@ export const KURULABİLİR_BİNALAR: readonly BinaTürü[] = [
   "ahır",
   "gözcüKulesi",
   "kale",
+  "duvar",
 ];
+
+/** Duvar ailesi: 1 × 1 parçalar; kapı ve kule bitmiş duvardan çevrilir. */
+export type DuvarTürü = "duvar" | "kapı" | "kule";
+
+export function duvarMı(tür: BinaTürü): tür is DuvarTürü {
+  return tür === "duvar" || tür === "kapı" || tür === "kule";
+}
 
 /** Binanın menzildeki düşmana attığı ok. */
 export interface BinaOku {
@@ -176,7 +187,74 @@ export const BİNA_BİLGİSİ: Record<BinaTürü, BinaBilgisi> = {
     çağ: 3,
     ok: { saldırı: 10, menzil: 8, aralık: 2 },
   },
+  duvar: {
+    boyut: 1,
+    nüfus: 0,
+    maliyet: { odun: 3 },
+    süre: 4,
+    bırakılan: [],
+    üretim: false,
+    can: 200,
+    çağ: 0,
+  },
+  kapı: {
+    boyut: 1,
+    nüfus: 0,
+    maliyet: {},
+    süre: 4,
+    bırakılan: [],
+    üretim: false,
+    can: 200,
+    çağ: 0,
+  },
+  kule: {
+    boyut: 1,
+    nüfus: 0,
+    maliyet: { odun: 60 },
+    süre: 25,
+    bırakılan: [],
+    üretim: false,
+    can: 350,
+    çağ: 1,
+    ok: { saldırı: 4, menzil: 6, aralık: 2 },
+  },
 };
+
+/** "Taş duvar" geliştirmesinden sonra duvar ailesinin değerleri. */
+export const TAŞ_DUVAR_BİLGİSİ: Record<DuvarTürü, BinaBilgisi> = {
+  duvar: { ...BİNA_BİLGİSİ.duvar, maliyet: { taş: 4 }, süre: 6, can: 700, çağ: 2 },
+  kapı: { ...BİNA_BİLGİSİ.kapı, süre: 6, can: 700, çağ: 2 },
+  kule: {
+    ...BİNA_BİLGİSİ.kule,
+    maliyet: { taş: 100, odun: 50 },
+    süre: 40,
+    can: 1000,
+    çağ: 2,
+    ok: { saldırı: 7, menzil: 7, aralık: 2 },
+  },
+};
+
+/** Sur ustası: duvar ailesinin canının çarpanı. */
+export const SUR_USTASI_CAN_ÇARPANI = 1.5;
+
+/**
+ * Duvar ailesinin dört biçimi (tahta ya da taş, sur ustasıyla ya da değil);
+ * bina değerlerini her sorguda yeniden kurmasın diye bir kez hesaplanır.
+ */
+const DUVAR_BİÇİMLERİ = Object.fromEntries(
+  (["duvar", "kapı", "kule"] as const).map((tür) => {
+    const biçimler = [BİNA_BİLGİSİ[tür], TAŞ_DUVAR_BİLGİSİ[tür]].flatMap((b) => [
+      b,
+      { ...b, can: b.can * SUR_USTASI_CAN_ÇARPANI },
+    ]);
+    return [tür, biçimler];
+  }),
+) as Record<DuvarTürü, BinaBilgisi[]>;
+
+/** Duvar parçasının değerleri. */
+export function duvarBilgisi(tür: DuvarTürü, taş: boolean, güçlü: boolean): BinaBilgisi {
+  return DUVAR_BİÇİMLERİ[tür][(taş ? 2 : 0) + (güçlü ? 1 : 0)]!;
+}
 
 /** Temelin canı en az bitmiş binanın bu kadarıdır. */
 export const TEMEL_CAN_ORANI = 0.1;
@@ -246,10 +324,30 @@ export class Bina {
   taşınan: Bina | null = null;
   /** Bedeli ödenmeden konmuş temel (taşıma); iptal edilince iade yapılmaz. */
   bedelsiz = false;
+  /** Sığınaktaki birimler (oba, kale); sırayla girdikleri gibi. */
+  readonly sığınanlar: Birim[] = [];
+  /** Obanın zili çalıyor mu? Çalarken bölgedeki köylüler içeri çağrılmıştır. */
+  zilÇalıyor = false;
+  /** Sığınak doluyken yakında düşman askeri görüldü mü? Kendiliğinden çıkış buna bakar. */
+  tehlikeGörüldü = false;
+  /** Tehlike görüldükten sonra düşmansız geçen süre (saniye). */
+  güvenliSüre = 0;
+  /** Sığınağın sonraki tehlike taramasına kalan süre (saniye). */
+  tehlikeSayacı = 0;
+  /** Duvar ailesi: taşa dönmüş mü? */
+  taşMı = false;
+  /** Duvar ailesi: sur ustası özelliğiyle canı artmış mı? */
+  güçlü = false;
+  /**
+   * Kuleye çevrilmekte olan duvar: çevrilmeden önceki türü ve bitmiş duvarın
+   * canı. İptal edilirse parça buna döner; kule bitince boşalır.
+   */
+  dönüşenden: { tür: DuvarTürü; can: number } | null = null;
 
   constructor(
     readonly kimlik: number,
-    readonly tür: BinaTürü,
+    /** Duvar kapıya ya da kuleye çevrilince değişir; öbür binalarda sabittir. */
+    public tür: BinaTürü,
     readonly takım: Takım,
     /** Kapladığı alanın sol alt karosu. */
     readonly x: number,
@@ -262,16 +360,22 @@ export class Bina {
   }
 
   get bilgi(): BinaBilgisi {
-    return BİNA_BİLGİSİ[this.tür];
+    return duvarMı(this.tür)
+      ? duvarBilgisi(this.tür, this.taşMı, this.güçlü)
+      : BİNA_BİLGİSİ[this.tür];
   }
 
   get boyut(): number {
     return this.bilgi.boyut;
   }
 
-  /** Binanın şu anki en yüksek canı: temelde ilerlemeyle orantılı. */
+  /**
+   * Binanın şu anki en yüksek canı: temelde ilerlemeyle orantılı. Kuleye
+   * çevrilen duvar, duvarın canından aşağı düşmez.
+   */
   get enYüksekCan(): number {
-    return this.bilgi.can * Math.max(TEMEL_CAN_ORANI, this.ilerleme);
+    const kurulan = this.bilgi.can * Math.max(TEMEL_CAN_ORANI, this.ilerleme);
+    return this.dönüşenden ? Math.max(kurulan, this.dönüşenden.can) : kurulan;
   }
 
   get tamamlandı(): boolean {

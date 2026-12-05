@@ -9,6 +9,22 @@ interface WebkitBelge {
 interface WebkitÖğe {
   webkitRequestFullscreen?: () => Promise<void> | void;
 }
+/** Klavye kilidi (Keyboard Lock): yalnızca Chrome ve Edge'de var. */
+interface KlavyeKilidi {
+  keyboard?: { lock?: (tuşlar: string[]) => Promise<void>; unlock?: () => void };
+}
+
+/**
+ * Tam ekranda Esc'i oyuna bırakır. Tarayıcı normalde Esc'e basılınca tam
+ * ekrandan çıkar; kilit açıkken kısa basış oyuna gider (iptal, duraklatma),
+ * tam ekrandan çıkmak için Esc basılı tutulur. Kilit tam ekran dışında
+ * çalışmaz; desteklenmeyen tarayıcıda Esc eskisi gibi tam ekrandan çıkarır.
+ */
+function escKilidiniGüncelle(): void {
+  const klavye = (navigator as Navigator & KlavyeKilidi).keyboard;
+  if (tamEkrandaMı()) klavye?.lock?.(["Escape"]).catch(() => undefined);
+  else klavye?.unlock?.();
+}
 
 /** Tarayıcı sayfayı tam ekrana alabiliyor mu? iPhone'daki Safari alamaz. */
 export function tamEkranDesteklenirMi(): boolean {
@@ -57,7 +73,11 @@ export function tamEkranDüğmeleriniKur(çevirmen: Çevirmen): void {
       değiştir().catch(() => undefined);
     });
   }
-  document.addEventListener("fullscreenchange", yaz);
-  document.addEventListener("webkitfullscreenchange", yaz);
+  const değişti = () => {
+    yaz();
+    escKilidiniGüncelle();
+  };
+  document.addEventListener("fullscreenchange", değişti);
+  document.addEventListener("webkitfullscreenchange", değişti);
   yaz();
 }

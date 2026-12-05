@@ -244,7 +244,7 @@ function onarımBitti(ortam: KurmaOrtamı, birim: Birim, bina: Bina): void {
 function yereYürü(ortam: KurmaOrtamı, birim: Birim, görev: KurmaGörevi): boolean {
   const { harita } = ortam;
   if (görev.yer) {
-    const yol = yolBul(harita, birim.karo, görev.yer.karo);
+    const yol = yolBul(harita, birim.karo, görev.yer.karo, birim.takım);
     if (yol !== null) {
       birim.yolAta(harita, yol, görev.yer.nokta);
       return true;
@@ -259,7 +259,7 @@ function yereYürü(ortam: KurmaOrtamı, birim: Birim, görev: KurmaGörevi): bo
     .çevreKaroları(harita, birim)
     .filter((k) => !tutulan.has(`${k.x},${k.z}`))
     .map((karo) => ({ karo, ceza: köşeKarosuMu(bina, karo) ? KÖŞE_CEZASI : 0 }));
-  const bulunan = yolBulEnYakına(harita, birim.karo, adaylar);
+  const bulunan = yolBulEnYakına(harita, birim.karo, adaylar, birim.takım);
   if (!bulunan) return false;
 
   const karo = adaylar[bulunan.hedef]!.karo;

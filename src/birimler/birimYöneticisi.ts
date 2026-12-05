@@ -48,7 +48,7 @@ export class BirimYöneticisi {
     const grup = new Set(seçililer);
     const dolu = new Set<string>();
     for (const b of this.birimler) {
-      if (grup.has(b)) continue;
+      if (grup.has(b) || b.sığınak) continue;
       if (!b.hareketEdiyorMu) dolu.add(`${b.karo.x},${b.karo.z}`);
       if (b.görev?.yer) dolu.add(`${b.görev.yer.karo.x},${b.görev.yer.karo.z}`);
     }
@@ -74,7 +74,7 @@ export class BirimYöneticisi {
         başarılı++;
         return;
       }
-      const yol = yolBul(this.harita, birim.karo, varış);
+      const yol = yolBul(this.harita, birim.karo, varış, birim.takım);
       if (yol === null) return;
       birim.yolAta(this.harita, yol);
       başarılı++;
@@ -88,7 +88,7 @@ export class BirimYöneticisi {
       const varış = birim.bekleyenVarış;
       if (!varış) continue;
       if (!yolBütçesiVarMı()) return;
-      const yol = yolBul(this.harita, birim.karo, varış);
+      const yol = yolBul(this.harita, birim.karo, varış, birim.takım);
       if (yol === null) birim.dur();
       else birim.yolAta(this.harita, yol);
     }
@@ -123,7 +123,7 @@ export class BirimYöneticisi {
       const birim = liste[i]!;
       const hedef = birim.sıradakiNokta;
       yürüyor[i] = 0;
-      if (!hedef) continue;
+      if (!hedef || birim.sığınak) continue;
       const dx = hedef.x - birim.x;
       const dz = hedef.z - birim.z;
       const uzunluk = Math.hypot(dx, dz);
@@ -146,6 +146,7 @@ export class BirimYöneticisi {
       for (let j = 0; j < n; j++) {
         if (j === i) continue;
         const b = liste[j]!;
+        if (b.sığınak) continue;
         const rx = b.x - a.x;
         const rz = b.z - a.z;
         const ileri = rx * ax + rz * az;
@@ -177,8 +178,10 @@ export class BirimYöneticisi {
     const liste = this.birimler;
     for (let i = 0; i < liste.length; i++) {
       const a = liste[i]!;
+      if (a.sığınak) continue;
       for (let j = i + 1; j < liste.length; j++) {
         const b = liste[j]!;
+        if (b.sığınak) continue;
         const dx = b.x - a.x;
         const dz = b.z - a.z;
         const mesafeKare = dx * dx + dz * dz;
@@ -202,7 +205,7 @@ export class BirimYöneticisi {
   private it(birim: Birim, dx: number, dz: number): void {
     const yeniX = birim.x + dx;
     const yeniZ = birim.z + dz;
-    if (this.harita.geçilebilirMi(Math.floor(yeniX), Math.floor(yeniZ))) {
+    if (this.harita.geçilebilirMi(Math.floor(yeniX), Math.floor(yeniZ), birim.takım)) {
       birim.x = yeniX;
       birim.z = yeniZ;
     }

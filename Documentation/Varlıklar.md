@@ -6,7 +6,7 @@ Yalnızca **CC0** ya da açıkça ticari ve türev kullanıma izin veren lisansl
 
 | Varlık                                                               | Kaynak                                                                                                                                                      | Lisans                                                       | Nerede kullanılıyor                                                                     |
 | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
-| Ultimate Fantasy RTS (Quaternius)                                    | [quaternius.com/packs/ultimatefantasyrts.html](https://quaternius.com/packs/ultimatefantasyrts.html)                                                        | CC0                                                          | Binalar, köy evleri ve kulesi, ağaç, taş ve altın karoları                              |
+| Ultimate Fantasy RTS (Quaternius)                                    | [quaternius.com/packs/ultimatefantasyrts.html](https://quaternius.com/packs/ultimatefantasyrts.html)                                                        | CC0                                                          | Binalar, duvar, kapı ve kuleler, köy evleri ve kulesi, ağaç, taş ve altın karoları      |
 | RPG Character Pack (Quaternius)                                      | [quaternius.com/packs/rpgcharacters.html](https://quaternius.com/packs/rpgcharacters.html)                                                                  | CC0                                                          | Köylü, mızraklı, okçu, kılıçlı, atlının ve şövalyenin binicisi                          |
 | Ultimate Animated Animal Pack (Quaternius)                           | [quaternius.com/packs/ultimateanimatedanimals.html](https://quaternius.com/packs/ultimateanimatedanimals.html)                                              | CC0                                                          | Atlının ve şövalyenin atı, kervanın eşeği, geyik                                        |
 | Castle Kit (Kenney)                                                  | [kenney.nl/assets/castle-kit](https://kenney.nl/assets/castle-kit)                                                                                          | CC0                                                          | Mancınık                                                                                |
@@ -25,7 +25,7 @@ Yalnızca **CC0** ya da açıkça ticari ve türev kullanıma izin veren lisansl
 
 ## Seslerin hazırlanması
 
-Ses paketleri de depoya girmez; yalnızca hazırlanmış çıktıları girer: `src/ses/varlıklar/*.mp3` ve `süreler.json`. Hangi dosyanın hangi adla, nasıl kesilerek alınacağı `src/ses/sesListesi.ts` içindedir. Paketler tek bir klasörde şu alt klasörlere açılır, sonra komut çalıştırılır (ffmpeg gerekir):
+Ham ses paketleri `paketler/sesler`, `paketler/müzik` ve `paketler/ortam` altında arşiv olarak durur; oyun yalnızca hazırlanmış çıktıları kullanır: `src/ses/varlıklar/*.mp3` ve `süreler.json`. Hangi dosyanın hangi adla, nasıl kesilerek alınacağı `src/ses/sesListesi.ts` içindedir. Paketler tek bir klasörde şu alt klasörlere açılır, sonra komut çalıştırılır (ffmpeg gerekir):
 
 | Alt klasör      | İçerik                                                                            |
 | --------------- | --------------------------------------------------------------------------------- |
@@ -47,7 +47,7 @@ Her ses gerekiyorsa baştaki sessizliğinden ayıklanır, listedeki en uzun sür
 
 ## Modellerin hazırlanması
 
-Paketler depoya girmez; yalnızca hazırlanmış çıktıları girer: `src/sahne/varlıklar/modeller.glb`. Hangi dosyanın hangi adla, hangi boyda ve hangi animasyonlarla alınacağı `src/sahne/modelListesi.ts` içindedir. Paketler indirilip tek bir klasörde şu alt klasörlere açılır, sonra komut çalıştırılır:
+Ham model paketleri `paketler/modeller` altında arşiv olarak durur; oyun yalnızca hazırlanmış çıktıyı kullanır: `src/sahne/varlıklar/modeller.glb`. Hangi dosyanın hangi adla, hangi boyda ve hangi animasyonlarla alınacağı `src/sahne/modelListesi.ts` içindedir. Paketler indirilip tek bir klasörde şu alt klasörlere açılır, sonra komut çalıştırılır:
 
 | Alt klasör | İçerik                                                            |
 | ---------- | ----------------------------------------------------------------- |
@@ -72,7 +72,7 @@ Köşe verisi ve animasyonlar meshopt ile sıkıştırılır.
 
 Kullanılan dosyalar:
 
-- **rts:** `TowerHouse_FirstAge`, `TowerHouse_SecondAge`, `Houses_FirstAge_{1,2,3}_Level1`, `Houses_FirstAge_{1,2,3}_Level3`, `Houses_SecondAge_1_Level2`, `Houses_SecondAge_{2,3}_Level1`, `Storage_{FirstAge,SecondAge}_Level1`, `Farm_FirstAge_Level3`, `Farm_FirstAge_Level3_Wheat`, `Farm_SecondAge_Level{1,3}`, `Windmill_{FirstAge,SecondAge}`, `Barracks_FirstAge_Level3`, `Barracks_SecondAge_Level{1,3}`, `Archery_{FirstAge,SecondAge}_Level1`, `WatchTower_FirstAge_Level3`, `WatchTower_SecondAge_Level3`, `Wonder_SecondAge_Level3`, `Resource_Tree1`, `Resource_Tree2`, `Resource_PineTree`, `Resource_Rock_{1,2}`, `Resource_Gold_{1,2}`
+- **rts:** `TowerHouse_FirstAge`, `TowerHouse_SecondAge`, `Houses_FirstAge_{1,2,3}_Level1`, `Houses_FirstAge_{1,2,3}_Level3`, `Houses_SecondAge_1_Level2`, `Houses_SecondAge_{2,3}_Level1`, `Storage_{FirstAge,SecondAge}_Level1`, `Farm_FirstAge_Level3`, `Farm_FirstAge_Level3_Wheat`, `Farm_SecondAge_Level{1,3}`, `Windmill_{FirstAge,SecondAge}`, `Barracks_FirstAge_Level3`, `Barracks_SecondAge_Level{1,3}`, `Archery_{FirstAge,SecondAge}_Level1`, `WatchTower_FirstAge_Level3`, `WatchTower_SecondAge_Level3`, `Wonder_SecondAge_Level3`, `Wall_FirstAge`, `Wall_SecondAge`, `WallTowers_Door_FirstAge`, `WallTowers_Door_SecondAge`, `WatchTower_FirstAge_Level2`, `WatchTower_SecondAge_Level2`, `Resource_Tree1`, `Resource_Tree2`, `Resource_PineTree`, `Resource_Rock_{1,2}`, `Resource_Gold_{1,2}`
 - **karakter:** `Monk` (köylü), `Cleric` (mızraklı), `Ranger` (okçu), `Warrior` (kılıçlı, şövalyenin binicisi), `Rogue` (atlının binicisi)
 - **hayvan:** `Horse`, `Horse_White`, `Donkey`, `Deer`
 - **kale:** `siege-catapult`

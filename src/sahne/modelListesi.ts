@@ -73,6 +73,15 @@ export const MODEL_KAYNAKLARI = {
   "köy.ev.2": { dosya: "Houses_FirstAge_3_Level3", genişlik: 1.25 },
   "köy.kule": { dosya: "WatchTower_FirstAge_Level3", genişlik: 0.8 },
   mancınık: { paket: "kale", dosya: "siege-catapult", genişlik: 0.95 },
+  // Duvar ailesi malzemeye göre adlanır: tahta ya da taş (dönem değil, taş duvar geliştirmesi).
+  // Duvar düz bir kesittir; oyun onu karonun yarısına sıkıştırıp komşuya uzanan kol yapar.
+  "duvar.tahta": { dosya: "Wall_FirstAge", genişlik: 1.6 },
+  "duvar.taş": { dosya: "Wall_SecondAge", genişlik: 2.1 },
+  // Kapının iki yanındaki burçlar komşu parçaların üstüne taşar.
+  "kapı.tahta": { dosya: "WallTowers_Door_FirstAge", genişlik: 2.0 },
+  "kapı.taş": { dosya: "WallTowers_Door_SecondAge", genişlik: 1.9 },
+  "kule.tahta": { dosya: "WatchTower_FirstAge_Level2", genişlik: 1.0 },
+  "kule.taş": { dosya: "WatchTower_SecondAge_Level2", genişlik: 1.0 },
 } as const satisfies Record<string, ModelKaynağı>;
 
 export type ModelAdı = keyof typeof MODEL_KAYNAKLARI;

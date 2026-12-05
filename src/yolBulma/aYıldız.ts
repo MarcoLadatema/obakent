@@ -52,8 +52,32 @@ export function yolBul(
   harita: Harita,
   başlangıç: KaroKonumu,
   hedef: KaroKonumu,
+  takım = -1,
 ): KaroKonumu[] | null {
-  return yolBulEnYakına(harita, başlangıç, [{ karo: hedef }])?.yol ?? null;
+  return yolBulEnYakına(harita, başlangıç, [{ karo: hedef }], takım)?.yol ?? null;
+}
+
+/** Duvar kırma aramasında düşman duvarından geçmenin ek bedeli (karo). */
+export const DUVAR_BEDELİ = 12;
+
+/**
+ * Duvar kırma araması: düşman duvarları (duvar, kapı, duvar kulesi) yüksek
+ * bedelle geçilebilir sayılır. Yol bulunursa yolun ilk düşman duvarı döner;
+ * birim önce onu yıkar. Duvar gerekmeden yol varsa ya da hiç yol yoksa `null`.
+ */
+export function yoldakiDuvar(
+  harita: Harita,
+  başlangıç: KaroKonumu,
+  hedefler: readonly YolHedefi[],
+  takım: number,
+): KaroKonumu | null {
+  const bulunan = yolBulEnYakına(harita, başlangıç, hedefler, takım, true);
+  if (!bulunan) return null;
+  for (const k of bulunan.yol) {
+    const sahip = harita.duvarTakımı(k.x, k.z);
+    if (sahip >= 0 && sahip !== takım) return k;
+  }
+  return null;
 }
 
 /**
@@ -65,10 +89,19 @@ export function yolBulEnYakına(
   harita: Harita,
   başlangıç: KaroKonumu,
   hedefler: readonly YolHedefi[],
+  takım = -1,
+  duvarKır = false,
 ): { yol: KaroKonumu[]; hedef: number } | null {
+  /** Düşman duvarı mı? Duvar kırma aramasında bedelle geçilir. */
+  const kırılır = (x: number, z: number) => {
+    if (!duvarKır) return false;
+    const sahip = harita.duvarTakımı(x, z);
+    return sahip >= 0 && sahip !== takım;
+  };
+  const geçer = (x: number, z: number) => harita.geçilebilirMi(x, z, takım) || kırılır(x, z);
   const geçerli: { i: number; x: number; z: number; ceza: number; sıra: number }[] = [];
   hedefler.forEach((h, sıra) => {
-    if (!harita.geçilebilirMi(h.karo.x, h.karo.z)) return;
+    if (!harita.geçilebilirMi(h.karo.x, h.karo.z, takım)) return;
     const i = harita.indeks(h.karo.x, h.karo.z);
     geçerli.push({ i, x: h.karo.x, z: h.karo.z, ceza: h.ceza ?? 0, sıra });
   });
@@ -123,13 +156,13 @@ export function yolBulEnYakına(
     for (const [dx, dz, maliyet] of YÖNLER) {
       const nx = x + dx;
       const nz = z + dz;
-      if (!harita.geçilebilirMi(nx, nz)) continue;
+      if (!geçer(nx, nz)) continue;
       if (dx !== 0 && dz !== 0) {
-        if (!harita.geçilebilirMi(x + dx, z) || !harita.geçilebilirMi(x, z + dz)) continue;
+        if (!geçer(x + dx, z) || !geçer(x, z + dz)) continue;
       }
       const ni = harita.indeks(nx, nz);
       if (t.kapalı[ni] === nesil) continue;
-      const yeniG = g + maliyet;
+      const yeniG = g + maliyet + (kırılır(nx, nz) ? DUVAR_BEDELİ : 0);
       if (t.damga[ni] === nesil && yeniG >= t.g[ni]!) continue;
       t.damga[ni] = nesil;
       t.g[ni] = yeniG;

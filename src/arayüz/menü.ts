@@ -5,6 +5,7 @@ export type MenüSayfası = "ana" | "duraklatma" | "yeniMaç" | "ayarlar" | "nas
 
 const SAYFALAR: readonly MenüSayfası[] = ["ana", "duraklatma", "yeniMaç", "ayarlar", "nasıl"];
 const ZORLUK_ANAHTARI = "obakent.zorluk";
+const BEY_KURALI_ANAHTARI = "obakent.beyKuralı";
 /** Sayfa yenilenince menü yerine maçı doğrudan başlatan tek kullanımlık işaret. */
 const BAŞLAT_ANAHTARI = "obakent.başlat";
 /** Sayfa yenilenince menünün açılacağı sayfa (başka harita, dil değişimi). */
@@ -48,6 +49,7 @@ export class Menü {
   private zorluk: Zorluk = sonZorluk() ?? "normal";
   private readonly zorlukDüğmeleri: HTMLButtonElement[];
   private readonly haritaNumarası = sayfaÖğesi("harita-numarası") as HTMLInputElement;
+  private readonly beyKuralıKutusu = sayfaÖğesi("bey-kuralı") as HTMLInputElement;
   private maçBaşladı = false;
 
   constructor(
@@ -76,6 +78,11 @@ export class Menü {
       düğme.addEventListener("dblclick", () => this.başlat());
     }
     this.zorluklarıYaz();
+
+    this.beyKuralıKutusu.checked = beyKuralı();
+    this.beyKuralıKutusu.addEventListener("change", () => {
+      saklamayaYaz(BEY_KURALI_ANAHTARI, this.beyKuralıKutusu.checked ? "1" : "0");
+    });
 
     this.haritaNumarası.addEventListener("input", () => {
       this.haritaNumarası.value = this.haritaNumarası.value.replace(/\D/gu, "");
@@ -199,6 +206,15 @@ function sayfaÖğesi(kimlik: string): HTMLElement {
   const öğe = document.getElementById(kimlik);
   if (!öğe) throw new Error(`#${kimlik} öğesi sayfada yok.`);
   return öğe;
+}
+
+/** "Bey ölürse kaybet" seçeneği; son seçim tarayıcıda hatırlanır, varsayılan açıktır. */
+export function beyKuralı(): boolean {
+  try {
+    return localStorage.getItem(BEY_KURALI_ANAHTARI) !== "0";
+  } catch {
+    return true;
+  }
 }
 
 function sonZorluk(): Zorluk | null {

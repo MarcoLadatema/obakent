@@ -89,7 +89,8 @@ body {
 .mobil-kontroller,
 .panel-düğmesi,
 .menü-kartı,
-.maç-sonu-kartı {
+.maç-sonu-kartı,
+.bey-kartları {
   zoom: var(--arayüz-ölçeği, 1);
 }
 
@@ -206,6 +207,127 @@ kbd {
   background: transparent;
   border-color: var(--panel-kenar);
   color: var(--yazı-soluk);
+}
+
+/* Bey düğmesi: taç simgesi ve can; arka plandaki dolgu canın oranıdır. */
+.bey-düğmesi {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px 2px 4px;
+  border: 1px solid var(--panel-kenar);
+  border-radius: 3px;
+  background: linear-gradient(90deg, rgb(155 45 32 / 0.22) var(--can, 100%), var(--düğme) 0);
+  font-size: 0.85rem;
+  font-variant-numeric: lining-nums tabular-nums;
+  font-weight: 700;
+}
+
+.bey-düğmesi .simge {
+  width: 24px;
+  height: 24px;
+}
+
+.bey-düğmesi.sığınakta {
+  border-style: dashed;
+}
+
+.bey-düğmesi.öldü {
+  color: var(--yazı-soluk);
+  cursor: default;
+}
+
+.bey-seçimi {
+  padding: 4px 10px;
+  border: 1px solid var(--vurgu);
+  border-radius: 3px;
+  background: var(--vurgu);
+  color: var(--kâğıt-açık);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+/* Çağ atlayınca açılan özellik kartları; oyun durmaz, harita görünür kalır. */
+.bey-kartları {
+  position: fixed;
+  left: 50%;
+  top: 72px;
+  transform: translateX(-50%);
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+  width: min(calc(100vw - 32px), 640px);
+  max-height: calc(100vh - 90px);
+  overflow-y: auto;
+  padding: 14px 16px;
+  background: var(--panel);
+  border: 1px solid var(--panel-kenar);
+  border-radius: var(--köşe);
+  box-shadow: var(--gölge);
+  z-index: 4;
+}
+
+.bey-kartları[hidden] {
+  display: none;
+}
+
+.bey-kartları h2 {
+  margin: 0;
+  font-size: 1.2rem;
+  text-align: center;
+}
+
+.bey-kartları-dizisi {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+
+.bey-kartı {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding: 10px;
+  border: 1px solid var(--panel-kenar);
+  border-top: 4px solid var(--panel-kenar);
+  border-radius: 3px;
+  background: var(--düğme);
+  text-align: left;
+}
+
+.bey-kartı:hover {
+  border-color: var(--birincil);
+}
+
+.bey-kartı[data-yol="savunma"] {
+  border-top-color: #3d5a7a;
+}
+
+.bey-kartı[data-yol="saldırı"] {
+  border-top-color: var(--vurgu);
+}
+
+.bey-kartı[data-yol="ekonomi"] {
+  border-top-color: #a07a1c;
+}
+
+.bey-kartı-yolu {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--yazı-soluk);
+}
+
+.bey-kartı-açıklaması {
+  font-size: 0.85rem;
+}
+
+#bey-sonra {
+  padding: 5px 14px;
+  border: 1px solid var(--panel-kenar);
+  border-radius: 3px;
+  background: var(--düğme);
 }
 
 /* Alttaki seçim paneli. */
@@ -604,6 +726,14 @@ kbd {
   color: var(--uyarı);
 }
 
+/* Duvarın malzemesi: tahta ya da taş. */
+.duvar-malzemesi {
+  padding: 1px 8px;
+  border: 1px solid var(--çizgi);
+  border-radius: 10px;
+  font-size: 0.85rem;
+}
+
 /* Çağ atlama gibi büyük olayların duyurusu: üst şeridin altında belirip söner. */
 .duyuru {
   position: fixed;
@@ -676,6 +806,11 @@ kbd {
   height: 190px;
   cursor: crosshair;
   touch-action: none;
+}
+
+/* Saldırarak yürü kipi: sonraki tık yeri seçer. */
+canvas.saldırı-imleci {
+  cursor: crosshair;
 }
 
 .mobil-kontroller,
@@ -1036,6 +1171,25 @@ kbd {
   font-variant-numeric: lining-nums tabular-nums;
 }
 
+/* Yeni maç sayfasındaki kural seçeneği: kutu solda, açıklama yanında. */
+.kural-seçimi {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.kural-seçimi input {
+  margin-top: 3px;
+  accent-color: var(--vurgu);
+}
+
+.kural-seçimi span span {
+  display: block;
+  font-size: 0.9em;
+  opacity: 0.8;
+}
+
 .ayar-grubu {
   display: grid;
   gap: 6px;
@@ -1196,6 +1350,11 @@ label.ayar-satırı input[type="range"] {
 .dokunmatik .boştakiler {
   min-height: 34px;
   padding: 2px 8px;
+}
+
+/* Telefonda kartlar alt alta. */
+.dokunmatik .bey-kartları-dizisi {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 /* Telefonda bina grupları alt alta: grup adı üstte, düğmeler altında. */

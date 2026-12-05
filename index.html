@@ -47,6 +47,17 @@
         <li class="sayaç" data-cins="nüfus" data-ipucu="nüfus"></li>
         <li class="sayaç" data-cins="bölge" data-ipucu="bölge"></li>
       </ul>
+      <button
+        id="bey-seçimi"
+        class="bey-seçimi"
+        type="button"
+        data-metin="bey.özellikSeç"
+        hidden
+      ></button>
+      <button id="bey-düğmesi" class="bey-düğmesi" type="button" data-ipucu="bey.ipucu">
+        <span class="bey-simgesi" aria-hidden="true"></span>
+        <span class="değer"></span>
+      </button>
       <button id="boştakiler" class="boştakiler" type="button" data-ipucu="boştakiler.ipucu">
         <span data-metin="boştakiler"></span>
         <span class="değer"></span>
@@ -120,6 +131,13 @@
             />
             <button id="başka-harita" type="button" data-metin="harita.başka"></button>
           </div>
+          <label class="kural-seçimi">
+            <input id="bey-kuralı" type="checkbox" checked />
+            <span>
+              <strong data-metin="bey.kural"></strong>
+              <span data-metin="bey.kuralAçıklama"></span>
+            </span>
+          </label>
           <p id="harita-notu" class="menü-not" data-metin="harita.not"></p>
           <p id="maç-biter-notu" class="menü-not uyarı-notu" data-metin="menü.maçBiter" hidden></p>
           <div class="menü-alt-düğmeler">
@@ -211,9 +229,22 @@
       </div>
     </div>
 
+    <div
+      id="bey-kartları"
+      class="bey-kartları"
+      role="dialog"
+      aria-labelledby="bey-kartları-başlık"
+      hidden
+    >
+      <h2 id="bey-kartları-başlık"></h2>
+      <div class="bey-kartları-dizisi"></div>
+      <button id="bey-sonra" type="button" data-metin="bey.sonraSeç"></button>
+    </div>
+
     <div id="maç-sonu" class="maç-sonu" role="dialog" aria-modal="true" hidden>
       <div class="maç-sonu-kartı">
         <h2 id="maç-sonu-başlık"></h2>
+        <p id="maç-sonu-neden"></p>
         <p id="maç-sonu-süre"></p>
         <p id="maç-sonu-zorluk"></p>
         <div class="maç-sonu-düğmeleri">

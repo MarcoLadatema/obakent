@@ -2,18 +2,21 @@ import {
   BoxGeometry,
   BufferAttribute,
   BufferGeometry,
+  Color,
   Group,
+  InstancedMesh,
   LineBasicMaterial,
   LineSegments,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
+  Object3D,
   RingGeometry,
 } from "three";
 import { BİNA_BİLGİSİ, type BinaTürü } from "../binalar/bina";
 import type { Harita } from "../dünya/harita";
 import { SU_SEVİYESİ } from "../dünya/haritaÜreteci";
-import { YÜRÜME_PAYI } from "../oyun/oyun";
+import { DUVAR_ÇİZGİ_SINIRI, YÜRÜME_PAYI } from "../oyun/oyun";
 import { binaGövdesiKur, binaYönü } from "./binaGörünümü";
 
 const UYGUN_RENGİ = "#7de36b";
@@ -52,6 +55,18 @@ const ızgaraMalzemesi = new LineBasicMaterial({
   depthWrite: false,
 });
 
+/** Duvar parçalarının hayaleti; her parçanın rengi ayrı (örnek rengi) yazılır. */
+const duvarMalzemesi = new MeshStandardMaterial({
+  color: "#ffffff",
+  transparent: true,
+  opacity: 0.6,
+  depthWrite: false,
+  flatShading: true,
+});
+const uygunRengi = new Color(UYGUN_RENGİ);
+const uygunsuzRengi = new Color(UYGUNSUZ_RENGİ);
+const geçiciNesne = new Object3D();
+
 /**
  * Bina yerleştirilirken imlecin altında duran yarı saydam model. Altındaki
  * karolar boyanır, çevresinde yürüme payı ve karoları gösteren bir ızgara
@@ -81,10 +96,55 @@ export class YerleştirmeHayaleti {
     this.ızgara.frustumCulled = false;
     this.ızgara.renderOrder = 2;
     this.grup.add(this.ızgara);
+    this.duvarParçaları = new InstancedMesh(
+      new BoxGeometry(0.92, 0.7, 0.92).translate(0, 0.35, 0),
+      duvarMalzemesi,
+      DUVAR_ÇİZGİ_SINIRI,
+    );
+    this.duvarParçaları.frustumCulled = false;
+    this.duvarParçaları.renderOrder = 2;
+    this.duvarParçaları.visible = false;
+    this.grup.add(this.duvarParçaları);
+  }
+
+  private readonly duvarParçaları: InstancedMesh;
+
+  /**
+   * Duvar çizgisi: her karoya bir parça; `uygunlar[i]` 1 ise yeşil, 0 ise kırmızı.
+   * Her karede çağrılır; yeni nesne oluşturmaz.
+   */
+  duvarGöster(
+    karolar: readonly { x: number; z: number }[],
+    uygunlar: ArrayLike<number>,
+    sabit: boolean,
+  ): void {
+    if (this.gösterilen) {
+      this.modeller.get(this.gösterilen)!.visible = false;
+      this.gösterilen = null;
+    }
+    const parçalar = this.duvarParçaları;
+    const adet = Math.min(karolar.length, DUVAR_ÇİZGİ_SINIRI);
+    for (let i = 0; i < adet; i++) {
+      const k = karolar[i]!;
+      const y = this.harita.içindeMi(k.x, k.z) ? this.harita.yükseklik(k.x, k.z) : 0;
+      geçiciNesne.position.set(k.x + 0.5, y, k.z + 0.5);
+      geçiciNesne.updateMatrix();
+      parçalar.setMatrixAt(i, geçiciNesne.matrix);
+      parçalar.setColorAt(i, uygunlar[i] ? uygunRengi : uygunsuzRengi);
+    }
+    parçalar.count = adet;
+    parçalar.instanceMatrix.needsUpdate = true;
+    if (parçalar.instanceColor) parçalar.instanceColor.needsUpdate = true;
+    duvarMalzemesi.opacity = sabit ? 0.75 : 0.55;
+    parçalar.visible = true;
+    const son = karolar[adet - 1];
+    if (son) this.ızgarayıKur(son.x, son.z, 1);
+    this.grup.visible = true;
   }
 
   /** Hayaleti sol alt köşesi (x, z) olan alana koyar; `uygun` rengi belirler. */
   göster(tür: BinaTürü, x: number, z: number, uygun: boolean, sabit = false): void {
+    this.duvarParçaları.visible = false;
     if (this.gösterilen !== tür) {
       if (this.gösterilen) this.modeller.get(this.gösterilen)!.visible = false;
       this.modelAl(tür).visible = true;

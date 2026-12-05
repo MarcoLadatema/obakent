@@ -49,8 +49,16 @@ export class Harita {
   readonly kaynakMiktarları: Uint16Array;
   /** Karoyu kaplayan binanın kimliği; 0 ise karoda bina yoktur. */
   readonly binaKimlikleri: Int32Array;
-  /** Üstünde yürünebilen binanın (tarla) karoları 1. */
+  /**
+   * Bina karosunun geçişi: 0 kapalı, 1 herkes geçer (tarla), 2 ve 3 kapı:
+   * yalnızca 0. ya da 1. takımın birimleri geçer.
+   */
   private readonly yürünebilirBinalar: Uint8Array;
+  /**
+   * Duvar ailesinden (duvar, kapı, duvar kulesi) bir parçanın sahibi: 0 yok,
+   * 1 ve 2 sırasıyla 0. ve 1. takım. Duvar kırma araması buna bakar.
+   */
+  private readonly duvarlar: Uint8Array;
   /**
    * Binanın oturduğu düzlüğün yüksekliği: kapladığı karoların en yükseği.
    * Zemin basamaklı olduğu için bina en yüksek karoya oturur ki hiçbir yanı
@@ -90,6 +98,7 @@ export class Harita {
     this.kaynakMiktarları = new Uint16Array(adet);
     this.binaKimlikleri = new Int32Array(adet);
     this.yürünebilirBinalar = new Uint8Array(adet);
+    this.duvarlar = new Uint8Array(adet);
     this.binaZeminleri = new Float32Array(adet);
     this.yükseklikler = new Float32Array(adet);
     this.bölgeler = new Uint8Array(adet).fill(BÖLGE_YOK);
@@ -197,6 +206,22 @@ export class Harita {
     return this.yürünebilirBinalar[this.indeks(x, z)] === 1;
   }
 
+  /** Karodaki duvar parçasının takımı; duvar yoksa -1. */
+  duvarTakımı(x: number, z: number): number {
+    if (!this.içindeMi(x, z)) return -1;
+    return (this.duvarlar[this.indeks(x, z)] ?? 0) - 1;
+  }
+
+  /**
+   * Karoyu bir duvar parçası olarak işaretler (`takım` -1 ise kaldırır) ve
+   * kapıysa yalnızca o takıma açar.
+   */
+  duvarİşaretle(x: number, z: number, takım: number, kapı: boolean): void {
+    const i = this.indeks(x, z);
+    this.duvarlar[i] = takım + 1;
+    this.yürünebilirBinalar[i] = kapı && takım >= 0 ? 2 + takım : 0;
+  }
+
   binaKimliği(x: number, z: number): number {
     if (!this.içindeMi(x, z)) return 0;
     return this.binaKimlikleri[this.indeks(x, z)] ?? 0;
@@ -213,6 +238,7 @@ export class Harita {
         const i = this.indeks(x + dx, z + dz);
         this.binaKimlikleri[i] = kimlik;
         this.yürünebilirBinalar[i] = yürünebilir ? 1 : 0;
+        this.duvarlar[i] = 0;
         this.binaZeminleri[i] = düzlük;
       }
     }
@@ -248,6 +274,7 @@ export class Harita {
       if (this.binaKimlikleri[i] === kimlik) {
         this.binaKimlikleri[i] = 0;
         this.yürünebilirBinalar[i] = 0;
+        this.duvarlar[i] = 0;
       }
     }
   }
@@ -256,15 +283,19 @@ export class Harita {
     return this.yükseklikler[this.indeks(x, z)] ?? 0;
   }
 
-  /** Bir birim bu karoya basabilir mi? */
-  geçilebilirMi(x: number, z: number): boolean {
+  /**
+   * Bir birim bu karoya basabilir mi? `takım` verilirse o takımın kapıları
+   * da açık sayılır; verilmezse kapılar kapalıdır.
+   */
+  geçilebilirMi(x: number, z: number, takım = -1): boolean {
     if (!this.içindeMi(x, z)) return false;
     const i = this.indeks(x, z);
-    return (
-      (this.araziler[i] !== "su" || this.köprülü[i] === 1) &&
-      this.kaynaklar[i] === null &&
-      (this.binaKimlikleri[i] === 0 || this.yürünebilirBinalar[i] === 1)
-    );
+    if ((this.araziler[i] === "su" && this.köprülü[i] !== 1) || this.kaynaklar[i] !== null) {
+      return false;
+    }
+    if (this.binaKimlikleri[i] === 0) return true;
+    const geçiş = this.yürünebilirBinalar[i]!;
+    return geçiş === 1 || (geçiş >= 2 && geçiş - 2 === takım);
   }
 
   /** Dünya koordinatındaki bir noktanın bulunduğu karo. */

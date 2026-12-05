@@ -255,6 +255,7 @@ export class KüçükHarita {
     ç.fillStyle = HAYVAN_RENGİ;
     for (const h of this.oyun.hayvanlar) ç.fillRect(h.x - 0.75, h.z - 0.75, 1.5, 1.5);
     for (const birim of this.oyun.birimler) {
+      if (birim.sığınak) continue;
       ç.fillStyle = TAKIM_STİLLERİ[birim.takım].tam;
       ç.fillRect(birim.x - 1, birim.z - 1, 2, 2);
     }

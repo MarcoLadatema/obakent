@@ -34,6 +34,8 @@ export interface BirimBilgisi {
   binaya: number;
   /** Hiç saldırmaz (kervan): darbe alınca köylü gibi kaçar. */
   saldırmaz?: boolean;
+  /** Binada üretilmez (bey): maç başında doğar. */
+  üretilmez?: boolean;
 }
 
 /** Yakın dövüşte gövdeler arasında kalabilecek boşluk (karo). */
@@ -169,6 +171,27 @@ export const BİRİM_BİLGİSİ: Record<BirimTürü, BirimBilgisi> = {
     üstünlük: {},
     binaya: 120,
   },
+  /**
+   * Bey: maç başında obanın yanında doğar, üretilmez. Buradaki Taş Devri
+   * değerleridir; çağa ve özelliklere göre değişen değerler `bey.ts`'tedir.
+   */
+  bey: {
+    maliyet: {},
+    süre: 0,
+    bina: "oba",
+    çağ: 0,
+    sınıf: "piyade",
+    can: 160,
+    saldırı: 9,
+    saldırıTürü: "yakın",
+    aralık: 1.6,
+    menzil: YAKIN_MENZİL,
+    zırh: { yakın: 1, ok: 1 },
+    hız: 2.4,
+    üstünlük: {},
+    binaya: 6,
+    üretilmez: true,
+  },
 };
 
 export const BİRİM_TÜRLERİ = Object.keys(BİRİM_BİLGİSİ) as BirimTürü[];
@@ -180,7 +203,7 @@ export function savaşçıMı(tür: BirimTürü): boolean {
 
 /** Bir binanın ürettiği birimler, tablo sırasıyla. */
 export function binanınBirimleri(bina: BinaTürü): BirimTürü[] {
-  return BİRİM_TÜRLERİ.filter((t) => BİRİM_BİLGİSİ[t].bina === bina);
+  return BİRİM_TÜRLERİ.filter((t) => BİRİM_BİLGİSİ[t].bina === bina && !BİRİM_BİLGİSİ[t].üretilmez);
 }
 
 /** Saldıranın hedef birime vereceği hasar: saldırı + üstünlük − zırh, en az 1. */

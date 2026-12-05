@@ -1,3 +1,4 @@
+import type { BeyÖzelliği } from "./bey";
 import type { Harita, KaroKonumu } from "../dünya/harita";
 import type { KaynakCinsi } from "../ekonomi/kaynak";
 import type { KurmaGörevi } from "../binalar/kurma";
@@ -7,10 +8,12 @@ import type { BeklemeGörevi } from "../oyun/toplanmaAlanı";
 import type { ElçiGörevi } from "../köyler/elçi";
 import type { KervanGörevi } from "../köyler/kervan";
 import type { SaldırıGörevi } from "../savaş/savaş";
+import type { Bina } from "../binalar/bina";
+import type { SığınmaGörevi } from "../oyun/sığınma";
 import { BİRİM_BİLGİSİ, type BirimBilgisi } from "./birimBilgisi";
 
 export type BirimTürü =
-  "köylü" | "kervan" | "mızraklı" | "okçu" | "atlı" | "kılıçlı" | "şövalye" | "mancınık";
+  "köylü" | "kervan" | "mızraklı" | "okçu" | "atlı" | "kılıçlı" | "şövalye" | "mancınık" | "bey";
 
 /** 0: oyuncu, 1: rakip. */
 export type Takım = 0 | 1;
@@ -18,6 +21,18 @@ export type Takım = 0 | 1;
 export interface DünyaNoktası {
   x: number;
   z: number;
+}
+
+/**
+ * Askerin yarıda kalan yürüyüşü. Saldırarak yürüyen asker yolda gördüğü
+ * düşmanla savaşır; yürürken vurulan asker karşılık verir. Savaş bitince
+ * ikisi de buraya yürümeye devam eder.
+ */
+export interface Yürüyüş {
+  x: number;
+  z: number;
+  /** Saldırarak yürü komutu: yolda gördüğü düşmana da saldırır. */
+  saldırarak: boolean;
 }
 
 /** Bir birimin süren işi. */
@@ -28,7 +43,8 @@ export type Görev =
   | BeklemeGörevi
   | SaldırıGörevi
   | ElçiGörevi
-  | KervanGörevi;
+  | KervanGörevi
+  | SığınmaGörevi;
 
 /** Askerden darbe alan köylünün kaçışı; süre dolunca eski işine döner. */
 export interface Kaçış {
@@ -55,8 +71,6 @@ export class Birim {
   z: number;
   /** Bakış yönü (radyan, y ekseni etrafında). */
   yön = 0;
-  /** Saniyede yürüdüğü karo; türüne göre. */
-  readonly hız: number;
   can: number;
   /** Sonraki darbeye kalan süre; saldırmıyorken de geri sayar. */
   saldırıSayacı = 0;
@@ -79,6 +93,24 @@ export class Birim {
   boştaSüre = 0;
   /** Oyundan çıkarılınca (ölünce) `false` olur; eski başvurular bunu denetler. */
   canlı = true;
+  /** Bu birime saldıran yakın dövüşçü sayısı; her karenin başında yeniden sayılır. */
+  yakınSaldırgan = 0;
+  /** Savaş bitince sürdürülecek yürüyüş; yoksa `null`. */
+  yürüyüş: Yürüyüş | null = null;
+  /** Yakındaki dostları yardıma çağırmadan önce beklenecek süre (saniye). */
+  yardımSayacı = 0;
+  /**
+   * İçine sığındığı oba ya da kale. Sığınaktaki birim görünmez, seçilemez,
+   * vurulamaz ve yürümez; nüfusta sayılır.
+   */
+  sığınak: Bina | null = null;
+  /**
+   * Türün tablosundaki değerler yerine geçen bilgi: beyin çağa ve
+   * özelliklere göre değişen değerleri. Yoksa tablo kullanılır.
+   */
+  özelBilgi: BirimBilgisi | null = null;
+  /** Beyin tarafının seçtiği özellikler; bey değilse `null`. */
+  beyÖzellikleri: ReadonlySet<BeyÖzelliği> | null = null;
 
   constructor(
     readonly kimlik: number,
@@ -88,12 +120,21 @@ export class Birim {
   ) {
     this.x = konum.x;
     this.z = konum.z;
-    this.hız = BİRİM_BİLGİSİ[tür].hız;
     this.can = BİRİM_BİLGİSİ[tür].can;
   }
 
   get bilgi(): BirimBilgisi {
-    return BİRİM_BİLGİSİ[this.tür];
+    return this.özelBilgi ?? BİRİM_BİLGİSİ[this.tür];
+  }
+
+  /** Saniyede yürüdüğü karo. */
+  get hız(): number {
+    return this.bilgi.hız;
+  }
+
+  /** Dünyada mı (sığınakta değil)? Görülür, seçilir ve vurulur. */
+  get dışarıda(): boolean {
+    return this.sığınak === null;
   }
 
   /**
@@ -121,7 +162,7 @@ export class Birim {
       if (noktalar.length > 0) noktalar[noktalar.length - 1] = { ...varış };
       else noktalar.push({ ...varış });
     }
-    this.yol = yoluDüzleştir(harita, { x: this.x, z: this.z }, noktalar);
+    this.yol = yoluDüzleştir(harita, { x: this.x, z: this.z }, noktalar, this.takım);
     this.bekleyenVarış = null;
   }
 
@@ -190,7 +231,7 @@ export class Birim {
       const ara = this.yol[0]!;
       const sonraki = this.yol[1]!;
       const yakın = Math.hypot(ara.x - this.x, ara.z - this.z) < ARA_NOKTA_PAYI;
-      if (!yakın && !doğruAçıkMı(harita, this, sonraki)) return;
+      if (!yakın && !doğruAçıkMı(harita, this, sonraki, this.takım)) return;
       this.yol.shift();
     }
   }
@@ -199,7 +240,7 @@ export class Birim {
   yoluKesildiMi(harita: Harita): boolean {
     let önceki: DünyaNoktası = { x: this.x, z: this.z };
     for (const nokta of this.yol) {
-      if (!doğruAçıkMı(harita, önceki, nokta)) return true;
+      if (!doğruAçıkMı(harita, önceki, nokta, this.takım)) return true;
       önceki = nokta;
     }
     return false;
@@ -208,6 +249,12 @@ export class Birim {
   /** Yolun son noktası (varış); duruyorsa `null`. */
   get varışNoktası(): DünyaNoktası | null {
     return this.yol[this.yol.length - 1] ?? null;
+  }
+
+  /** Gittiği yer: yolun sonu ya da yolu henüz aranmamış varış karosunun ortası. */
+  get gidilenYer(): DünyaNoktası | null {
+    const v = this.bekleyenVarış;
+    return this.varışNoktası ?? (v ? { x: v.x + 0.5, z: v.z + 0.5 } : null);
   }
 }
 
@@ -225,6 +272,7 @@ export function yoluDüzleştir(
   harita: Harita,
   başlangıç: DünyaNoktası,
   noktalar: DünyaNoktası[],
+  takım = -1,
 ): DünyaNoktası[] {
   if (noktalar.length <= 1) return noktalar;
   const sonuç: DünyaNoktası[] = [];
@@ -234,7 +282,7 @@ export function yoluDüzleştir(
     // Çıpadan görülebilen en uzak noktayı bul.
     let enUzak = i;
     for (let j = noktalar.length - 1; j > i; j--) {
-      if (doğruAçıkMı(harita, çıpa, noktalar[j]!)) {
+      if (doğruAçıkMı(harita, çıpa, noktalar[j]!, takım)) {
         enUzak = j;
         break;
       }
@@ -251,7 +299,7 @@ export function yoluDüzleştir(
  * İki nokta arasındaki doğru, birimin gövde genişliği hesaba katılarak
  * yalnızca geçilebilir karolardan mı geçiyor?
  */
-export function doğruAçıkMı(harita: Harita, a: DünyaNoktası, b: DünyaNoktası): boolean {
+export function doğruAçıkMı(harita: Harita, a: DünyaNoktası, b: DünyaNoktası, takım = -1): boolean {
   const uzunluk = Math.hypot(b.x - a.x, b.z - a.z);
   const adım = 0.2;
   const adımSayısı = Math.max(1, Math.ceil(uzunluk / adım));
@@ -265,7 +313,7 @@ export function doğruAçıkMı(harita: Harita, a: DünyaNoktası, b: DünyaNokt
     for (const yan of [-BİRİM_YARIÇAPI, 0, BİRİM_YARIÇAPI]) {
       const qx = px + nx * yan;
       const qz = pz + nz * yan;
-      if (!harita.geçilebilirMi(Math.floor(qx), Math.floor(qz))) return false;
+      if (!harita.geçilebilirMi(Math.floor(qx), Math.floor(qz), takım)) return false;
     }
   }
   return true;

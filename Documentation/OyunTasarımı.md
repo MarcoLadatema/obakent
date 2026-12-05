@@ -224,7 +224,13 @@ Kısayollar: `R` kışla, `F` atış alanı, `G` ahır, `Y` gözcü kulesi, `U` 
 ### Savaşma
 
 - **Saldırı komutu:** seçili birimlerle düşman birimine ya da binasına sağ tıklamak (dokunmatikte Emir ver ile dokunmak) saldırtır. Birim menzile girene kadar yürür, sonra vurur. Hedef ölünce 6 karo içindeki en yakın düşman birimine geçer; yoksa durur.
+- **Emir gruba dağılır (savaş güncellemesi):** düşman birimine verilen saldır emrinde okçular ve mancınıklar tıklanan düşmana ateş eder. Yakın dövüşçüler önce tıklanana gider; ona gidenler 3'ü bulunca kalanlar, tıklananın 5 karo çevresindeki düşmanlardan kendilerine en yakın ve sınırı dolmamış olana dağılır. Hedefe yakın olan önce seçer. Grupta boş düşman kalmazsa fazlası yine tıklanana gider.
+- **Birebir sınırı:** bir düşman birimine aynı anda en fazla 3 yakın dövüşçü saldırır. Kendiliğinden savaşta, hedefi ölünce yenisini seçerken ve yardıma gelirken de bu sınır gözetilir: kalabalık tek kişinin çevresine yığılıp ona ulaşamadan beklemez, savaş birebir dağılır. Okçular sınıra girmez. Sınır hedef seçerken uygulanır; başka seçenek yoksa dolu hedef de seçilir.
 - **Kendiliğinden savaş:** boştaki asker 6 karo içinde düşman birimi görürse saldırır. Bu kovalamada başladığı yerden 10 karo uzaklaşırsa bırakır ve yerine döner.
+- **Dost yardımı:** savaşa giren (düşman görüp saldıran ya da düşman askerinden darbe alan) asker, 8 karo içindeki boştaki dost askerleri de çağırır; onlar düşmanın 5 karo çevresindeki gruptan birine saldırır. Aynı asker saniyede en çok bir kez çağırır; çağrılanlar zincirleme çağırmaz. Köylüler ve iş yapan, emirle yürüyen askerler çağrılmaz.
+- **Yürürken karşılık:** yürü emriyle giden asker yolundaki düşmanı görmezden gelir, ama düşman birimi ona vurursa durur ve karşılık verir. Savaş bitince (yakında düşman kalmayınca ya da kovalama 10 karoyu aşınca) gittiği yere yürümeye devam eder. Kuleden ok yiyen yürüyen asker emrini sürdürür.
+- **En yakın tehdit:** kendiliğinden savaşan asker, uzaktaki hedefini kovalarken ya da ondan uzaktayken kendisine vuran düşmana döner. Oyuncunun emriyle saldıran asker hedefini değiştirmez.
+- **Saldırarak yürü:** askerler seçiliyken J tuşu ya da paneldeki "Saldırarak yürü" düğmesi bir kip açar (imleç nişangâh olur); sonraki sol tık (dokunmatikte dokunuş) yeri seçer. Askerler oraya yürür, yürürken çevrelerine bakar; gördükleri düşmanla savaşıp sonra yola devam eder. Düşmana tıklanırsa ona saldırılır. Sağ tık ya da Esc kipten çıkar. Seçimdeki köylüler yalnızca yürür. Her yeni emir yarıda kalan yürüyüşü siler.
 - **Köylüler:** askerden darbe alan köylü en yakın obasına doğru kaçar, 5 saniye darbe almazsa işine döner. Köylüden darbe alan köylü karşılık verir. Köylü de sağ tıkla saldırtılabilir.
 - **Binalar ok atar:** bitmiş oba (4 hasar, menzil 6, 2 sn), gözcü kulesi ve kale menzildeki en yakın düşman birimine ok atar.
 - **Can çubuğu:** hasar almış ya da seçili birim ve binanın üstünde görünür.
@@ -240,13 +246,89 @@ Kısayollar: `R` kışla, `F` atış alanı, `G` ahır, `Y` gözcü kulesi, `U` 
 
 ### Zafer
 
-Tek bir koşul vardır, rakibi yok etmek: bütün binaları (temeller dahil) yıkılan ve bütün birimleri ölen taraf kaybeder. Maç bitince oyun durur; "Kazandın" ya da "Kaybettin" yazısı, maç süresi ve "Yeni maç" düğmesi görünür. Bölgeler zafer getirmez; kaynak, nüfus ve yer sağlar.
+İki yoldan kazanılır:
+
+- **Rakibi yok etmek:** bütün binaları (temeller dahil) yıkılan ve bütün birimleri ölen taraf kaybeder.
+- **Beyi öldürmek (9b):** beyi ölen taraf kaybeder. Bu kural Yeni maç sayfasından kapatılabilir; kapalıyken bey ölünce maç sürer, bey geri gelmez.
+
+Maç bitince oyun durur; "Kazandın" ya da "Kaybettin" yazısı, nedeni ("Beyin öldü", "Rakibin beyi öldü"), maç süresi ve "Yeni maç" düğmesi görünür. Bölgeler zafer getirmez; kaynak, nüfus ve yer sağlar.
+
+## Savunma ve bey (9. faz)
+
+Kullanıcıyla birlikte seçildi: oba sığınağı ve zil, bey ve çağ özellikleri, duvarlar. Üç parçada yapılır: 9a sığınma, 9b bey, 9c duvarlar.
+
+### Obaya sığınma ve zil (9a)
+
+- **Sığınak:** bitmiş oba en fazla 20 birim alır (köylüler ve bey). İçerideki birim görünmez, seçilemez, vurulamaz ve çalışmaz; nüfusta sayılır.
+- **İyileşme:** içerideki köylü saniyede 2, bey saniyede 4 can kazanır.
+- **Oklar:** boş oba 1 ok atar (4 hasar, menzil 6, 2 sn). İçerideki her 5 köylü 1 ok ve her oka 2 hasar ekler: 20 köylüyle 5 ok, okların her biri 12 hasar. Oklar menzildeki ayrı düşmanlara, en yakından başlayarak atılır; düşman azsa birine birden çok ok gider. Bey ok sayısına katılmaz.
+- **Darbe alan köylü sığınır:** askerden, oktan ya da binadan darbe alan köylü, 20 karo içinde yeri olan kendi obası varsa oraya koşar ve içeri girer. Yoksa eskisi gibi saldırgandan uzağa kaçar. Köylüden darbe alan köylü yine karşılık verir.
+- **Zil:** oba seçiliyken "Zil çal" düğmesi (kısayol `P`) obanın bölgesindeki bütün kendi köylülerini obaya çağırır. Yer kalmazsa fazlası 30 karo içinde yeri olan başka bir obaya gider, o da yoksa işine devam eder. Zil çalarken düğme "Zili sustur" olur: basınca içeridekiler ve yoldakiler çıkıp son işlerine döner.
+- **Sığın düğmesi:** köylü ya da bey seçiliyken paneldeki "Sığın" (kısayol `P`) onları en yakın yeri olan obaya (bey için oba ya da kale) yollar.
+- **Kendiliğinden çıkış:** obanın bölgesinde ya da 12 karo yakınında düşman askeri görüldükten sonra 5 saniye boyunca hiç düşman askeri kalmazsa içeridekiler çıkar, son işlerine döner ve zil susar. Darbe alıp sığınan köylü için düşman görülmüş sayılır. Zil düşman yokken çalındıysa köylüler zil susturulana ya da bir düşman gelip gidene kadar içeride kalır.
+- **Yıkılınca:** oba yıkılırsa içeridekiler çevresine çıkar ve en yakın başka obaya sığınmaya koşar.
+- Oba seçiliyken panelde içerideki sayı ("İçeride 12/20") ve okların gücü ("3 ok, 8 hasar") yazar. İçerideki birimler küçük haritada görünmez.
+- **Yapay zekâ** (Normal ve Zor): savunma başlayınca, saldırı altındaki obanın zilini çalar; zili kendiliğinden çıkış susturur. Kolay zil çalmaz; köylüleri yalnızca darbe alınca sığınır.
+
+### Bey (9b)
+
+Her tarafın bir **beyi** vardır. Maç başında obanın yanında doğar, 1 nüfus tutar ve üretilemez; ölürse yenisi gelmez.
+
+| Çağ   | Biçim | Can | Saldırı | Aralık | Zırh (yakın/ok) | Hız | Binaya |
+| ----- | ----- | --- | ------- | ------ | --------------- | --- | ------ |
+| Taş   | Yaya  | 160 | 9       | 1,6 sn | 1/1             | 2,4 | 6      |
+| Tunç  | Atlı  | 220 | 11      | 1,6 sn | 2/2             | 3,4 | 6      |
+| Demir | Atlı  | 260 | 13      | 1,6 sn | 2/3             | 3,4 | 8      |
+| Orta  | Atlı  | 300 | 15      | 1,6 sn | 3/3             | 3,4 | 10     |
+
+- Yaya bey "piyade", atlı bey "atlı" sınıfındandır (mızraklının atlıya üstünlüğü ona da işler). Çağ atlanınca canının oranı korunur.
+- **İyileşme:** 10 saniye darbe almazsa saniyede 1 can kazanır; sığınakta saniyede 4.
+- **Sığınak:** obaya (köylülerle aynı 20 yer) ya da kaleye (yalnızca bey) girer. Seçiliyken "Sığın" düğmesi en yakın yeri olan obaya ya da kaleye yollar; sığınaktaki bey o binanın panelindeki "Beyi çıkar" ile çıkar.
+- Bey kendiliğinden savaşır, asker gibi saldırarak yürür ve yardıma gelir.
+- Üst şeritte beyin canını gösteren bir düğme vardır: tık beyi seçer, ikinci tık kamerayı ona götürür. Sığınaktaysa düğme bunu gösterir.
+
+**Çağ özellikleri:** çağ atlama bitince (Tunç, Demir, Orta) ekranın ortasında üç kart açılır; her biri bir yolun o çağdaki özelliğidir. Oyun durmaz. Seçmeden kapatılırsa üst şeritte "Bey özelliği seç" düğmesi kalır. Seçim kalıcıdır; yollar karıştırılabilir. Özellikler tarafındır: kural kapalıyken bey öldüyse beyle ilgili olanlar boşa gider, ötekiler sürer.
+
+| Çağ   | Savunma (sur beyi)                                                                         | Saldırı (tek başına savaşçı)                                                      | Ekonomi (usta beyi)                               |
+| ----- | ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- | ------------------------------------------------- |
+| Tunç  | **Kalkan:** bey %30 az hasar alır                                                          | **Pehlivan:** beyin canı %50 artar                                                | **Usta eller:** binalar %30 hızlı kurulur         |
+| Demir | **Sur ustası:** duvar, kapı ve kulelerin canı %50 artar, köylüler onları 2 kat hızlı kurar | **Yarma:** bey vurduğu düşmanın 1,5 karo çevresindeki düşmanlara yarı hasar verir | **Tutumluluk:** binalar ve geliştirmeler %20 ucuz |
+| Orta  | **Son kale:** beyin sığındığı oba ya da kale 2 kat ok atar ve yarı hasar alır              | **Efsane:** beyin 5 karo çevresindeki düşman birimlerinin saldırısı 2 azalır      | **Hazine:** her dakika 100 altın gelir            |
+
+**Yapay zekâ:** maç başında haritanın numarasından bir yol seçer (savunma, saldırı ya da ekonomi) ve her çağda o yolun özelliğini alır.
+
+- Kolay: beyi obanın yanında bekletir; sığındırmaz.
+- Normal ve Zor: beyin 8 karo yakınında düşman askeri varken canı yarının altına inerse (Zor: düşman askerleri yanındaki dost askerlerden fazlaysa hemen) beyi obaya ya da kaleye sığındırır.
+- Zor ve saldırı yolu: Demir Çağı'ndan sonra beyi saldırı dalgasına katar; canı yarıya inince eve döndürür.
+- Normal ve Zor saldırı dalgası 10 karo içinde oyuncunun beyini görürse ona yüklenir.
+
+**Yeni maç sayfası:** "Bey ölürse kaybet" seçeneği (varsayılan açık); son seçim tarayıcıda hatırlanır.
+
+### Duvarlar (9c)
+
+| Parça      | Çağ   | Bedel (parça başına)      | Kurma | Can  | Ok                      |
+| ---------- | ----- | ------------------------- | ----- | ---- | ----------------------- |
+| Duvar      | Taş   | 3 odun (taş duvar: 4 taş) | 4 sn  | 200  |                         |
+| Taş duvar  | Demir | Geliştirmeyle             | 6 sn  | 700  |                         |
+| Ahşap kule | Tunç  | 60 odun                   | 25 sn | 350  | 4 hasar, menzil 6, 2 sn |
+| Taş kule   | Demir | 100 taş, 50 odun          | 40 sn | 1000 | 7 hasar, menzil 7, 2 sn |
+
+- **Kurma:** köylü seçiliyken bina menüsündeki Savunma grubunda "Duvar" (kısayol `I`). Başlangıç karosuna basılıp sürüklenir; bırakınca aradaki çizgi boyunca 1 × 1 parçalar konur. Çizgi dörtlü komşulukla basamaklanır, köşegende sızılacak boşluk kalmaz. Bir çizimde en çok 40 parça. Kurulamayan karolar atlanır; hazine yettiği kadar parça konur. `Shift` ile kip açık kalır. Dokunmatikte ilk dokunuş başlangıcı, ikinci dokunuş sonu seçer, ✓ kurar.
+- **Yer:** kendi bölgesinde ya da sahipsiz bölgede kurulur; rakibin bölgesinde kurulmaz. Duvar yürüme payı istemez: binaya, köye ve başka duvara bitişik kurulabilir; öbür binalar da duvarı yürüme payında saymaz.
+- Seçili köylüler en yakın parçadan başlar; biten parçadan 8 karo içindeki sonraki parçaya geçerler.
+- **Taş duvar:** Demir Çağı'nda obada "Taş duvar" geliştirmesi açılır (150 taş, 100 odun, 40 sn). Bitince bütün duvar, kapı ve kuleler taşa döner (can oranları korunur); yeni parçalar taş olur. Taş parçaya gelen yakın dövüş hasarı yarıya iner (mancınık tam vurur).
+- **Kapı:** bitmiş duvar seçiliyken "Kapı yap" (kısayol `K`, bedel yok, hemen olur). Kendi birimleri kapıdan geçer, düşman geçemez. Kapı canı duvarınkidir.
+- **Kule:** bitmiş duvar seçiliyken "Kuleye çevir" (kısayol `L`). Tahta duvar Tunç Çağı'ndan sonra ahşap kuleye, taş duvar taş kuleye çevrilir. Bedel düşer, parça kule temeli olur ve en yakın köylü gidip kurar (seçim duvarda olduğundan başka köylüler sağ tıkla eklenir); temelin canı duvarınkinden aşağı düşmez. İptal edilirse parça duvara döner ve bedelin kalan kısmı geri verilir.
+- Duvar taşınamaz; köylüler onarır. Sahipsiz bölgedeki duvar bölgeyi sahiplenmez.
+- **Duvar kırma:** hedefine yol bulamayan birim (oyuncunun ya da rakibin) yolunu kesen en yakın düşman duvarına, kapısına ya da kulesine saldırır; yıkınca hedefine devam eder.
+- Rakip bu fazda duvar kurmaz; yalnızca duvar kırar.
+- **Görünüş:** duvar, kapı ve kule Ultimate Fantasy RTS paketinin modelleridir: tahta için `Wall_FirstAge`, `WallTowers_Door_FirstAge`, `WatchTower_FirstAge_Level2`; taş için bunların `SecondAge` karşılıkları. Duvar modeli düz bir kesittir; her parçada komşu duvara (kapı, kule ve temel dahil) doğru yarım kol olarak çizilir, iki yanı dolu parçada tek tam kesit olur, böylece çizgi kesintisiz durur. Tek başına parça x yönünde bir kesittir. Kapı çizginin yönüne döner, iki yanındaki burçlar komşu parçaların üstüne taşar. Duvar ailesi öbür binalar gibi harita ortasına dönmez. Model yüklenemezse kodla kurulan yedek şekil çizilir. Yerleştirirken her karo ayrı bir kutu hayaletidir: kurulamayan ya da hazinenin yetmediği parçalar kırmızıdır.
 
 ## Harita
 
 - 128 × 128 karo. İki başlangıç haritanın karşılıklı köşelerine yakındır; aralarında yaklaşık 125 karo vardır (yürüyerek bir dakika kadar).
 - Göl ve koylar, ormanlar, taş yatakları, meyve çalıları ve altın madenleri gürültüyle dağıtılır. Her başlangıcın çevresi aynı kaynak setiyle, ayna simetrisiyle donatılır.
-- **Dış kuşak (7d-1):** Oynanabilir alanın çevresinde 120 karoluk oynanamayan bir kuşak vardır. Kuşak haritanın kendi zemin gürültülerini, ormanlarını ve nehrini sürdürür: sınırın hemen dışı haritanın devamı gibi ova, göl, kıyı ve ormandır. Dağlar kenardan 10 karo uzaklaştıktan sonra yer yer, yavaş yavaş yükselir; göl ve nehir kıyısında vadiler açılır. Harita kenarı bu yüzden artık suyla çevrili değildir. Kamera sınırı ekranın zemindeki görüş alanından hesaplanır: her yönde odak, o yöndeki ekran kenarı harita kenarına gelince durur; harita kenarı ekranın kenarından kamera uzaklığının 0,08 katı kadar içeri girebilir, böylece kırmızı çizgi ve dışındaki birkaç karo görünür. Açı, yakınlık ve ekran oranı (telefonun dikey ekranı dahil) ne olursa olsun oynanabilir alanın her yeri ekrana girer. Ekranın zemindeki izi yamuk olduğu için çapraz bakarken köşe kenar sınırlarıyla görünmez; köşe yakınında odak, köşeyi ekrana alacak kadar ileri gidebilir. Bu yüzden köşede çapraz bakarken kuşak daha çok görünür (7d-2 düzeltmesi; önceki kural sabit 0,32 katı paydı ve dar ekranlarda kenarı göstermiyordu). Kuşağın dış ucu hiçbir açıdan görünmez. Dağlar kenardan uzaklaştıkça kameranın bakış açısından daha yavaş yükselir, bu yüzden kenara bakan kameranın önünü kapatmaz.
+- **Dış kuşak (7d-1):** Oynanabilir alanın çevresinde 120 karoluk oynanamayan bir kuşak vardır. Kuşak haritanın kendi zemin gürültülerini, ormanlarını ve nehrini sürdürür: sınırın hemen dışı haritanın devamı gibi ova, göl, kıyı ve ormandır. Dağlar kenardan 10 karo uzaklaştıktan sonra yer yer, yavaş yavaş yükselir; göl ve nehir kıyısında vadiler açılır. Harita kenarı bu yüzden artık suyla çevrili değildir. Kamera sınırı basittir: kameranın baktığı nokta (ekranın ortası) haritanın içinde kalır, kenarlardan 3 karo dışarı taşabilir. Böylece kenardaki her şey ekranın ortasına getirilebilir ve alttaki panellerin altında kalmaz; kenardayken ekranın yarısında dış kuşak görünür. Sınır açıya, yakınlığa ve ekran oranına bağlı değildir. (Savaş güncellemesi düzeltmesi: önceki sınır ekranın zemindeki izinden her karede yeniden hesaplanıyordu; döndürüp yakınlaşırken odağı ileri geri itip kamerayı takıltıyor, panellerin örttüğü alt kenara ulaştırmıyordu.) Kuşağın dış ucu hiçbir açıdan görünmez. Dağlar kenardan uzaklaştıkça kameranın bakış açısından daha yavaş yükselir, bu yüzden kenara bakan kameranın önünü kapatmaz.
 - **Sınır çizgisi (7d-1):** Oynanabilir alanın kenarında zemini izleyen ince kırmızı bir kare durur; küçük haritada da ince kırmızı bir çizgidir.
 - **Kamera açısı (7d-1):** Kamera haritanın kenarlarına dik bakarak başlar: oyuncunun köşesi sol altta, rakibinki sağ üsttedir. Q ve E ile serbestçe döner. Binalar çeyrek dönüşlere oturur, hiçbiri çapraz durmaz.
 - **Küçük harita** sağ üst köşededir: araziyi, kaynakları, binaları, birimleri ve kameranın gördüğü alanı gösterir. Sol tık ya da sürükleme kamerayı oraya götürür; sağ tık seçili birimleri oraya yürütür. Küçük harita kamerayla birlikte döner ama ölçeği hiç değişmez. Kamera kenarlara dik bakarken harita küçük haritanın karesini tam doldurur. Kamera döndükçe haritanın köşeleri küçük haritanın dışına taşar, küçük haritanın köşelerinde dış kuşak görünür; boş arka plan kalmaz.
@@ -405,6 +487,7 @@ Oyun mantığı (harita, yol bulma, birim durumu) Three.js'e bağlı değildir; 
 - Birime, binaya veya kaynağa dokunmak seçim yapar. Emir ver düğmesinden sonra haritaya dokunmak seçili birimi yürütür, kaynak toplatır veya kurmaya gönderir. Oba seçiliyken aynı işlem toplanma noktasını belirler.
 - Bina menüsünden tür seçilince hayalet ekranın ortasındaki karoya konur. Hayaleti parmakla sürüklemek onu ızgarada taşır; hayaletin dışından başlayan sürükleme kamerayı kaydırır. Başka bir yere dokunmak hayaleti oraya koyar. Hayaletin sağında iki yuvarlak düğme durur: yeşil ✓ temeli koyar, kırmızı ✕ yerleştirmeyi kapatır. Düğmeler hayaletle birlikte kayar ve alttaki paneli örtmez (7d-2).
 - Oyun yatay ve dikey ekranda çalışır. Obaya dön, boştaki köylüyü seç ve seçimi temizle işlemlerine ekrandan ulaşılır.
+- Saldırarak yürü: paneldeki düğmeden sonra haritaya dokunmak askerleri oraya saldırarak yürütür.
 
 ## Site ile ilişki
 
@@ -414,8 +497,8 @@ Oyun kendi deposunda yaşar. Kişisel site (`MarcoLadatema.github.io`) yalnızca
 
 - **Ana menü:** oyun açılınca çıkar; arkasında oynanacak harita görünür, oyunun panelleri gizlidir. Düğmeler: Yeni maç, Ayarlar, Nasıl oynanır. Maç başlayana kadar oyun zamanı ilerlemez.
 - **Yeni maç:** zorluk seçilir (çift tık hemen başlatır) ve harita numarası görünür. "Başka harita" sayfayı yeni bir numarayla yeniler ve bu sayfaya döner; yeni harita arkada görünür. Numara elle de yazılabilir: aynı numara hep aynı haritayı verir. Arkadaki haritada "Başla" sayfayı yenilemeden maçı başlatır; başka bir numara ya da süren bir maçın içinden yeni maç sayfayı yeniler ve maç hemen başlar (bu durumda "Başlarsan şu anki maç biter." yazar).
-- **Duraklatma:** üst şeridin başındaki ☰ düğmesi ya da Esc açar. Esc önce yerleştirmeyi, sonra emir kipini, sonra seçimi iptal eder; iptal edilecek bir şey kalmayınca oyunu durdurur. Menü açıkken oyun, animasyonlar ve kamera durur, müzik sürer; oyunun kısayolları çalışmaz, Esc bir önceki sayfaya döner, duraklatma sayfasında oyuna döner. Düğmeler: Devam et, Ayarlar, Nasıl oynanır, Yeni maç. Maç sonu penceresindeki "Yeni maç" da Yeni maç sayfasını açar.
-- **Tam ekran:** ana menüde ve duraklatma menüsünde "Tam ekran" düğmesi oyunu tam ekrana alır; tam ekrandayken yazısı "Tam ekrandan çık" olur ve basınca eski hâline döner. Esc ya da tarayıcının kendi düğmesiyle çıkılınca da yazı güncellenir. Tarayıcı tam ekranı desteklemiyorsa (iPhone'daki Safari) düğme görünmez; orada oyun Paylaş menüsünden "Ana Ekrana Ekle" ile eklenip açılınca tarayıcı çubukları olmadan açılır (`manifest.webmanifest`). Site oyunu çerçevede açarken çerçeveye `allow="fullscreen"` vermelidir (8c).
+- **Duraklatma:** üst şeridin başındaki ☰ düğmesi ya da Esc açar. Esc önce yerleştirmeyi, sonra saldırarak yürü kipini, sonra emir kipini, sonra seçimi iptal eder; iptal edilecek bir şey kalmayınca oyunu durdurur. Menü açıkken oyun, animasyonlar ve kamera durur, müzik sürer; oyunun kısayolları çalışmaz, Esc bir önceki sayfaya döner, duraklatma sayfasında oyuna döner. Düğmeler: Devam et, Ayarlar, Nasıl oynanır, Yeni maç. Maç sonu penceresindeki "Yeni maç" da Yeni maç sayfasını açar.
+- **Tam ekran:** ana menüde ve duraklatma menüsünde "Tam ekran" düğmesi oyunu tam ekrana alır; tam ekrandayken yazısı "Tam ekrandan çık" olur ve basınca eski hâline döner. Tarayıcının kendi düğmesiyle çıkılınca da yazı güncellenir. Tam ekrandayken Chrome ve Edge'de Esc oyuna kalır (klavye kilidi): kısa basış iptal eder ya da oyunu durdurur, tam ekrandan çıkmak için Esc basılı tutulur. Firefox ve Safari bu kilidi desteklemez, orada Esc tam ekrandan çıkar. Tarayıcı tam ekranı desteklemiyorsa (iPhone'daki Safari) düğme görünmez; orada oyun Paylaş menüsünden "Ana Ekrana Ekle" ile eklenip açılınca tarayıcı çubukları olmadan açılır (`manifest.webmanifest`). Site oyunu çerçevede açarken çerçeveye `allow="fullscreen"` vermelidir (8c).
 - **Ayarlar:** ses (efekt, müzik, ortam, sesi kapat), gölgeler (açık, kapalı), arayüz boyutu (küçük, olağan, büyük, çok büyük; oyun tuvali değişmez), kamera kaydırma hızı (%50 ile %200, klavye ve ekran kenarı için), dil (Türkçe, English). Her değişiklik hemen uygulanır ve tarayıcıda saklanır. Dil, maç başlamadıysa sayfa yenilenerek hemen değişir; maç sürüyorsa bir sonraki maçta değişir. Adresteki `?dil=` parametresi saklanan dilden önce gelir; dil değişince adres de güncellenir.
 - **Nasıl oynanır:** amaç, bölgeler ve köyler hakkında kısa bilgi, fare ve klavye kısayolları; dokunmatik cihazda kısayollar yerine dokunma rehberi görünür. Eski sağ alttaki Kontroller paneli kaldırıldı.
 
@@ -452,4 +535,8 @@ Oyun kendi deposunda yaşar. Kişisel site (`MarcoLadatema.github.io`) yalnızca
 | 7c        | Ses efektleri ve müzik                                                  | ✅    |
 | 8a        | Menüler: ana menü, duraklatma (Esc), ayarlar menüsü                     | ✅    |
 | 8b        | Oyun içi arayüzün yeniden tasarımı, gizlenebilir paneller (önce taslak) | ✅    |
+| 8 ara     | Savaş güncellemesi, kamera sınırı, kaide rengi, küçük kusurlar          | ✅    |
 | 8c        | Sitedeki "Oyna" düğmesi ve çerçeve sayfası                              |       |
+| 9a        | Obaya sığınma ve zil                                                    | ✅    |
+| 9b        | Bey, beyi öldürerek kazanma, çağ özellikleri                            | ✅    |
+| 9c        | Duvarlar, kapı, taş duvar, duvar kuleleri                               | ✅    |
