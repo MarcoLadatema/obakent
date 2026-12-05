@@ -1,3 +1,4 @@
+import { kaynakYıkmaGüncelle, kaynakYıkmayaBaşlat } from "../savaş/kaynakYıkma";
 import {
   BİNA_BİLGİSİ,
   Bina,
@@ -947,6 +948,21 @@ export class Oyun
     return başlayan;
   }
 
+  /**
+   * Askerleri bir kaynağı toplamadan yıkmaya gönderir: vuruşlar kaynağın
+   * miktarını düşürür, kimseye kaynak gelmez. Başlayan asker sayısını döndürür.
+   */
+  kaynağıYıktır(birimler: readonly Birim[], karo: KaroKonumu): number {
+    if (this.harita.kaynak(karo.x, karo.z) === null) return 0;
+    let başlayan = 0;
+    for (const b of birimler) {
+      if (!savaşçıMı(b.tür)) continue;
+      this.komutVerildi([b]);
+      if (kaynakYıkmayaBaşlat(b, this.harita, karo)) başlayan++;
+    }
+    return başlayan;
+  }
+
   /** Köylüleri bir hayvanı avlamaya ya da leşinden toplamaya gönderir; başlayan sayısını döndürür. */
   avlanmayaGönder(birimler: readonly Birim[], hayvan: Hayvan): number {
     this.komutVerildi(birimler);
@@ -1260,6 +1276,7 @@ export class Oyun
       kervanGüncelle(this, birim, dt);
       sığınmaGüncelle(this, birim, dt);
       saldırıGüncelle(this, birim, dt);
+      kaynakYıkmaGüncelle(this, birim, dt);
       nöbetGüncelle(this, birim, dt);
       this.kaçışGüncelle(birim, dt);
       this.beklemeGüncelle(birim, dt);

@@ -413,7 +413,9 @@ export class SeçimDenetleyici {
     }
 
     if (harita.kaynak(karo.x, karo.z) !== null) {
-      if (this.oyun.toplamayaGönder(birimler, karo) > 0) {
+      // Köylüler toplar, askerler toplamadan yıkar.
+      const yıkan = this.oyun.kaynağıYıktır(birimler, karo);
+      if (this.oyun.toplamayaGönder(birimler, karo) + yıkan > 0) {
         this.işaret.göster(karo.x + 0.5, y, karo.z + 0.5, İŞ_RENGİ);
       }
       return;
