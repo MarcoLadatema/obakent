@@ -10,6 +10,7 @@ import type { KervanGörevi } from "../köyler/kervan";
 import type { SaldırıGörevi } from "../savaş/savaş";
 import type { Bina } from "../binalar/bina";
 import type { SığınmaGörevi } from "../oyun/sığınma";
+import type { KaynakYıkmaGörevi } from "../savaş/kaynakYıkma";
 import { BİRİM_BİLGİSİ, type BirimBilgisi } from "./birimBilgisi";
 
 export type BirimTürü =
@@ -44,7 +45,8 @@ export type Görev =
   | SaldırıGörevi
   | ElçiGörevi
   | KervanGörevi
-  | SığınmaGörevi;
+  | SığınmaGörevi
+  | KaynakYıkmaGörevi;
 
 /** Askerden darbe alan köylünün kaçışı; süre dolunca eski işine döner. */
 export interface Kaçış {
