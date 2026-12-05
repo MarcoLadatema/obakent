@@ -103,6 +103,7 @@
   "ses.aç": "Sesi aç",
   "hata.webgl": "Tarayıcın 3D çizimi (WebGL) desteklemiyor, bu yüzden oyun açılamadı.",
   "açılış.yükleniyor": "Yükleniyor",
+  "açılış.yüzde": "%{yüzde}",
   "çağ.tunçÇağı": "Tunç Çağı",
   "çağ.demirÇağı": "Demir Çağı",
   "çağ.ortaÇağ": "Orta Çağ",
