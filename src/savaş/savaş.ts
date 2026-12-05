@@ -46,6 +46,12 @@ export type Saldıran = Birim | Bina | Köy;
  */
 export type SaldırıHedefi = Birim | Bina | Geçit | Köy;
 
+/**
+ * Emirle saldıran köylü canı bu oranın altına inene kadar vurulunca kaçmaz;
+ * yapay zekânın toplu saldırısı da bu oranın altındaki köylüyü çağırmaz.
+ */
+export const MİLİS_KAÇMA_ORANI = 0.25;
+
 export interface SaldırıGörevi {
   tür: "saldırı";
   hedef: SaldırıHedefi;
