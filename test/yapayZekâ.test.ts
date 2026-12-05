@@ -253,3 +253,70 @@ describe("Yapay zekânın beyi", () => {
     expect(bey.sığınak).toBeNull();
   });
 });
+
+describe("Obayı koruma", () => {
+  /** Rakibin askersiz obası ve çevresinde ağaç başında çalışan sekiz köylüsü. */
+  function köylülüMaç() {
+    const { oyun, oba, zekâ } = küçükMaç("normal");
+    for (let i = 0; i < 6; i++) oyun.harita.kaynakYerleştir(26 + i, 26, "ağaç");
+    const köylüler = Array.from({ length: 8 }, (_, i) =>
+      oyun.birimYöneticisi.ekle("köylü", 1, { x: 25.5 + (i % 4), z: 24.5 + Math.floor(i / 4) }),
+    );
+    return { oyun, oba, zekâ, köylüler };
+  }
+
+  it("tek bey için zil çalmaz; köylüler topluca saldırır, sonra işe döner", () => {
+    const { oyun, oba, zekâ, köylüler } = köylülüMaç();
+    oyna(oyun, [zekâ], 5);
+    const bey = oyun.birimYöneticisi.ekle("bey", 0, { x: 30.5, z: 30.5 });
+    let enÇokSaldıran = 0;
+    for (let t = 0; t < 60 && bey.canlı; t += 0.5) {
+      oyna(oyun, [zekâ], 0.5);
+      expect(oba.zilÇalıyor).toBe(false);
+      let saldıran = 0;
+      for (const k of köylüler) {
+        const g = k.görev;
+        if (g?.tür === "saldırı" && g.hedef === bey) saldıran++;
+      }
+      enÇokSaldıran = Math.max(enÇokSaldıran, saldıran);
+    }
+    expect(enÇokSaldıran).toBeGreaterThanOrEqual(6);
+    expect(bey.canlı).toBe(false);
+    oyna(oyun, [zekâ], 10);
+    const çalışan = köylüler.filter((k) => k.canlı && k.görev?.tür === "toplama");
+    expect(çalışan.length).toBeGreaterThan(0);
+    for (const k of köylüler) if (k.canlı) expect(k.görev?.tür).not.toBe("saldırı");
+  });
+
+  it("düşman bölgeden çıkınca köylüler kovalamayı bırakır", () => {
+    const { oyun, zekâ, köylüler } = köylülüMaç();
+    // Haritanın sol şeridi ayrı bir bölge: oradaki düşman obayı tehdit etmez.
+    for (let z = 0; z < 40; z++) for (let x = 0; x < 6; x++) oyun.harita.bölgeler[z * 40 + x] = 1;
+    oyna(oyun, [zekâ], 5);
+    const bey = oyun.birimYöneticisi.ekle("bey", 0, { x: 30.5, z: 30.5 });
+    bey.can = bey.bilgi.can = 100000;
+    let saldıran = 0;
+    for (let t = 0; t < 10 && saldıran < 6; t += 0.5) {
+      oyna(oyun, [zekâ], 0.5);
+      saldıran = köylüler.filter((k) => k.görev?.tür === "saldırı" && k.görev.hedef === bey).length;
+    }
+    expect(saldıran).toBeGreaterThanOrEqual(6);
+    bey.dur();
+    bey.görev = null;
+    bey.x = 2.5;
+    bey.z = 20.5;
+    oyna(oyun, [zekâ], 5);
+    for (const k of köylüler) {
+      if (!k.canlı) continue;
+      expect(k.görev?.tür === "saldırı" && k.görev.hedef === bey).toBe(false);
+    }
+  });
+
+  it("dört asker gelince zil çalar", () => {
+    const { oyun, oba, zekâ } = köylülüMaç();
+    oyna(oyun, [zekâ], 5);
+    for (let i = 0; i < 4; i++) oyun.birimYöneticisi.ekle("kılıçlı", 0, { x: 26.5 + i, z: 29.5 });
+    oyna(oyun, [zekâ], 4);
+    expect(oba.zilÇalıyor).toBe(true);
+  });
+});

@@ -79,6 +79,7 @@ import {
   saldırıyaBaşlat,
   saldırganlarıSay,
   grubaSaldırt,
+  MİLİS_KAÇMA_ORANI,
   yardımÇağır,
   enYakınTehdideGeç,
   type Saldıran,
@@ -1085,6 +1086,13 @@ export class Oyun
       // Kervan hiç karşılık vermez, kaçar.
       if (hedef.tür === "köylü" && saldıranBirim?.tür === "köylü") {
         if (hedef.görev?.tür !== "saldırı") saldırıyaBaşlat(hedef, saldıranBirim, true);
+      } else if (
+        hedef.tür === "köylü" &&
+        hedef.görev?.tür === "saldırı" &&
+        !hedef.görev.kendiliğinden &&
+        hedef.can >= hedef.bilgi.can * MİLİS_KAÇMA_ORANI
+      ) {
+        // Emirle saldıran köylü, canı çok düşmedikçe vurulunca kaçmaz.
       } else if (!this.korunmayaKoş(hedef)) {
         this.kaç(hedef, saldıran);
       }

@@ -269,7 +269,9 @@ Kullanıcıyla birlikte seçildi: oba sığınağı ve zil, bey ve çağ özelli
 - **Kendiliğinden çıkış:** obanın bölgesinde ya da 12 karo yakınında düşman askeri görüldükten sonra 5 saniye boyunca hiç düşman askeri kalmazsa içeridekiler çıkar, son işlerine döner ve zil susar. Darbe alıp sığınan köylü için düşman görülmüş sayılır. Zil düşman yokken çalındıysa köylüler zil susturulana ya da bir düşman gelip gidene kadar içeride kalır.
 - **Yıkılınca:** oba yıkılırsa içeridekiler çevresine çıkar ve en yakın başka obaya sığınmaya koşar.
 - Oba seçiliyken panelde içerideki sayı ("İçeride 12/20") ve okların gücü ("3 ok, 8 hasar") yazar. İçerideki birimler küçük haritada görünmez.
-- **Yapay zekâ** (Normal ve Zor): savunma başlayınca, saldırı altındaki obanın zilini çalar; zili kendiliğinden çıkış susturur. Kolay zil çalmaz; köylüleri yalnızca darbe alınca sığınır.
+- **Yapay zekâ** (Normal ve Zor): obasının bölgesine ya da 12 karo yakınına düşman savaşçısı girince gücü karşılaştırır. Bir birimin gücü canı ile saniyedeki hasarının çarpımıdır; bey de sayılır. Düşmanın gücü evdeki askerlerininkinden fazla değilse askerler karşılar, zil çalmaz. Fazlaysa ve düşman 3 ya da daha çok savaşçıysa zili çalar; zili kendiliğinden çıkış susturur. Kolay zil çalmaz; köylüleri yalnızca darbe alınca sığınır.
+- **Köylüler topluca saldırır** (bütün zorluklar): düşman 1 ya da 2 savaşçıysa ve gücü evdeki askerlerininkini aşıyorsa zil çalınmaz; tehdidin 15 karo yakınında canı dörtte birin üstünde en az 6 köylü varsa en yakın 12'si düşmana saldırır. Böylece tek bir bey obayı kilitleyemez. Düşman ölünce ya da gidince köylüler boşta kalır ve işe gönderilir. Oyuncunun köylüleri bunu kendiliğinden yapmaz.
+- **Emirle saldıran köylü** (oyuncunun ya da yapay zekânın) asker vurunca kaçmaz; canı dörtte birin altına inince kaçar ya da sığınır.
 
 ### Bey (9b)
 

@@ -13,6 +13,7 @@ import type { Oyun } from "../oyun/oyun";
 import type { Hayvan } from "../doğa/hayvan";
 import { ELE_GEÇİRME_YARIÇAPI, TAKAS_CİNSLERİ, type Köy } from "../köyler/köy";
 import { alışBedeli, satışGeliri, takasYaparMı } from "../köyler/takas";
+import { MİLİS_KAÇMA_ORANI } from "../savaş/savaş";
 import { KöprüÖlçümü, type UzaklıkAlanı } from "./köprüÖlçümü";
 import { ZORLUK_AYARLARI, type Zorluk, type ZorlukAyarı } from "./zorluk";
 
@@ -68,6 +69,14 @@ const KAYDIRMA_ADEDİ = 2;
 const SIRA_PAYI = 2;
 /** Oyuncunun birimi bir binaya bu kadar yaklaşınca savunmaya geçilir (karo). */
 const TEHDİT_YARIÇAPI = 12;
+/** Bu kadar düşman savaşçısına kadar zil çalınmaz; köylüler topluca karşılar. */
+const MİLİS_SINIRI = 2;
+/** Topluca saldırmak için tehdidin yakınında gereken en az köylü. */
+const MİLİS_EN_AZ = 6;
+/** Toplu saldırıya katılan en fazla köylü. */
+const MİLİS_EN_ÇOK = 12;
+/** Toplu saldırıya çağrılan köylülerin tehdide en fazla uzaklığı (karo). */
+const MİLİS_YARIÇAPI = 15;
 /** Bu kadar uzaktaki asker "evde" sayılmaz; saldırıdadır (karo). */
 const EV_YARIÇAPI = 25;
 /** Saldıran asker yolda bu yakınlıkta düşman askeri görürse önce onunla savaşır (karo). */
@@ -155,6 +164,8 @@ export class YapayZekâ {
   private kurulanObalar = 0;
   /** Saldırıya çıkmış askerler ve dalganın ilk büyüklüğü. */
   private readonly saldıranlar = new Set<Birim>();
+  /** Topluca saldırtılan köylüler; tehdit obadan uzaklaşınca işe döner. */
+  private readonly milisler = new Set<Birim>();
   private dalgaBoyu = 0;
   /** Son köylü siparişinin oyun zamanı; köylüler arasında `köylüAraSüresi` beklenir. */
   private sonKöylüZamanı = -Infinity;
@@ -790,8 +801,9 @@ export class YapayZekâ {
 
   /** Binalara yaklaşan düşmana evdeki bütün askerleri saldırtır. */
   private savun(d: Durum): void {
+    this.milisleriBırak(d);
     if (d.saldırganlar.length === 0) return;
-    if (this.ayar.zilÇalar) this.zilÇal(d);
+    this.obalarıKoru(d);
     for (const asker of d.askerler) {
       if (this.saldıranlar.has(asker) || !this.evdeMi(d, asker)) continue;
       const görev = asker.görev;
@@ -802,21 +814,96 @@ export class YapayZekâ {
   }
 
   /**
-   * Düşman askeri bir obanın bölgesine ya da yakınına girdiyse o obanın zilini
-   * çalar. Zili, tehlike geçince sığınak kendiliğinden susturur.
+   * Bölgesine ya da yakınına düşman savaşçısı giren her oba için: tehdit
+   * `MİLİS_SINIRI`'ndan büyükse ve gücü evdeki askerlerimizinkini aşıyorsa
+   * zil çalınır (Normal ve Zor). Tehdit küçükse ve askerlerimiz onu
+   * karşılayamıyorsa yakındaki köylüler topluca saldırır. Böylece tek bir
+   * bey obayı kilitleyemez.
    */
-  private zilÇal(d: Durum): void {
+  private obalarıKoru(d: Durum): void {
     const { oyun } = this;
+    let evdekiGüç = 0;
+    for (const a of d.askerler)
+      if (!this.saldıranlar.has(a) && this.evdeMi(d, a)) evdekiGüç += güç(a);
     for (const oba of d.obalar) {
-      if (oba.zilÇalıyor) continue;
       const bölge = oyun.binanınBölgesi(oba);
-      const tehdit = d.saldırganlar.some(
-        (b) =>
-          savaşçıMı(b.tür) &&
-          (oba.uzaklık(b) <= TEHDİT_YARIÇAPI ||
-            oyun.harita.bölge(Math.floor(b.x), Math.floor(b.z)) === bölge),
-      );
-      if (tehdit) oyun.zilÇal(oba);
+      const tehditler = d.saldırganlar.filter((b) => this.obayıTehditEder(oba, bölge, b));
+      if (tehditler.length === 0) continue;
+      let tehditGücü = 0;
+      for (const t of tehditler) tehditGücü += güç(t);
+      if (tehditGücü <= evdekiGüç) continue;
+      if (tehditler.length > MİLİS_SINIRI) {
+        if (this.ayar.zilÇalar && !oba.zilÇalıyor) oyun.zilÇal(oba);
+        continue;
+      }
+      if (!oba.zilÇalıyor) this.köylüleriSaldırt(d, tehditler);
+    }
+  }
+
+  /** Düşman savaşçısı obanın bölgesinde ya da yakınında mı? */
+  private obayıTehditEder(oba: Bina, bölge: number | null, b: Birim): boolean {
+    return (
+      savaşçıMı(b.tür) &&
+      (oba.uzaklık(b) <= TEHDİT_YARIÇAPI ||
+        this.oyun.harita.bölge(Math.floor(b.x), Math.floor(b.z)) === bölge)
+    );
+  }
+
+  /**
+   * Hedefi ölen ya da obaların bölgesinden çıkan köylüyü kovalamaktan
+   * vazgeçirir; boşta kalan köylüyü iş dağıtımı yeniden işe yollar. Böylece
+   * kaçan bir atlı köylüleri haritanın öbür ucuna sürükleyemez.
+   */
+  private milisleriBırak(d: Durum): void {
+    for (const k of this.milisler) {
+      const görev = k.görev;
+      if (!k.canlı || görev?.tür !== "saldırı" || !("canlı" in görev.hedef)) {
+        this.milisler.delete(k);
+        continue;
+      }
+      const hedef = görev.hedef;
+      let içeride = false;
+      if (hedef.canlı) {
+        for (const oba of d.obalar) {
+          if (this.obayıTehditEder(oba, this.oyun.binanınBölgesi(oba), hedef)) {
+            içeride = true;
+            break;
+          }
+        }
+      }
+      if (içeride) continue;
+      k.dur();
+      k.görev = null;
+      this.milisler.delete(k);
+    }
+  }
+
+  /** Tehdidin yakınındaki köylülerden yeterince varsa onları en yakın düşmana saldırtır. */
+  private köylüleriSaldırt(d: Durum, tehditler: readonly Birim[]): void {
+    const adaylar: { köylü: Birim; uzaklık: number }[] = [];
+    let saldıranVar = 0;
+    for (const k of d.köylüler) {
+      if (k.sığınak || k.kaçış || k.görev?.tür === "sığınma") continue;
+      if (k.can < k.bilgi.can * MİLİS_KAÇMA_ORANI) continue;
+      const hedef = enYakın(tehditler, k);
+      if (!hedef) continue;
+      const uzaklık = Math.hypot(hedef.x - k.x, hedef.z - k.z);
+      if (uzaklık > MİLİS_YARIÇAPI) continue;
+      const görev = k.görev;
+      if (görev?.tür === "saldırı" && "canlı" in görev.hedef && görev.hedef.canlı) {
+        saldıranVar++;
+        continue;
+      }
+      adaylar.push({ köylü: k, uzaklık });
+    }
+    const gereken = MİLİS_EN_ÇOK - saldıranVar;
+    if (gereken <= 0 || saldıranVar + adaylar.length < MİLİS_EN_AZ) return;
+    adaylar.sort((a, b) => a.uzaklık - b.uzaklık);
+    for (const { köylü } of adaylar.slice(0, gereken)) {
+      const hedef = enYakın(tehditler, köylü);
+      if (!hedef) continue;
+      this.oyun.saldırtGönder([köylü], hedef);
+      this.milisler.add(köylü);
     }
   }
 
@@ -1483,4 +1570,9 @@ function enYakınBirim(birimler: readonly Birim[], nokta: Birim, takım: Takım)
     birimler.filter((b) => b.takım !== takım && !b.sığınak),
     nokta,
   );
+}
+
+/** Birimin kaba savaş gücü: canı ile saniyedeki hasarının çarpımı. */
+function güç(b: Birim): number {
+  return (b.can * b.bilgi.saldırı) / b.bilgi.aralık;
 }
