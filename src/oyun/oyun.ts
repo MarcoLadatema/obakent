@@ -543,11 +543,8 @@ export class Oyun
       }
     }
     if (bölge === null) return "engel";
-    // Duvar yürüme payı istemez; rakibin bölgesine kurulmaz, sahipsiz bölgeye kurulur.
-    if (duvarMı(tür)) {
-      const sahip = this.bölgeSahibi(bölge);
-      return sahip === null || sahip === takım ? "uygun" : "bölgeSeninDeğil";
-    }
+    // Duvar yürüme payı istemez; öbür binalar gibi yalnızca kendi bölgesine kurulur.
+    if (duvarMı(tür)) return this.bölgeSahibi(bölge) === takım ? "uygun" : "bölgeSeninDeğil";
     // Yürüme payı: binanın çevresindeki bir karoluk halkada başka bina olamaz.
     // Böylece en sık dizilişte bile her binanın dört yanında yürünecek yol kalır.
     // Tarlanın üstünden yürünür: tarla payı gerektirmez, tarlanın yanına da

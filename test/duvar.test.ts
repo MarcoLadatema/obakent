@@ -82,6 +82,18 @@ describe("Duvar kurma", () => {
     const { oyun } = kur();
     expect(oyun.yerleşimDenetle("duvar", 1, 20, 5)).toBe("bölgeSeninDeğil");
   });
+
+  it("sahipsiz bölgeye duvar kurulmaz", () => {
+    const harita = new Harita(40, 30, 0);
+    harita.bölgeMerkezleri.push({ x: 10, z: 15 }, { x: 30, z: 15 });
+    for (let z = 0; z < 30; z++) {
+      for (let x = 0; x < 40; x++) harita.bölgeler[z * 40 + x] = x < 20 ? 0 : 1;
+    }
+    const oyun = new Oyun(harita);
+    oyun.binaKur("oba", 0, { x: 5, z: 15 });
+    expect(oyun.yerleşimDenetle("duvar", 0, 10, 5)).toBe("uygun");
+    expect(oyun.yerleşimDenetle("duvar", 0, 30, 5)).toBe("bölgeSeninDeğil");
+  });
 });
 
 describe("Kapı", () => {
