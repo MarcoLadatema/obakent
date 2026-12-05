@@ -275,7 +275,7 @@ export class HaritaGörünümü {
     çeşitler.forEach((parçalar, ç) => {
       const adet = seçilen.filter((s) => s === ç).length;
       const örnekliler = parçalar.map((p) => {
-        const örnekli = örnekliKur(p.geometri, p.malzeme, adet);
+        const örnekli = örnekliKur(p.geometri, kaynakMalzemesi(tür, p.malzeme), adet);
         örnekli.name = `${tür}-${ç}`;
         sonuç.push(örnekli);
         return örnekli;
@@ -400,7 +400,7 @@ export class HaritaGörünümü {
         );
         const ölçek = new Vector3(boy, boy * r.aralık(0.6, 0.85), boy);
         this.yerleştir(kaya, k, konum, r.aralık(0, Math.PI * 2), ölçek, karo);
-        kaya.setColorAt(k, this.tonla("#7d7468", 0.05));
+        kaya.setColorAt(k, this.tonla("#a8874c", 0.05));
         k++;
       }
       for (let i = 0; i < parçaSayısı; i++) {
@@ -483,4 +483,31 @@ function örnekliKur(
   örnekli.castShadow = gölgeDüşür;
   örnekli.receiveShadow = true;
   return örnekli;
+}
+
+/** Altın madeninin kendine ait malzemeleri; ilk istekte kurulur, paylaşılır. */
+const altınMalzemeleri = new Map<string, MeshStandardMaterial>();
+
+/**
+ * Paketteki altın madeni taş madeniyle aynı gri kayayı kullanır ve damarları
+ * incedir; uzaktan ayırt edilmez. Altın madeninde kaya sıcak toprak sarısına,
+ * damarlar doygun, hafif parlayan altına döner. Öbür modeller etkilenmez.
+ */
+function kaynakMalzemesi(tür: KaynakTürü, m: MeshStandardMaterial): MeshStandardMaterial {
+  if (tür !== "altın" || (m.name !== "Gold" && m.name !== "Stone")) return m;
+  let yeni = altınMalzemeleri.get(m.name);
+  if (!yeni) {
+    yeni = m.clone();
+    if (m.name === "Gold") {
+      yeni.color.set("#ffc21f");
+      yeni.emissive.set("#c08400");
+      yeni.emissiveIntensity = 0.55;
+      yeni.metalness = 0.5;
+      yeni.roughness = 0.3;
+    } else {
+      yeni.color.set("#a8874c");
+    }
+    altınMalzemeleri.set(m.name, yeni);
+  }
+  return yeni;
 }
