@@ -22,6 +22,17 @@
   <body>
     <main id="oyun" aria-label="Obakent"></main>
 
+    <!-- Yükleme ekranı ilk boyamada görünür; metni dil dosyasından gelir, oyun adı özel addır. -->
+    <div id="yükleme" class="yükleme" role="progressbar" aria-valuemin="0" aria-valuemax="100">
+      <div class="yükleme-kartı">
+        <span class="yükleme-adı">Obakent</span>
+        <div class="yükleme-çubuğu"><span id="yükleme-dolgu"></span></div>
+        <p class="yükleme-metni">
+          <span data-metin="açılış.yükleniyor"></span> <span id="yükleme-yüzde"></span>
+        </p>
+      </div>
+    </div>
+
     <div id="seçim-kutusu" hidden></div>
 
     <header class="üst-şerit">

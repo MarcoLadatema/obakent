@@ -63,9 +63,12 @@ const canlıMalzemesi = new MeshStandardMaterial({
  * yedek şekillerle sürer; görünümler `modelParçaları` boş dönünce yedeğe geçer.
  * Testler bu işlevi çağırmaz, yedek şekilleri kullanır.
  */
-export async function modelleriYükle(): Promise<void> {
+export async function modelleriYükle(ilerleme?: (oran: number) => void): Promise<void> {
   const yükleyici = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  const gltf = await yükleyici.loadAsync(modelAdresi);
+  // İlerleme indirilen baytın toplam bayta oranıdır; toplam bilinmiyorsa bildirilmez.
+  const gltf = await yükleyici.loadAsync(modelAdresi, (olay) => {
+    if (ilerleme && olay.lengthComputable && olay.total > 0) ilerleme(olay.loaded / olay.total);
+  });
   gltf.scene.updateMatrixWorld(true);
   const ortakMalzemeler = new Map<string, MeshStandardMaterial>();
   const sonuç = new Map<ModelAdı, ModelParçası[]>();

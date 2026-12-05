@@ -1375,3 +1375,57 @@ label.ayar-satırı input[type="range"] {
   top: 50%;
   transform: translateY(-50%);
 }
+
+/* Yükleme ekranı: paket inmeden görünür, modeller inince solup kalkar. */
+.yükleme {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: var(--kâğıt);
+  z-index: 20;
+  transition: opacity 0.35s ease;
+}
+
+.yükleme.bitti {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.yükleme-kartı {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  width: min(320px, 100%);
+}
+
+.yükleme-adı {
+  font-size: 2.4rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.yükleme-çubuğu {
+  width: 100%;
+  height: 10px;
+  border: 1px solid var(--panel-kenar);
+  border-radius: var(--köşe);
+  background: var(--kâğıt-açık);
+  overflow: hidden;
+}
+
+.yükleme-çubuğu span {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: var(--vurgu);
+  transition: width 0.15s linear;
+}
+
+.yükleme-metni {
+  margin: 0;
+  min-height: 1.4em;
+  color: var(--yazı-soluk);
+  font-variant-numeric: lining-nums tabular-nums;
+}

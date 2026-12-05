@@ -42,6 +42,7 @@ import { KaynakHalkası } from "./sahne/kaynakHalkası";
 import { gölgeyiOdağaTaşı, sahneKur } from "./sahne/sahneKurulumu";
 import { YerleştirmeHayaleti } from "./sahne/yerleştirmeHayaleti";
 import { modelleriYükle } from "./sahne/modeller";
+import { YüklemeEkranı } from "./arayüz/yüklemeEkranı";
 import type { Dönem } from "./sahne/binaGörünümü";
 import { SesSistemi } from "./ses/sesSistemi";
 import { YapayZekâ } from "./yapayZekâ/yapayZekâ";
@@ -63,19 +64,19 @@ async function başlat(): Promise<void> {
   if (!kap || !seçimKutusu) throw new Error("Oyun alanı sayfada bulunamadı.");
 
   if (!webglVarMı()) {
+    document.getElementById("yükleme")?.remove();
     kap.textContent = çevirmen.metin("hata.webgl");
     kap.classList.add("hata");
     return;
   }
 
   // Paket modelleri yüklenemezse oyun kodla üretilen yedek şekillerle açılır.
-  kap.textContent = çevirmen.metin("açılış.yükleniyor");
+  const yükleme = new YüklemeEkranı(çevirmen);
   try {
-    await modelleriYükle();
+    await modelleriYükle((oran) => yükleme.ilerle(oran));
   } catch (hata) {
     console.warn("Modeller yüklenemedi, yedek şekiller kullanılıyor.", hata);
   }
-  kap.textContent = "";
 
   const harita = haritaÜret(adrestekiTohum() ?? yeniTohum());
   const oyun = new Oyun(harita);
@@ -536,6 +537,7 @@ async function başlat(): Promise<void> {
   } else {
     menü.aç(açılış.sayfa);
   }
+  yükleme.kapat();
 
   let öncekiZaman = performance.now();
   /** Görünümlerin süsleme saati (bayrak, su): oyun dururken o da durur. */
@@ -618,4 +620,8 @@ function webglVarMı(): boolean {
   }
 }
 
-void başlat();
+// Kurulum yarıda kalırsa yükleme ekranı takılı kalmaz.
+başlat().catch((hata: unknown) => {
+  YüklemeEkranı.kaldır();
+  throw hata;
+});

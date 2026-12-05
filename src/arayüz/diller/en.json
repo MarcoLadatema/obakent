@@ -103,6 +103,7 @@
   "ses.aç": "Unmute",
   "hata.webgl": "Your browser doesn't support 3D rendering (WebGL), so the game couldn't start.",
   "açılış.yükleniyor": "Loading",
+  "açılış.yüzde": "{yüzde}%",
   "çağ.tunçÇağı": "Bronze Age",
   "çağ.demirÇağı": "Iron Age",
   "çağ.ortaÇağ": "Middle Ages",
